@@ -106,49 +106,50 @@ export const getUserStorageKey = (userId: number | null | undefined, suffix: str
   return `smartmeal_user_${userId}_${suffix}`;
 };
 
-// Hồ sơ dinh dưỡng mặc định 100% TRỐNG cho người dùng mới
-export const createEmptyUserProfile = (name: string = ''): UserProfileState => ({
-  name,
-  gender: 'Nam',
-  age: 0,
-  heightCm: 0,
-  currentWeightKg: 0,
-  targetWeightKg: 0,
-  activityLevel: 1.2,
-  activityLabel: 'Chưa thiết lập',
-  nutritionGoal: 'maintenance',
-  nutritionGoalLabel: 'Chưa thiết lập',
-  bmr: 0,
-  tdee: 0,
-  targetCalories: 0,
-  macros: {
-    proteinPct: 0,
-    carbsPct: 0,
-    fatPct: 0,
-    proteinG: 0,
-    carbsG: 0,
-    fatG: 0,
-    proteinPerKg: 0,
-  },
-  allergies: [],
-  dislikes: [],
-  foodRestrictions: [],
-  lunarVegetarian: {
-    enabled: false,
-    rule: 'nhi_trai',
-    ruleLabel: 'Chưa kích hoạt',
-    proteinSource: 'ovo_lacto',
-  },
-});
+// Hồ sơ dinh dưỡng mặc định chuẩn khởi tạo an toàn cho người dùng mới
+export const createEmptyUserProfile = (name: string = ''): UserProfileState => {
+  const defaultW = 62;
+  const defaultH = 168;
+  const defaultA = 24;
+  const defaultG: 'Nam' | 'Nữ' = 'Nam';
+  const defaultGoal: 'cutting' | 'maintenance' | 'bulking' = 'maintenance';
+  const calc = calculateNutritionMetrics(defaultG, defaultW, defaultH, defaultA, 1.375, defaultGoal, 30, 45, 25);
+
+  return {
+    name: name || 'Người dùng',
+    gender: defaultG,
+    age: defaultA,
+    heightCm: defaultH,
+    currentWeightKg: defaultW,
+    targetWeightKg: defaultW,
+    activityLevel: 1.375,
+    activityLabel: 'Vận động vừa (Gym 3-4 buổi/tuần)',
+    nutritionGoal: defaultGoal,
+    nutritionGoalLabel: 'Duy Trì Vóc Dáng',
+    bmr: calc.bmr,
+    tdee: calc.tdee,
+    targetCalories: calc.targetCalories,
+    macros: calc.macros,
+    allergies: [],
+    dislikes: [],
+    foodRestrictions: [],
+    lunarVegetarian: {
+      enabled: false,
+      rule: 'nhi_trai',
+      ruleLabel: 'Nhị trai (Mùng 1 & Rằm 15 ÂL)',
+      proteinSource: 'ovo_lacto',
+    },
+  };
+};
 
 export const createEmptyBudget = (): AppBudgetState => ({
-  weeklyBudget: 0,
-  dailyCap: 0,
-  remainingWeek: 0,
+  weeklyBudget: 700000,
+  dailyCap: 100000,
+  remainingWeek: 700000,
   spentToday: 0,
   spentWeek: 0,
   spentMonth: 0,
-  totalBudgetMonth: 0,
+  totalBudgetMonth: 3000000,
 });
 
 export const createEmptyPantrySummary = (): PantrySummaryState => ({
@@ -431,27 +432,46 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         setUserProfile((prev) => {
           const actNum = typeof p.activityLevel === 'number'
             ? p.activityLevel
-            : p.activityLevel === 'low' ? 1.2 : p.activityLevel === 'moderate' ? 1.375 : p.activityLevel === 'active' ? 1.55 : prev.activityLevel;
-          const genderNormalized: 'Nam' | 'Nữ' = p.gender === 'Nữ' || p.gender === 'nu' ? 'Nữ' : p.gender === 'Nam' ? 'Nam' : prev.gender;
+            : p.activityLevel === 'low' ? 1.2 : p.activityLevel === 'moderate' ? 1.375 : p.activityLevel === 'active' ? 1.55 : (prev.activityLevel || 1.375);
+          const genderNormalized: 'Nam' | 'Nữ' = p.gender === 'Nữ' || p.gender === 'nu' ? 'Nữ' : p.gender === 'Nam' ? 'Nam' : (prev.gender || 'Nam');
           const goalNormalized: 'cutting' | 'maintenance' | 'bulking' =
-            p.goal === 'cutting' ? 'cutting' : p.goal === 'bulking' ? 'bulking' : p.goal === 'maintenance' ? 'maintenance' : prev.nutritionGoal;
+            p.goal === 'cutting' ? 'cutting' : p.goal === 'bulking' ? 'bulking' : p.goal === 'maintenance' ? 'maintenance' : (prev.nutritionGoal || 'maintenance');
+
+          const finalH = (p.heightCm && p.heightCm > 0) ? p.heightCm : (prev.heightCm > 0 ? prev.heightCm : 168);
+          const finalW = (p.weightKg && p.weightKg > 0) ? p.weightKg : (prev.currentWeightKg > 0 ? prev.currentWeightKg : 62);
+          const finalA = (p.age && p.age > 0) ? p.age : (prev.age > 0 ? prev.age : 24);
+
+          const calc = calculateNutritionMetrics(
+            genderNormalized,
+            finalW,
+            finalH,
+            finalA,
+            actNum,
+            goalNormalized,
+            prev.macros?.proteinPct || 30,
+            prev.macros?.carbsPct || 45,
+            prev.macros?.fatPct || 25
+          );
 
           const updated: UserProfileState = {
             ...prev,
             name: p.name || prev.name || user.fullName,
-            gender: p.gender ? genderNormalized : prev.gender,
-            age: p.age ?? prev.age,
-            heightCm: p.heightCm ?? prev.heightCm,
-            currentWeightKg: p.weightKg ?? prev.currentWeightKg,
-            targetWeightKg: p.weightKg ?? prev.targetWeightKg,
-            activityLevel: p.activityLevel ? actNum : prev.activityLevel,
-            nutritionGoal: p.goal ? goalNormalized : prev.nutritionGoal,
-            targetCalories: p.targetCalories ?? prev.targetCalories,
+            gender: genderNormalized,
+            age: finalA,
+            heightCm: finalH,
+            currentWeightKg: finalW,
+            targetWeightKg: (p.weightKg && p.weightKg > 0) ? p.weightKg : (prev.targetWeightKg > 0 ? prev.targetWeightKg : finalW),
+            activityLevel: actNum,
+            nutritionGoal: goalNormalized,
+            nutritionGoalLabel: calc.nutritionGoalLabel,
+            bmr: calc.bmr,
+            tdee: calc.tdee,
+            targetCalories: (p.targetCalories && p.targetCalories > 500) ? p.targetCalories : calc.targetCalories,
+            macros: calc.macros,
             allergies: (p.allergies && p.allergies.length > 0) ? p.allergies : prev.allergies,
             dislikes: (p.dislikes && p.dislikes.length > 0) ? p.dislikes : prev.dislikes,
             foodRestrictions: (p.foodRestrictions && p.foodRestrictions.length > 0) ? p.foodRestrictions : prev.foodRestrictions,
             lunarVegetarian: prev.lunarVegetarian,
-            macros: prev.macros,
           };
           try {
             localStorage.setItem(userKey, JSON.stringify(updated));
@@ -463,14 +483,24 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       if (budgetRes.status === 'fulfilled' && budgetRes.value?.success && budgetRes.value.data) {
         const b = budgetRes.value.data as any;
         setBudget((prev) => {
+          const weeklyB = (b.weeklyBudget && Number(b.weeklyBudget) > 0)
+            ? Number(b.weeklyBudget)
+            : (prev.weeklyBudget > 0 ? prev.weeklyBudget : 700000);
+          const spentW = typeof b.weeklySpent === 'number' ? b.weeklySpent : (prev.spentWeek || 0);
+          const spentM = typeof b.spentMonth === 'number' ? b.spentMonth : (prev.spentMonth || 0);
+          const remW = typeof b.remainingBudget === 'number' ? b.remainingBudget : Math.max(0, weeklyB - spentW);
+          const totalM = (b.totalBudgetMonth && Number(b.totalBudgetMonth) > 0)
+            ? Number(b.totalBudgetMonth)
+            : (weeklyB * 4 + 100000);
+
           const updated: AppBudgetState = {
             ...prev,
-            weeklyBudget: b.weeklyBudget ?? prev.weeklyBudget,
-            dailyCap: b.dailyCap ?? Math.round((b.weeklyBudget || prev.weeklyBudget) / 7),
-            remainingWeek: b.remainingBudget ?? prev.remainingWeek,
-            spentWeek: b.weeklySpent ?? prev.spentWeek,
-            spentMonth: b.spentMonth ?? prev.spentMonth,
-            totalBudgetMonth: b.totalBudgetMonth ?? prev.totalBudgetMonth,
+            weeklyBudget: weeklyB,
+            dailyCap: Math.round(weeklyB / 7),
+            remainingWeek: remW,
+            spentWeek: spentW,
+            spentMonth: spentM,
+            totalBudgetMonth: totalM,
           };
           try {
             localStorage.setItem(budgetKey, JSON.stringify(updated));
@@ -858,6 +888,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
           try {
             localStorage.setItem(getUserStorageKey(currentUser?.userId, 'budget'), JSON.stringify(updatedBudget));
           } catch { }
+          window.dispatchEvent(new CustomEvent('smartmeal_budget_updated', { detail: updatedBudget }));
           return updatedBudget;
         });
       }

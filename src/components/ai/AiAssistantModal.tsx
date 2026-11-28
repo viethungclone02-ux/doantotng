@@ -62,28 +62,48 @@ export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({ isOpen, onCl
 
   // Hàm trích xuất toàn bộ dữ liệu thời gian thực của website SmartMealVN
   const gatherFullWebContext = (): FullWebContext => {
-    // 1. Hồ sơ thể chất & Macro
+    // 1. Hồ sơ thể chất & Macro (Đảm bảo an toàn không bao giờ xuất hiện 0 hoặc 5 kcal)
+    const validWeight = (userProfile.currentWeightKg && userProfile.currentWeightKg > 0) ? userProfile.currentWeightKg : 62;
+    const validHeight = (userProfile.heightCm && userProfile.heightCm > 0) ? userProfile.heightCm : 168;
+    const validAge = (userProfile.age && userProfile.age > 0) ? userProfile.age : 24;
+    const isMale = userProfile.gender === 'Nam';
+    const autoBmr = Math.round(10 * validWeight + 6.25 * validHeight - 5 * validAge + (isMale ? 5 : -161));
+    const realBmr = (userProfile.bmr && userProfile.bmr > 500) ? userProfile.bmr : autoBmr;
+    const realTdee = (userProfile.tdee && userProfile.tdee > 500) ? userProfile.tdee : Math.round(realBmr * (userProfile.activityLevel || 1.375));
+    const realTargetCal = (userProfile.targetCalories && userProfile.targetCalories > 500) ? userProfile.targetCalories : realTdee;
+    const realProteinG = (userProfile.macros?.proteinG && userProfile.macros.proteinG > 10) ? userProfile.macros.proteinG : Math.round((realTargetCal * 0.3) / 4);
+    const realCarbsG = (userProfile.macros?.carbsG && userProfile.macros.carbsG > 10) ? userProfile.macros.carbsG : Math.round((realTargetCal * 0.45) / 4);
+    const realFatG = (userProfile.macros?.fatG && userProfile.macros.fatG > 5) ? userProfile.macros.fatG : Math.round((realTargetCal * 0.25) / 9);
+
     const profile: WebPhysicalProfile = {
       name: userProfile.name,
       gender: userProfile.gender,
-      age: userProfile.age,
-      heightCm: userProfile.heightCm,
-      currentWeightKg: userProfile.currentWeightKg,
-      targetWeightKg: userProfile.targetWeightKg,
-      activityLabel: userProfile.activityLabel,
-      nutritionGoalLabel: userProfile.nutritionGoalLabel,
-      bmr: userProfile.bmr,
-      tdee: userProfile.tdee,
-      targetCalories: userProfile.targetCalories,
-      macros: userProfile.macros,
+      age: validAge,
+      heightCm: validHeight,
+      currentWeightKg: validWeight,
+      targetWeightKg: userProfile.targetWeightKg || validWeight,
+      activityLabel: userProfile.activityLabel || 'Vận động vừa',
+      nutritionGoalLabel: userProfile.nutritionGoalLabel || 'Duy Trì Vóc Dáng',
+      bmr: realBmr,
+      tdee: realTdee,
+      targetCalories: realTargetCal,
+      macros: {
+        proteinG: realProteinG,
+        carbsG: realCarbsG,
+        fatG: realFatG,
+        proteinPct: userProfile.macros?.proteinPct || 30,
+        carbsPct: userProfile.macros?.carbsPct || 45,
+        fatPct: userProfile.macros?.fatPct || 25,
+        proteinPerKg: Number((realProteinG / validWeight).toFixed(1)),
+      },
       allergies: userProfile.allergies,
       dislikes: userProfile.dislikes,
       lunarVegetarian: userProfile.lunarVegetarian,
     };
 
     // 2. Tiến độ dinh dưỡng hôm nay
-    const remainingCalories = Math.max(0, userProfile.targetCalories - todayNutrition.consumedCalories);
-    const remainingProtein = Math.max(0, userProfile.macros.proteinG - todayNutrition.consumedProtein);
+    const remainingCalories = Math.max(0, realTargetCal - todayNutrition.consumedCalories);
+    const remainingProtein = Math.max(0, realProteinG - todayNutrition.consumedProtein);
 
     // 3. Tủ lạnh 3 ngăn & Cận date
     let rawPantryItems: any[] = [];
@@ -269,8 +289,10 @@ export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({ isOpen, onCl
     bgt: typeof budget,
     pan: typeof pantrySummary
   ): DisplayMessage => {
-    const remainingCalories = Math.max(0, prof.targetCalories - nut.consumedCalories);
-    const remainingProtein = Math.max(0, prof.macros.proteinG - nut.consumedProtein);
+    const validCal = (prof.targetCalories && prof.targetCalories > 500) ? prof.targetCalories : 2000;
+    const validProt = (prof.macros?.proteinG && prof.macros.proteinG > 10) ? prof.macros.proteinG : 150;
+    const remainingCalories = Math.max(0, validCal - nut.consumedCalories);
+    const remainingProtein = Math.max(0, validProt - nut.consumedProtein);
     const pantryText = pan.nearExpireItems && pan.nearExpireItems.length > 0
       ? pan.nearExpireItems.join('*, *')
       : 'Tủ lạnh đầy đủ & an toàn';
@@ -278,7 +300,7 @@ export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({ isOpen, onCl
     return {
       id: `welcome-${currentUser?.userId || 'guest'}`,
       sender: 'ai',
-      text: `Xin chào ${prof.name}! Tôi là **SmartMeal AI** 🤖\n\nTôi vừa đọc và đồng bộ toàn bộ dữ liệu thời gian thực mới nhất từ website của bạn:\n• **Mục tiêu thể chất:** ${prof.nutritionGoalLabel} (${prof.targetCalories.toLocaleString('vi-VN')} kcal/ngày, ${prof.macros.proteinG}g Đạm)\n• **Tiến độ hôm nay:** Đã nạp **${nut.consumedCalories} kcal** & **${nut.consumedProtein}g Protein** (Còn thiếu ${remainingProtein}g Đạm, ${remainingCalories} kcal)\n• **Ví đi chợ còn lại:** **${formatVND(bgt.remainingWeek)}** (Hạn mức ngày: ${formatVND(bgt.dailyCap)})\n• **Cảnh báo dị ứng (Khóa cứng 100%):** Đang kích hoạt chặn *${prof.allergies.join(', ') || 'Không có'}*\n• **Tủ lạnh hiện có (Ưu tiên Zero-Waste):** *${pantryText}*\n• **Lịch hôm nay:** ${solarDateStr} (Tức ${lunar.lunarDateStr})${lunar.isVegetarianDay ? `\n🌱 *Hôm nay là ${lunar.vegetarianReason} — Bạn có muốn ưu tiên món chay giàu đạm thực vật không?*` : ''}\n\nChào bạn ${prof.name.split(' ').slice(-1)[0]}! Bạn muốn tôi giải đáp câu hỏi nào về thực đơn, tủ lạnh, tiến độ đạm hôm nay hay chi tiêu ví?`,
+      text: `Xin chào ${prof.name}! Tôi là **SmartMeal AI** 🤖\n\nTôi vừa đọc và đồng bộ toàn bộ dữ liệu thời gian thực mới nhất từ website của bạn:\n• **Mục tiêu thể chất:** ${prof.nutritionGoalLabel || 'Duy Trì Vóc Dáng'} (${validCal.toLocaleString('vi-VN')} kcal/ngày, ${validProt}g Đạm)\n• **Tiến độ hôm nay:** Đã nạp **${nut.consumedCalories} kcal** & **${nut.consumedProtein}g Protein** (Còn thiếu ${remainingProtein}g Đạm, ${remainingCalories} kcal)\n• **Ví đi chợ còn lại:** **${formatVND(bgt.remainingWeek)}** (Hạn mức ngày: ${formatVND(bgt.dailyCap)})\n• **Cảnh báo dị ứng (Khóa cứng 100%):** Đang kích hoạt chặn *${prof.allergies.join(', ') || 'Không có'}*\n• **Tủ lạnh hiện có (Ưu tiên Zero-Waste):** *${pantryText}*\n• **Lịch hôm nay:** ${solarDateStr} (Tức ${lunar.lunarDateStr})${lunar.isVegetarianDay ? `\n🌱 *Hôm nay là ${lunar.vegetarianReason} — Bạn có muốn ưu tiên món chay giàu đạm thực vật không?*` : ''}\n\nChào bạn ${prof.name.split(' ').slice(-1)[0]}! Bạn muốn tôi giải đáp câu hỏi nào về thực đơn, tủ lạnh, tiến độ đạm hôm nay hay chi tiêu ví?`,
       time: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }),
     };
   };
@@ -317,11 +339,13 @@ export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({ isOpen, onCl
     };
 
     window.addEventListener('smartmeal_user_data_updated', handleSync);
+    window.addEventListener('smartmeal_budget_updated', handleSync);
     window.addEventListener('smartmeal_pantry_updated', handleSync);
     window.addEventListener('smartmeal_receipt_synced', handleSync);
     window.addEventListener('smartmeal_mealplan_updated', handleSync);
     return () => {
       window.removeEventListener('smartmeal_user_data_updated', handleSync);
+      window.removeEventListener('smartmeal_budget_updated', handleSync);
       window.removeEventListener('smartmeal_pantry_updated', handleSync);
       window.removeEventListener('smartmeal_receipt_synced', handleSync);
       window.removeEventListener('smartmeal_mealplan_updated', handleSync);
@@ -340,6 +364,7 @@ export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({ isOpen, onCl
   }, [isOpen]);
 
   const quickPrompts = [
+    'Đọc lại toàn bộ chỉ số thể chất, dinh dưỡng và tài chính',
     'Hôm nay tôi đã ăn đủ đạm chưa? Còn thiếu bao nhiêu?',
     'Tối nay ăn gì theo lịch thực đơn hôm nay?',
     'Tủ lạnh tôi còn gì sắp hết hạn cần nấu gấp?',

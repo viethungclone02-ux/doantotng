@@ -243,25 +243,35 @@ export class UserService {
         allergies = allergyRes.map((a: any) => a.AllergenName);
       }
 
+      const gender = user.Gender || 'Nam';
+      const age = user.Age ? Number(user.Age) : 24;
+      const heightCm = user.HeightCm ? Number(user.HeightCm) : 168;
+      const weightKg = user.WeightKg ? Number(user.WeightKg) : 62;
+      const activityLevel = user.ActivityLevel || 'Moderate';
+      const goal = user.Goal || 'Maintenance';
+      const goalLabel = goal === 'Bulking' ? 'Tăng Cơ' : goal === 'Cutting' ? 'Giảm Mỡ' : 'Duy Trì Vóc Dáng';
+      const targetCalories = user.TargetCalories ? Number(user.TargetCalories) : 2000;
+      const weeklyBudget = user.WeeklyBudgetVND ? Number(user.WeeklyBudgetVND) : 700000;
+
       return {
         success: true,
         data: {
           userId: user.UserId,
           name: user.FullName,
           email: user.Email,
-          gender: user.Gender || null,
-          age: user.Age || null,
-          heightCm: user.HeightCm || null,
-          weightKg: user.WeightKg || null,
-          activityLevel: user.ActivityLevel || null,
-          goal: user.Goal || null,
-          goalLabel: user.Goal ? (user.Goal === 'Bulking' ? 'Tăng Cơ' : user.Goal === 'Cutting' ? 'Giảm Mỡ' : 'Duy Trì Thể Trạng') : null,
-          targetCalories: user.TargetCalories || null,
+          gender,
+          age,
+          heightCm,
+          weightKg,
+          activityLevel,
+          goal,
+          goalLabel,
+          targetCalories,
           currentCalories: 1510,
-          protein: { current: 114, target: user.TargetProteinG || null },
-          carbs: { current: 165, target: user.TargetCarbsG || null },
-          fat: { current: 42, target: user.TargetFatG || null },
-          weeklyBudget: user.WeeklyBudgetVND ? Number(user.WeeklyBudgetVND) : null,
+          protein: { current: 114, target: user.TargetProteinG ? Number(user.TargetProteinG) : 150 },
+          carbs: { current: 165, target: user.TargetCarbsG ? Number(user.TargetCarbsG) : 225 },
+          fat: { current: 42, target: user.TargetFatG ? Number(user.TargetFatG) : 55 },
+          weeklyBudget,
           allergies: allergies,
           dislikes: dislikes,
           foodRestrictions: foodRestrictions,
@@ -311,6 +321,15 @@ export class UserService {
         [userId]
       );
 
+      const resolvedBudget = Number(weeklyBudgetVND || data.weeklyBudget) || undefined;
+      const resolvedHeight = Number(heightCm) || undefined;
+      const resolvedWeight = Number(weightKg) || undefined;
+      const resolvedAge = Number(age) || undefined;
+      const resolvedCalories = Number(targetCalories) || undefined;
+      const resolvedProtein = Number(targetProteinG) || undefined;
+      const resolvedCarbs = Number(targetCarbsG) || undefined;
+      const resolvedFat = Number(targetFatG) || undefined;
+
       if (existing && existing.length > 0) {
         await this.dataSource.query(
           `UPDATE User_Health_Profiles
@@ -329,17 +348,17 @@ export class UserService {
            WHERE UserId = @0`,
           [
             userId,
-            gender || 'Nam',
-            age || 22,
-            heightCm || 172,
-            weightKg || 68,
-            activityLevel || 'Moderate',
-            goal || 'Bulking',
-            targetCalories || 2200,
-            targetProteinG || 150,
-            targetCarbsG || 220,
-            targetFatG || 60,
-            weeklyBudgetVND || 600000,
+            gender || null,
+            resolvedAge || null,
+            resolvedHeight || null,
+            resolvedWeight || null,
+            activityLevel || null,
+            goal || null,
+            resolvedCalories || null,
+            resolvedProtein || null,
+            resolvedCarbs || null,
+            resolvedFat || null,
+            resolvedBudget || null,
           ]
         );
       } else {
@@ -350,16 +369,16 @@ export class UserService {
           [
             userId,
             gender || 'Nam',
-            age || 22,
-            heightCm || 172,
-            weightKg || 68,
+            resolvedAge || 24,
+            resolvedHeight || 168,
+            resolvedWeight || 62,
             activityLevel || 'Moderate',
-            goal || 'Bulking',
-            targetCalories || 2200,
-            targetProteinG || 150,
-            targetCarbsG || 220,
-            targetFatG || 60,
-            weeklyBudgetVND || 600000,
+            goal || 'Maintenance',
+            resolvedCalories || 2000,
+            resolvedProtein || 150,
+            resolvedCarbs || 225,
+            resolvedFat || 55,
+            resolvedBudget || 700000,
           ]
         );
       }

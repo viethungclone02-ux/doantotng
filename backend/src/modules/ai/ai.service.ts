@@ -152,16 +152,29 @@ export function buildSmartMealSystemPrompt(params: {
     : `${defaultDateStr} (${defaultTimeStr})`;
 
   // 3. Thể chất & Gym
+  const validWeight = (prof?.currentWeightKg && prof.currentWeightKg > 0) ? prof.currentWeightKg : 62;
+  const validHeight = (prof?.heightCm && prof.heightCm > 0) ? prof.heightCm : 168;
+  const validAge = (prof?.age && prof.age > 0) ? prof.age : 24;
+  const isMale = (prof?.gender || 'Nam') === 'Nam';
+  const autoBmr = Math.round(10 * validWeight + 6.25 * validHeight - 5 * validAge + (isMale ? 5 : -161));
+  const realBmr = (prof?.bmr && prof.bmr > 500) ? prof.bmr : autoBmr;
+  const realTdee = (prof?.tdee && prof.tdee > 500) ? prof.tdee : Math.round(realBmr * 1.375);
+  const realTargetCal = (prof?.targetCalories && prof.targetCalories > 500) ? prof.targetCalories : realTdee;
+  const realProteinG = (prof?.macros?.proteinG && prof.macros.proteinG > 10) ? prof.macros.proteinG : Math.round((realTargetCal * 0.3) / 4);
+  const realCarbsG = (prof?.macros?.carbsG && prof.macros.carbsG > 10) ? prof.macros.carbsG : Math.round((realTargetCal * 0.45) / 4);
+  const realFatG = (prof?.macros?.fatG && prof.macros.fatG > 5) ? prof.macros.fatG : Math.round((realTargetCal * 0.25) / 9);
+  const realProtPerKg = Number((realProteinG / validWeight).toFixed(1));
+
   const physicalText = prof
-    ? `- Họ tên: ${prof.name || params.userName} | Giới tính: ${prof.gender || 'Nam'} | Tuổi: ${prof.age || 22} tuổi
-- Chiều cao: ${prof.heightCm || 172}cm | Cân nặng hiện tại: ${prof.currentWeightKg || 68}kg -> Mục tiêu: ${prof.targetWeightKg || 65}kg
+    ? `- Họ tên: ${prof.name || params.userName} | Giới tính: ${prof.gender || 'Nam'} | Tuổi: ${validAge} tuổi
+- Chiều cao: ${validHeight}cm | Cân nặng hiện tại: ${validWeight}kg -> Mục tiêu: ${prof.targetWeightKg || validWeight}kg
 - Mức độ vận động: ${prof.activityLabel || 'Vận động vừa'}
-- Năng lượng cơ bản (BMR): ${fmtNum(prof.bmr)} kcal | Tiêu hao hàng ngày (TDEE): ${fmtNum(prof.tdee)} kcal
-- Mục tiêu thể hình: ${prof.nutritionGoalLabel || params.goal} (Calo đích: ${fmtNum(prof.targetCalories)} kcal/ngày)
+- Năng lượng cơ bản (BMR): ${fmtNum(realBmr)} kcal | Tiêu hao hàng ngày (TDEE): ${fmtNum(realTdee)} kcal
+- Mục tiêu thể hình: ${prof.nutritionGoalLabel || params.goal} (Calo đích: ${fmtNum(realTargetCal)} kcal/ngày)
 - Phân bổ Macro chuẩn Gym:
-  * Chất đạm (Protein): ${prof.macros?.proteinG ?? 193}g (~${prof.macros?.proteinPerKg ?? 2.8}g/kg thể trọng, chiếm ${prof.macros?.proteinPct ?? 35}% tổng calo)
-  * Tinh bột (Carbs): ${prof.macros?.carbsG ?? 248}g (${prof.macros?.carbsPct ?? 45}%)
-  * Chất béo tốt (Fat): ${prof.macros?.fatG ?? 49}g (${prof.macros?.fatPct ?? 20}%)
+  * Chất đạm (Protein): ${realProteinG}g (~${realProtPerKg}g/kg thể trọng, chiếm ${prof.macros?.proteinPct || 30}% tổng calo)
+  * Tinh bột (Carbs): ${realCarbsG}g (${prof.macros?.carbsPct || 45}%)
+  * Chất béo tốt (Fat): ${realFatG}g (${prof.macros?.fatPct || 25}%)
 - Chế độ ăn chay Âm lịch: ${prof.lunarVegetarian?.enabled ? `KÍCH HOẠT (${prof.lunarVegetarian.ruleLabel}, nguồn đạm: ${prof.lunarVegetarian.proteinSource === 'vegan' ? 'Thuần chay 100%' : 'Ovo-Lacto Trứng & Sữa'})` : 'Tắt'}`
     : `- Người dùng: ${params.userName} | Mục tiêu: ${params.goal}`;
 

@@ -19,7 +19,7 @@ import {
 } from 'lucide-react';
 import { BudgetStatus } from '../../types';
 import { useRealtimeClock } from '../../hooks/useRealtimeClock';
-import { useApp } from '../../context/AppContext';
+import { useApp, getUserStorageKey } from '../../context/AppContext';
 import { adminService, SystemNotificationItem } from '../../services/adminService';
 
 interface HeaderProps {
@@ -37,16 +37,42 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenBudgetModal,
   onToggleMobileMenu
 }) => {
-  const { pantrySummary } = useApp();
+  const { pantrySummary, currentUser, userProfile } = useApp();
 
   // Modal Lịch Vạn Niên & Nhịp Sinh Học
   const [isCalendarModalOpen, setIsCalendarModalOpen] = useState(false);
 
-  // Dropdown Chuông Thông Báo (Kết nối với Admin & Tủ lạnh User)
+  // Dropdown Chuông Thông Báo (Kết nối với Admin & Tủ lạnh User & Ngân sách)
   const [isNotifOpen, setIsNotifOpen] = useState(false);
   const [systemNotifs, setSystemNotifs] = useState<SystemNotificationItem[]>([]);
   const [lunarEventBanner, setLunarEventBanner] = useState<string>('');
-  const [readNotifIds, setReadNotifIds] = useState<string[]>([]);
+  
+  const readNotifKey = getUserStorageKey(currentUser?.userId, 'read_notifications');
+  const [readNotifIds, setReadNotifIds] = useState<string[]>(() => {
+    try {
+      const saved = localStorage.getItem(readNotifKey);
+      if (saved) return JSON.parse(saved);
+    } catch {}
+    return [];
+  });
+
+  const markAllAsRead = (ids: string[]) => {
+    setReadNotifIds(ids);
+    try {
+      localStorage.setItem(readNotifKey, JSON.stringify(ids));
+    } catch {}
+  };
+
+  const markSingleAsRead = (id: string) => {
+    setReadNotifIds((prev) => {
+      if (prev.includes(id)) return prev;
+      const updated = [...prev, id];
+      try {
+        localStorage.setItem(readNotifKey, JSON.stringify(updated));
+      } catch {}
+      return updated;
+    });
+  };
 
   // Đồng hồ và ngày tháng thay đổi thời gian thực
   const {
@@ -95,6 +121,17 @@ export const Header: React.FC<HeaderProps> = ({
       });
     }
 
+    if (budget?.weeklyBudget > 0 && budget?.remainingBudget < 150000) {
+      list.push({
+        id: 'budget-warning-low',
+        title: `⚠️ Hạn mức Ví chợ tuần này chỉ còn ${formatVND(budget.remainingBudget)}!`,
+        content: `Bạn đã chi ${formatVND(budget.weeklySpent)} / ${formatVND(budget.weeklyBudget)}. Hãy ưu tiên các món tiết kiệm dưới 25k từ kho món.`,
+        badge: 'Ví Chợ Cảnh Báo',
+        badgeColor: 'bg-amber-100 text-amber-800 border-amber-200',
+        timeLabel: 'Tuần này',
+      });
+    }
+
     if (lunar.isVegetarianDay) {
       list.push({
         id: 'lunar-veg-today',
@@ -103,6 +140,17 @@ export const Header: React.FC<HeaderProps> = ({
         badge: 'Lịch Ăn Chay',
         badgeColor: 'bg-emerald-100 text-emerald-800 border-emerald-200',
         timeLabel: 'Âm lịch hôm nay',
+      });
+    }
+
+    if (activeAllergies && activeAllergies.length > 0) {
+      list.push({
+        id: 'allergies-shield-active',
+        title: `🛡️ Đang khóa cứng ${activeAllergies.length} nhóm dị ứng thực phẩm`,
+        content: `Hệ thống tự động loại bỏ mọi món ăn và gia vị chứa: ${activeAllergies.join(', ')}.`,
+        badge: 'An Toàn Dị Ứng',
+        badgeColor: 'bg-rose-100 text-rose-800 border-rose-200',
+        timeLabel: 'Hệ thống bảo vệ',
       });
     }
 
@@ -307,7 +355,7 @@ export const Header: React.FC<HeaderProps> = ({
                     </div>
                     <button
                       type="button"
-                      onClick={() => setReadNotifIds(combinedNotifications.map((n) => n.id))}
+                      onClick={() => markAllAsRead(combinedNotifications.map((n) => n.id))}
                       className="text-[10px] font-bold text-emerald-300 hover:underline cursor-pointer"
                     >
                       Đánh dấu đã đọc
@@ -320,9 +368,7 @@ export const Header: React.FC<HeaderProps> = ({
                       return (
                         <div
                           key={item.id}
-                          onClick={() => {
-                            if (!isRead) setReadNotifIds((prev) => [...prev, item.id]);
-                          }}
+                          onClick={() => markSingleAsRead(item.id)}
                           className={`p-3.5 hover:bg-slate-50 transition-colors cursor-pointer space-y-1 ${isRead ? 'opacity-65 bg-white' : 'bg-emerald-50/20'
                             }`}
                         >

@@ -12,6 +12,12 @@ export class BudgetController {
     return this.budgetService.getBudgetSummary(req.user.userId);
   }
 
+  @Post('cap')
+  async updateBudgetCap(@Req() req: AuthenticatedRequest, @Body() body: any) {
+    const weeklyBudget = Number(body?.weeklyBudget || body?.weeklyBudgetVND || body?.amount || 700000);
+    return this.budgetService.updateBudgetCap(req.user.userId, weeklyBudget);
+  }
+
   @Get('transactions')
   async getTransactions(@Req() req: AuthenticatedRequest) {
     return this.budgetService.getTransactions(req.user.userId);

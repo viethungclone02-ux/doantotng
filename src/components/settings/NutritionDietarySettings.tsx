@@ -54,11 +54,11 @@ export const NutritionDietarySettings: React.FC = () => {
   // =========================================================================
   // KHỐI 1: CHỈ SỐ CƠ THỂ & MỤC TIÊU (BODY METRICS & GOAL)
   // =========================================================================
-  const [heightCm, setHeightCm] = useState<number>(userProfile.heightCm);
-  const [currentWeightKg, setCurrentWeightKg] = useState<number>(userProfile.currentWeightKg);
-  const [targetWeightKg, setTargetWeightKg] = useState<number>(userProfile.targetWeightKg);
-  const [age, setAge] = useState<number>(userProfile.age);
-  const [gender, setGender] = useState<'male' | 'female'>(userProfile.gender === 'Nam' ? 'male' : 'female');
+  const [heightCm, setHeightCm] = useState<number>(userProfile.heightCm || 168);
+  const [currentWeightKg, setCurrentWeightKg] = useState<number>(userProfile.currentWeightKg || 62);
+  const [targetWeightKg, setTargetWeightKg] = useState<number>(userProfile.targetWeightKg || 60);
+  const [age, setAge] = useState<number>(userProfile.age || 24);
+  const [gender, setGender] = useState<'male' | 'female'>(userProfile.gender === 'Nữ' ? 'female' : 'male');
 
   // Dropdown Mức độ vận động (Activity Level)
   const [activityLevel, setActivityLevel] = useState<number>(userProfile.activityLevel); // 1.2, 1.375, 1.55, 1.725
@@ -184,48 +184,58 @@ export const NutritionDietarySettings: React.FC = () => {
 
   // Tự động đồng bộ lại Form Settings khi userProfile hoặc budget thay đổi sau F5
   useEffect(() => {
-    setHeightCm(userProfile.heightCm);
-    setCurrentWeightKg(userProfile.currentWeightKg);
-    setTargetWeightKg(userProfile.targetWeightKg);
-    setAge(userProfile.age);
-    setGender(userProfile.gender === 'Nam' ? 'male' : 'female');
-    setActivityLevel(userProfile.activityLevel);
-    setNutritionGoal(userProfile.nutritionGoal);
-    setProteinPct(userProfile.macros.proteinPct);
-    setCarbsPct(userProfile.macros.carbsPct);
-    setFatPct(userProfile.macros.fatPct);
+    if (userProfile.heightCm > 0) setHeightCm(userProfile.heightCm);
+    if (userProfile.currentWeightKg > 0) setCurrentWeightKg(userProfile.currentWeightKg);
+    if (userProfile.targetWeightKg > 0) setTargetWeightKg(userProfile.targetWeightKg);
+    if (userProfile.age > 0) setAge(userProfile.age);
+    setGender(userProfile.gender === 'Nữ' ? 'female' : 'male');
+    if (userProfile.activityLevel) setActivityLevel(userProfile.activityLevel);
+    if (userProfile.nutritionGoal) setNutritionGoal(userProfile.nutritionGoal);
+    if (userProfile.macros.proteinPct > 0) {
+      setProteinPct(userProfile.macros.proteinPct);
+      setCarbsPct(userProfile.macros.carbsPct);
+      setFatPct(userProfile.macros.fatPct);
+    }
     setAllergies(userProfile.allergies);
     setDislikes(userProfile.dislikes);
     setRestrictions(
       buildRestrictionsFromProfile(userProfile.allergies, userProfile.dislikes, userProfile.foodRestrictions)
     );
-    setAutoLunarVegetarian(userProfile.lunarVegetarian.enabled);
-    setLunarSchedule(userProfile.lunarVegetarian.rule as any || 'nhi_trai');
-    setVegetarianProteinType(userProfile.lunarVegetarian.proteinSource || 'ovo_lacto');
-    setWeeklyBudgetCap(budget.weeklyBudget);
-    setDailyWarningCap(budget.dailyCap);
+    setAutoLunarVegetarian(Boolean(userProfile.lunarVegetarian?.enabled));
+    setLunarSchedule(userProfile.lunarVegetarian?.rule as any || 'nhi_trai');
+    setVegetarianProteinType(userProfile.lunarVegetarian?.proteinSource || 'ovo_lacto');
+    if (budget.weeklyBudget > 0) setWeeklyBudgetCap(budget.weeklyBudget);
+    if (budget.dailyCap > 0) setDailyWarningCap(budget.dailyCap);
   }, [userProfile, budget]);
 
   // =========================================================================
   // TÍNH TOÁN BMR, TDEE, DAILY TARGET, GRAMS THEO THỜI GIAN THỰC (CỘT PHẢI)
   // =========================================================================
   const { bmr, tdee, dailyTargetKcal, proteinGrams, carbsGrams, fatGrams, proteinPerKg } = useMemo(() => {
-    let calculatedBmr = 10 * currentWeightKg + 6.25 * heightCm - 5 * age + (gender === 'male' ? 5 : -161);
+    const validWeight = currentWeightKg > 0 ? currentWeightKg : 62;
+    const validHeight = heightCm > 0 ? heightCm : 168;
+    const validAge = age > 0 ? age : 24;
+
+    let calculatedBmr = 10 * validWeight + 6.25 * validHeight - 5 * validAge + (gender === 'male' ? 5 : -161);
     calculatedBmr = Math.round(calculatedBmr);
 
-    const calculatedTdee = Math.round(calculatedBmr * activityLevel);
+    const calculatedTdee = Math.round(calculatedBmr * (activityLevel || 1.375));
 
     let target = calculatedTdee;
     if (nutritionGoal === 'cutting') {
-      target = calculatedTdee - 400;
+      target = Math.max(1200, calculatedTdee - 400);
     } else if (nutritionGoal === 'bulking') {
       target = calculatedTdee + 300;
     }
 
-    const pGrams = Math.round((target * (proteinPct / 100)) / 4);
-    const cGrams = Math.round((target * (carbsPct / 100)) / 4);
-    const fGrams = Math.round((target * (fatPct / 100)) / 9);
-    const pPerKg = (pGrams / currentWeightKg).toFixed(1);
+    const pPct = proteinPct || 30;
+    const cPct = carbsPct || 45;
+    const fPct = fatPct || 25;
+
+    const pGrams = Math.round((target * (pPct / 100)) / 4);
+    const cGrams = Math.round((target * (cPct / 100)) / 4);
+    const fGrams = Math.round((target * (fPct / 100)) / 9);
+    const pPerKg = (pGrams / validWeight).toFixed(1);
 
     return {
       bmr: calculatedBmr,

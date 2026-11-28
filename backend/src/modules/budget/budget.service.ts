@@ -15,8 +15,10 @@ export class BudgetService {
         `SELECT WeeklyBudgetVND FROM User_Health_Profiles WHERE UserId = @0`,
         [userId]
       );
-      const weeklyBudget = profile.length > 0 ? Number(profile[0].WeeklyBudgetVND) : 1100000;
-      const totalBudgetMonth = weeklyBudget * 4 + 100000; // ~4.500.000đ
+      const weeklyBudget = (profile.length > 0 && Number(profile[0].WeeklyBudgetVND) > 0)
+        ? Number(profile[0].WeeklyBudgetVND)
+        : 700000;
+      const totalBudgetMonth = weeklyBudget * 4 + 100000;
 
       // 2. Tính tổng chi tiêu thực tế từ bảng Budget_Transactions
       const spentResult = await this.dataSource.query(
@@ -25,9 +27,9 @@ export class BudgetService {
       );
       const totalSpent = spentResult.length > 0 ? Number(spentResult[0].TotalSpent) : 0;
       
-      const spentMonth = totalSpent > 0 ? totalSpent : 3680000;
-      const remainingBudget = Math.max(0, totalBudgetMonth - spentMonth);
-      const weeklySpent = totalSpent > 0 ? Math.min(totalSpent, weeklyBudget) : 980000;
+      const spentMonth = totalSpent;
+      const weeklySpent = Math.min(totalSpent, weeklyBudget);
+      const remainingBudget = Math.max(0, weeklyBudget - weeklySpent);
 
       return {
         success: true,
@@ -37,12 +39,40 @@ export class BudgetService {
           remainingBudget,
           weeklyBudget,
           weeklySpent,
+          dailyCap: Math.round(weeklyBudget / 7),
           status: remainingBudget > 0 ? 'safe' : 'warning',
           percentage: totalBudgetMonth > 0 ? Math.min(100, Math.round((spentMonth / totalBudgetMonth) * 100)) : 0,
         },
       };
     } catch (error) {
       throw new InternalServerErrorException(`Lỗi khi lấy tổng quan ngân sách: ${error.message}`);
+    }
+  }
+
+  /**
+   * Cập nhật hạn mức ngân sách tuần trực tiếp vào User_Health_Profiles
+   */
+  async updateBudgetCap(userId: number = 1, weeklyBudgetVND: number = 700000) {
+    try {
+      const budgetVal = Number(weeklyBudgetVND) || 700000;
+      const existing = await this.dataSource.query(
+        `SELECT ProfileId FROM User_Health_Profiles WHERE UserId = @0`,
+        [userId]
+      );
+      if (existing.length > 0) {
+        await this.dataSource.query(
+          `UPDATE User_Health_Profiles SET WeeklyBudgetVND = @1 WHERE UserId = @0`,
+          [userId, budgetVal]
+        );
+      } else {
+        await this.dataSource.query(
+          `INSERT INTO User_Health_Profiles (UserId, WeeklyBudgetVND) VALUES (@0, @1)`,
+          [userId, budgetVal]
+        );
+      }
+      return this.getBudgetSummary(userId);
+    } catch (error) {
+      throw new InternalServerErrorException(`Lỗi khi cập nhật trần ngân sách: ${error.message}`);
     }
   }
 

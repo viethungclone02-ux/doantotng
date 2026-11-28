@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useApp } from '../../context/AppContext';
+import { useApp, getUserStorageKey } from '../../context/AppContext';
 import { 
   Wallet, 
   Flame, 
@@ -127,21 +127,180 @@ export const BentoDashboard: React.FC = () => {
               };
             });
             setMeals(mappedMeals);
+            setIsLiveDb(true);
+            return;
           }
-          setIsLiveDb(true);
-        } else if (currentUser?.userId !== 1) {
-          setMeals([]);
         }
+
+        // Kế hoạch thực đơn dự phòng đọc từ localStorage hoặc sinh tự động theo Lịch Âm & Thể chất User
+        const isVegToday = Boolean(lunar.isVegetarianDay || (userProfile.lunarVegetarian?.enabled && (lunar.day === 1 || lunar.day === 15)));
+        let fallbackMeals: MealItem[] = [];
+
+        try {
+          const mealPlanStorageKey = getUserStorageKey(currentUser?.userId, 'current_meal_plan');
+          const savedPlanStr = localStorage.getItem(mealPlanStorageKey);
+          if (savedPlanStr) {
+            const savedPlan = JSON.parse(savedPlanStr);
+            if (Array.isArray(savedPlan) && savedPlan.length === 7) {
+              const dayIdx = rawDate.getDay() === 0 ? 6 : rawDate.getDay() - 1;
+              const todayPlan = savedPlan[dayIdx];
+              if (todayPlan) {
+                fallbackMeals = [
+                  {
+                    id: todayPlan.breakfast.id || 'b-today',
+                    type: 'sang',
+                    typeLabel: 'Bữa Sáng',
+                    name: todayPlan.breakfast.name,
+                    cost: todayPlan.breakfast.cost,
+                    calories: todayPlan.breakfast.calories,
+                    protein: todayPlan.breakfast.protein,
+                    carbs: 45,
+                    fat: 10,
+                    cookTime: '10-15 phút',
+                    isCooked: todayNutrition.cookedMealIds.includes(todayPlan.breakfast.id),
+                    ingredients: [{ name: 'Nguyên liệu chuẩn bị theo thực đơn', amount: '1 phần', price: todayPlan.breakfast.cost }],
+                    steps: ['Sơ chế và chế biến theo công thức dinh dưỡng chuẩn Gym.'],
+                  },
+                  {
+                    id: todayPlan.lunch.id || 'l-today',
+                    type: 'trua',
+                    typeLabel: 'Bữa Trưa',
+                    name: todayPlan.lunch.name,
+                    cost: todayPlan.lunch.cost,
+                    calories: todayPlan.lunch.calories,
+                    protein: todayPlan.lunch.protein,
+                    carbs: 65,
+                    fat: 14,
+                    cookTime: '20-25 phút',
+                    isCooked: todayNutrition.cookedMealIds.includes(todayPlan.lunch.id),
+                    ingredients: [{ name: 'Nguyên liệu chuẩn bị theo thực đơn', amount: '1 phần', price: todayPlan.lunch.cost }],
+                    steps: ['Chế biến thơm ngon, kiểm soát gia vị và dầu mỡ.'],
+                  },
+                  {
+                    id: todayPlan.dinner.id || 'd-today',
+                    type: 'toi',
+                    typeLabel: 'Bữa Tối',
+                    name: todayPlan.dinner.name,
+                    cost: todayPlan.dinner.cost,
+                    calories: todayPlan.dinner.calories,
+                    protein: todayPlan.dinner.protein,
+                    carbs: 50,
+                    fat: 12,
+                    cookTime: '15-20 phút',
+                    isCooked: todayNutrition.cookedMealIds.includes(todayPlan.dinner.id),
+                    ingredients: [{ name: 'Nguyên liệu chuẩn bị theo thực đơn', amount: '1 phần', price: todayPlan.dinner.cost }],
+                    steps: ['Nấu nhanh nhẹ bụng, dễ tiêu hóa cho buổi tối.'],
+                  },
+                ];
+              }
+            }
+          }
+        } catch {}
+
+        if (fallbackMeals.length === 0) {
+          fallbackMeals = isVegToday ? [
+            {
+              id: 'm-veg-breakfast',
+              type: 'sang',
+              typeLabel: 'Bữa Sáng (Ăn Chay)',
+              name: 'Phở chay nấm đùi gà & Tàu hũ ky giòn rụm',
+              cost: 22000,
+              calories: 410,
+              protein: 26,
+              carbs: 55,
+              fat: 9,
+              cookTime: '15 phút',
+              isCooked: todayNutrition.cookedMealIds.includes('m-veg-breakfast'),
+              ingredients: [{ name: 'Bánh phở gạo lứt & Nấm đùi gà', amount: '1 phần', price: 22000 }],
+              steps: ['Nấu nước dùng rau củ quả ngọt thanh.', 'Trụng phở, xếp nấm đùi gà xào thơm và tàu hũ ky chiên giòn.'],
+            },
+            {
+              id: 'm-veg-lunch',
+              type: 'trua',
+              typeLabel: 'Bữa Trưa (Ăn Chay)',
+              name: 'Cơm gạo lứt Đậu hũ non sốt nấm đông cô & Canh rong biển hạt sen',
+              cost: 28000,
+              calories: 520,
+              protein: 36,
+              carbs: 68,
+              fat: 12,
+              cookTime: '20 phút',
+              isCooked: todayNutrition.cookedMealIds.includes('m-veg-lunch'),
+              ingredients: [{ name: 'Đậu hũ non hữu cơ & Nấm đông cô', amount: '1 phần', price: 28000 }],
+              steps: ['Sốt nấm đông cô với dầu hào chay và tương đen.', 'Dùng nóng với cơm gạo lứt và canh rong biển thanh mát.'],
+            },
+            {
+              id: 'm-veg-dinner',
+              type: 'toi',
+              typeLabel: 'Bữa Tối (Ăn Chay)',
+              name: 'Đậu hũ áp chảo sả ớt & Canh chua chay nấm rơm bắp ngọt',
+              cost: 25000,
+              calories: 450,
+              protein: 30,
+              carbs: 52,
+              fat: 11,
+              cookTime: '15 phút',
+              isCooked: todayNutrition.cookedMealIds.includes('m-veg-dinner'),
+              ingredients: [{ name: 'Đậu hũ trắng, nấm rơm, bắp ngọt, cà chua', amount: '1 phần', price: 25000 }],
+              steps: ['Áp chảo đậu hũ vàng đều 2 mặt với sả băm ớt tươi.', 'Nấu canh chua nấm thanh nhiệt giải độc cơ thể.'],
+            },
+          ] : [
+            {
+              id: 'm-norm-breakfast',
+              type: 'sang',
+              typeLabel: 'Bữa Sáng',
+              name: 'Bánh mì nguyên cám ức gà xé & Trứng ốp la lòng đào',
+              cost: 24000,
+              calories: 420,
+              protein: 34,
+              carbs: 42,
+              fat: 12,
+              cookTime: '12 phút',
+              isCooked: todayNutrition.cookedMealIds.includes('m-norm-breakfast'),
+              ingredients: [{ name: 'Bánh mì nguyên cám, ức gà CP, trứng gà Ba Huân', amount: '1 phần', price: 24000 }],
+              steps: ['Áp chảo bánh mì giòn 2 mặt.', 'Kẹp ức gà xé, dưa leo và trứng ốp la lòng đào giàu đạm.'],
+            },
+            {
+              id: 'm-norm-lunch',
+              type: 'trua',
+              typeLabel: 'Bữa Trưa',
+              name: 'Cơm gạo lứt ức gà áp chảo sốt tiêu đen & Bông cải xanh luộc',
+              cost: 32000,
+              calories: 560,
+              protein: 48,
+              carbs: 65,
+              fat: 11,
+              cookTime: '20 phút',
+              isCooked: todayNutrition.cookedMealIds.includes('m-norm-lunch'),
+              ingredients: [{ name: '150g ức gà tươi, bông cải xanh, gạo lứt tím', amount: '1 phần', price: 32000 }],
+              steps: ['Ướp ức gà với tiêu đen Phú Quốc và áp chảo không dầu.', 'Luộc bông cải xanh giòn ngọt, ăn cùng cơm gạo lứt dẻo thơm.'],
+            },
+            {
+              id: 'm-norm-dinner',
+              type: 'toi',
+              typeLabel: 'Bữa Tối',
+              name: 'Thịt bò nạc xào cần tây & Canh bí đỏ băm nhuyễn thịt nạc',
+              cost: 35000,
+              calories: 490,
+              protein: 42,
+              carbs: 48,
+              fat: 12,
+              cookTime: '18 phút',
+              isCooked: todayNutrition.cookedMealIds.includes('m-norm-dinner'),
+              ingredients: [{ name: 'Thăn bò mềm, cần tây, bí đỏ, thịt nạc heo', amount: '1 phần', price: 35000 }],
+              steps: ['Xào nhanh thịt bò với cần tây trên lửa lớn giữ độ mềm ngọt.', 'Nấu canh bí đỏ thanh ngọt nhẹ bụng trước giờ ngủ.'],
+            },
+          ];
+        }
+
+        setMeals(fallbackMeals);
       } catch (err) {
         console.warn('Lỗi đồng bộ Dashboard từ Database:', err);
-        if (currentUser?.userId !== 1) {
-          setMeals([]);
-        }
       }
     };
 
     loadBentoFromDb();
-  }, [rawDate, currentUser?.userId]);
+  }, [rawDate, currentUser?.userId, lunar, userProfile, todayNutrition.cookedMealIds]);
 
   // Lấy danh sách nguyên liệu thực tế để vét tủ lạnh
   const getActivePantryIngredients = () => {
