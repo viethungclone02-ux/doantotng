@@ -17,7 +17,7 @@ export interface FoodRestrictionItem {
 
 @Injectable()
 export class UserService {
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(private readonly dataSource: DataSource) { }
 
   /**
    * Lấy danh sách Dị ứng & Khẩu vị chi tiết của User qua Stored Procedure sp_GetUserFoodRestrictions

@@ -147,7 +147,7 @@ export function buildSmartMealSystemPrompt(params: {
   const dislikesText = dislikesList.length > 0 ? dislikesList.join(', ') : 'Không có';
 
   // 2. Thời gian & Lịch âm dương
-  const timeInfo = fw?.timeContext 
+  const timeInfo = fw?.timeContext
     ? `${fw.timeContext.solarDateStr} (Bây giờ: ${fw.timeContext.currentTime}) - Âm lịch: ${fw.timeContext.lunarDateStr}${fw.timeContext.isVegetarianDay ? ` [NGÀY ĂN CHAY: ${fw.timeContext.vegetarianReason || 'Ngày chay Âm lịch'}]` : ''}`
     : `${defaultDateStr} (${defaultTimeStr})`;
 
@@ -469,7 +469,7 @@ export class AiService {
           `EXEC sp_GetSafeDishesForUser @UserId = @0, @PageSize = 20`,
           [userId]
         );
-      } catch {}
+      } catch { }
 
       return meals.map((meal) => {
         const mealName = (meal.name || meal.RecipeName || '').toLowerCase();

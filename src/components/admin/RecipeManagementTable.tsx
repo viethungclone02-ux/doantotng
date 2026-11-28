@@ -82,7 +82,7 @@ export const RecipeManagementTable: React.FC = () => {
     try {
       const saved = localStorage.getItem(favStorageKey);
       if (saved) return JSON.parse(saved);
-    } catch {}
+    } catch { }
     return [];
   });
 
@@ -101,7 +101,7 @@ export const RecipeManagementTable: React.FC = () => {
       const updated = exists ? prev.filter((id) => id !== recipeCodeOrId) : [...prev, recipeCodeOrId];
       try {
         localStorage.setItem(favStorageKey, JSON.stringify(updated));
-      } catch {}
+      } catch { }
       showToast(exists ? `Đã bỏ yêu thích "${recipeName}"` : `❤️ Đã thêm "${recipeName}" vào Món Yêu Thích!`, 'heart');
       return updated;
     });
@@ -243,7 +243,7 @@ export const RecipeManagementTable: React.FC = () => {
 
       if (res && res.success) {
         showToast(`✅ Đã thêm món "${createForm.recipeName}" vào Kho Món Ăn thành công!`, 'copy');
-        
+
         // Lưu món mới vào bộ nhớ cục bộ để khi F5 luôn bảo toàn dữ liệu
         try {
           const savedCustom = localStorage.getItem('smartmeal_admin_custom_recipes');
@@ -271,7 +271,7 @@ export const RecipeManagementTable: React.FC = () => {
           const updatedCustom = [newRow, ...customList];
           localStorage.setItem('smartmeal_admin_custom_recipes', JSON.stringify(updatedCustom));
           setRecipes((prev) => [newRow, ...prev.filter((r) => r.id !== newRow.id)]);
-        } catch {}
+        } catch { }
 
         setIsCreateModalOpen(false);
         setCreateForm(initialCreateForm);
@@ -352,7 +352,7 @@ export const RecipeManagementTable: React.FC = () => {
         try {
           const savedCustom = localStorage.getItem('smartmeal_admin_custom_recipes');
           if (savedCustom) customAdditions = JSON.parse(savedCustom);
-        } catch {}
+        } catch { }
 
         const existingIds = new Set(mappedRows.map((r) => r.id));
         const combined = [...customAdditions.filter((c) => !existingIds.has(c.id)), ...mappedRows];
@@ -360,7 +360,7 @@ export const RecipeManagementTable: React.FC = () => {
         setRecipes(combined);
         try {
           localStorage.setItem('smartmeal_admin_recipes_cache', JSON.stringify(combined));
-        } catch {}
+        } catch { }
         setIsLiveBackend(true);
       }
     } catch (err) {
@@ -368,7 +368,7 @@ export const RecipeManagementTable: React.FC = () => {
       try {
         const cached = localStorage.getItem('smartmeal_admin_recipes_cache');
         if (cached) setRecipes(JSON.parse(cached));
-      } catch {}
+      } catch { }
       setIsLiveBackend(false);
     } finally {
       setIsLoading(false);
@@ -558,11 +558,10 @@ export const RecipeManagementTable: React.FC = () => {
               title={isFav ? 'Bỏ khỏi Món Yêu Thích' : 'Thêm vào Món Yêu Thích'}
             >
               <Heart
-                className={`w-4 h-4 transition-colors ${
-                  isFav
+                className={`w-4 h-4 transition-colors ${isFav
                     ? 'text-rose-500 fill-rose-500 filter drop-shadow-xs'
                     : 'text-slate-300 group-hover:text-rose-400'
-                }`}
+                  }`}
               />
             </button>
 
@@ -703,7 +702,7 @@ export const RecipeManagementTable: React.FC = () => {
             setFavorites(merged);
             try {
               localStorage.setItem('smartmeal_favorite_recipes', JSON.stringify(merged));
-            } catch {}
+            } catch { }
             showToast(`❤️ Đã thêm ${bulkIds.length} món vào Món Yêu Thích!`, 'heart');
           }}
           className="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
@@ -890,11 +889,10 @@ export const RecipeManagementTable: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => toggleFavorite(displayRecipe.code || displayRecipe.id, displayRecipe.name)}
-                    className={`p-2 rounded-xl transition-all cursor-pointer ${
-                      favorites.includes(displayRecipe.code || displayRecipe.id)
+                    className={`p-2 rounded-xl transition-all cursor-pointer ${favorites.includes(displayRecipe.code || displayRecipe.id)
                         ? 'bg-rose-500 text-white shadow-xs'
                         : 'bg-white/15 hover:bg-white/25 text-white'
-                    }`}
+                      }`}
                     title={favorites.includes(displayRecipe.code || displayRecipe.id) ? 'Bỏ yêu thích' : 'Thêm vào yêu thích'}
                   >
                     <Heart className={`w-4 h-4 ${favorites.includes(displayRecipe.code || displayRecipe.id) ? 'fill-white' : ''}`} />
@@ -1037,17 +1035,15 @@ export const RecipeManagementTable: React.FC = () => {
                         return (
                           <div
                             key={idx}
-                            className={`py-2.5 flex items-center justify-between text-xs px-2.5 rounded-xl transition-colors ${
-                              isIngAllergic
+                            className={`py-2.5 flex items-center justify-between text-xs px-2.5 rounded-xl transition-colors ${isIngAllergic
                                 ? 'bg-rose-50 border border-rose-300 text-rose-950 font-bold'
                                 : 'hover:bg-slate-50/80'
-                            }`}
+                              }`}
                           >
                             <div className="flex items-center gap-2">
                               <span
-                                className={`w-5 h-5 rounded-md font-bold text-[10px] flex items-center justify-center shrink-0 ${
-                                  isIngAllergic ? 'bg-rose-600 text-white' : 'bg-slate-100 text-slate-600'
-                                }`}
+                                className={`w-5 h-5 rounded-md font-bold text-[10px] flex items-center justify-center shrink-0 ${isIngAllergic ? 'bg-rose-600 text-white' : 'bg-slate-100 text-slate-600'
+                                  }`}
                               >
                                 {idx + 1}
                               </span>
@@ -1068,11 +1064,10 @@ export const RecipeManagementTable: React.FC = () => {
                               </div>
                             </div>
                             <span
-                              className={`font-mono font-bold px-2 py-0.5 rounded border shrink-0 ${
-                                isIngAllergic
+                              className={`font-mono font-bold px-2 py-0.5 rounded border shrink-0 ${isIngAllergic
                                   ? 'bg-rose-100 text-rose-900 border-rose-300'
                                   : 'text-emerald-700 bg-emerald-50/80 border-emerald-100'
-                              }`}
+                                }`}
                             >
                               {ing.amount} {ing.unit}
                             </span>
@@ -1188,11 +1183,10 @@ export const RecipeManagementTable: React.FC = () => {
                     onClick={() => {
                       toggleFavorite(displayRecipe.code || displayRecipe.id, displayRecipe.name);
                     }}
-                    className={`px-3 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
-                      favorites.includes(displayRecipe.code || displayRecipe.id)
+                    className={`px-3 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${favorites.includes(displayRecipe.code || displayRecipe.id)
                         ? 'bg-rose-50 text-rose-700 border border-rose-200'
                         : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
-                    }`}
+                      }`}
                   >
                     <Heart className={`w-3.5 h-3.5 ${favorites.includes(displayRecipe.code || displayRecipe.id) ? 'fill-rose-500 text-rose-500' : 'text-slate-400'}`} />
                     <span>{favorites.includes(displayRecipe.code || displayRecipe.id) ? 'Đã yêu thích' : 'Yêu thích món này'}</span>
