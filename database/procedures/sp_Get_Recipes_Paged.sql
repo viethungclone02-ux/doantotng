@@ -92,7 +92,25 @@ BEGIN
                 r.Difficulty,
                 r.IsVegetarian,
                 r.CookingInstructions,
-                r.CreatedAt
+                r.CreatedAt,
+                (
+                    SELECT 
+                        i.IngredientName AS name,
+                        ri.Amount AS amount,
+                        ri.Unit AS unit,
+                        ri.Notes AS notes
+                    FROM Recipe_Ingredients ri
+                    INNER JOIN Ingredients i ON ri.IngredientId = i.IngredientId
+                    WHERE ri.RecipeId = r.RecipeId
+                    FOR JSON PATH
+                ) AS IngredientsJson,
+                (
+                    SELECT STRING_AGG(a.AllergenName, N', ')
+                    FROM Recipe_Ingredients ri
+                    INNER JOIN Ingredients i ON ri.IngredientId = i.IngredientId
+                    INNER JOIN Allergens a ON i.AllergenId = a.AllergenId
+                    WHERE ri.RecipeId = r.RecipeId
+                ) AS AllergenWarning
             FROM Recipes r
             WHERE r.IsDeleted = 0
               AND r.IsActive = 1

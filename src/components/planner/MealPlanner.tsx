@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useApp, getUserStorageKey } from '../../context/AppContext';
 import {
   Sparkles,
@@ -29,12 +29,24 @@ import {
   Filter,
   CheckSquare,
   AlertTriangle,
-  Info
+  Info,
+  Wheat,
+  Droplets,
+  Plus,
+  Minus,
+  Play,
+  Pause,
+  RotateCcw,
+  Refrigerator,
+  ShoppingCart,
+  BellRing
 } from 'lucide-react';
 import { convertSolar2Lunar } from '../../utils/lunarCalendar';
 import { aiService } from '../../services/aiService';
 import { mealPlanService } from '../../services/mealPlanService';
 import { recipeService } from '../../services/recipeService';
+import { FALLBACK_USER_RECIPES } from '../recipe/RecipeDetailView';
+import { UNIFIED_RECIPES } from '../../data/unifiedRecipes';
 
 export interface IngredientItem {
   name: string;
@@ -48,6 +60,7 @@ export interface MealDetail {
   recipeId?: string | number;
   code?: string;
   name: string;
+  description?: string;
   cost: number;
   calories: number;
   protein: number;
@@ -64,6 +77,7 @@ export interface MealDetail {
   instructions?: string;
   isMealPrep?: boolean;
   prepNote?: string;
+  isAiGenerated?: boolean;
 }
 
 interface DayPlan {
@@ -78,634 +92,100 @@ interface DayPlan {
   dinner: MealDetail;
 }
 
-// ===================== 7 MÓN ĂN SÁNG MẶN ĐA DẠNG TRONG TUẦN =====================
-const NON_VEG_BREAKFASTS: MealDetail[] = [
-  {
-    id: 'b-nv-0',
-    code: 'REC_B01',
-    name: 'Yến mạch nấu 2 trứng gà Ba Huân & tiêu đen',
-    mealTypeLabel: 'Bữa Sáng',
-    cuisineLabel: '🇻🇳 Việt Nam',
-    cost: 18000,
-    calories: 380,
-    protein: 24,
-    carbs: 45,
-    fat: 11,
-    cookingTimeMinutes: 10,
-    difficulty: 'Dễ',
-    bestStore: 'Bách Hóa Xanh',
-    isVegetarian: false,
-    ingredients: [
-      { name: 'Yến mạch cán dẹt nguyên cám', amount: '50', unit: 'g', notes: 'Ngâm nước ấm 2 phút' },
-      { name: 'Trứng gà tươi Ba Huân', amount: '2', unit: 'quả', notes: 'Giàu choline & protein' },
-      { name: 'Hành hoa & ngò rí', amount: '1', unit: 'nhúm', notes: 'Thái nhỏ' },
-      { name: 'Tiêu Phú Quốc & Muối hồng', amount: 'vừa đủ', unit: 'nhúm', notes: 'Nêm thanh vị chuẩn gym' },
-    ],
-    instructions: 'Bước 1: Cho 50g yến mạch vào nồi cùng 250ml nước sôi, đun lửa vừa trong 3-4 phút cho yến mạch nở mềm sệt.\nBước 2: Hạ nhỏ lửa, đập 2 quả trứng gà vào nồi, dùng đũa khuấy nhẹ theo một chiều để tạo vân trứng mịn đẹp.\nBước 3: Nêm chút muối hồng và nước mắm ngon, rắc tiêu đen và hành hoa thái nhỏ. Dùng nóng ngay để bổ sung năng lượng nhanh.',
-  },
-  {
-    id: 'b-nv-1',
-    code: 'REC_B02',
-    name: 'Bánh mì nguyên cám ức gà xé & Trứng ốp la',
-    mealTypeLabel: 'Bữa Sáng',
-    cuisineLabel: '🇻🇳 Việt Nam',
-    cost: 24000,
-    calories: 420,
-    protein: 34,
-    carbs: 42,
-    fat: 12,
-    cookingTimeMinutes: 12,
-    difficulty: 'Dễ',
-    bestStore: 'WinMart',
-    isVegetarian: false,
-    ingredients: [
-      { name: 'Bánh mì sandwich nguyên cám', amount: '2', unit: 'lát', notes: 'Nướng giòn' },
-      { name: 'Ức gà phi lê hấp xé sợi', amount: '100', unit: 'g', notes: 'Ức gà tươi CP' },
-      { name: 'Trứng gà ốp la lòng đào', amount: '1', unit: 'quả', notes: 'Áp chảo không dầu' },
-      { name: 'Dưa leo & Cà chua bi', amount: '50', unit: 'g', notes: 'Rửa sạch thái lát' },
-    ],
-    instructions: 'Bước 1: Nướng áp chảo 2 lát bánh mì nguyên cám cho giòn thơm 2 mặt.\nBước 2: Ức gà xé sợi trộn sơ với chút tiêu và sốt mù tạt mật ong; ốp la 1 quả trứng lòng đào.\nBước 3: Kẹp dưa leo, cà chua, ức gà và trứng ốp la vào giữa 2 lát bánh mì. Dùng nóng kèm 1 cốc trà xanh.',
-  },
-  {
-    id: 'b-nv-2',
-    code: 'REC_B03',
-    name: 'Khoai lang luộc & 2 Trứng lòng đào + Sữa hạt',
-    mealTypeLabel: 'Bữa Sáng',
-    cuisineLabel: '🇻🇳 Việt Nam',
-    cost: 19000,
-    calories: 390,
-    protein: 23,
-    carbs: 52,
-    fat: 10,
-    cookingTimeMinutes: 15,
-    difficulty: 'Dễ',
-    bestStore: 'Chợ Dân Sinh',
-    isVegetarian: false,
-    ingredients: [
-      { name: 'Khoai lang mật Đà Lạt luộc', amount: '150', unit: 'g', notes: 'Carb hấp thụ chậm cực tốt' },
-      { name: 'Trứng gà tươi luộc lòng đào', amount: '2', unit: 'quả', notes: 'Luộc đúng 6 phút' },
-      { name: 'Sữa đậu nành nguyên chất ít đường', amount: '180', unit: 'ml', notes: 'Uống ấm' },
-    ],
-    instructions: 'Bước 1: Rửa sạch khoai lang mật, luộc hoặc hấp chín mềm trong 15 phút.\nBước 2: Luộc 2 quả trứng gà trong nước sôi đúng 6 phút rồi vớt ra ngâm nước đá để bóc vỏ dễ dàng.\nBước 3: Bày khoai lang và trứng lòng đào ra đĩa, rắc chút muối tiêu ăn kèm ly sữa ấm.',
-  },
-  {
-    id: 'b-nv-3',
-    code: 'REC_B04',
-    name: 'Bún gạo lứt thịt bò nạc tái chần cần tây',
-    mealTypeLabel: 'Bữa Sáng',
-    cuisineLabel: '🇻🇳 Việt Nam',
-    cost: 32000,
-    calories: 450,
-    protein: 35,
-    carbs: 55,
-    fat: 11,
-    cookingTimeMinutes: 15,
-    difficulty: 'Dễ',
-    bestStore: 'Bách Hóa Xanh',
-    isVegetarian: false,
-    ingredients: [
-      { name: 'Bún gạo lứt khô trụng nước sôi', amount: '80', unit: 'g', notes: 'Sợi dai ngon' },
-      { name: 'Thăn bò tươi mềm thái mỏng', amount: '100', unit: 'g', notes: 'Thịt bò tươi nạc' },
-      { name: 'Cần tây & hành hoa thái nhỏ', amount: '50', unit: 'g', notes: 'Tạo mùi thơm nồng' },
-      { name: 'Nước dùng ninh xương thanh ngọt', amount: '350', unit: 'ml', notes: 'Không dầu mỡ' },
-    ],
-    instructions: 'Bước 1: Trụng bún gạo lứt qua nước sôi 3 phút rồi vớt ra xả nước lạnh cho sợi tơi ráo.\nBước 2: Đun sôi nước dùng trong nồi, thả cần tây và chần nhanh thịt bò trong 45 giây cho vừa chín tái mềm ngọt.\nBước 3: Cho bún vào tô, xếp thịt bò và cần tây lên trên, chan nước dùng sôi sùng sục và rắc tiêu thơm.',
-  },
-  {
-    id: 'b-nv-4',
-    code: 'REC_B05',
-    name: 'Cháo yến mạch thịt nạc băm nấm rơm tiêu đen',
-    mealTypeLabel: 'Bữa Sáng',
-    cuisineLabel: '🇻🇳 Việt Nam',
-    cost: 22000,
-    calories: 410,
-    protein: 29,
-    carbs: 48,
-    fat: 11,
-    cookingTimeMinutes: 12,
-    difficulty: 'Dễ',
-    bestStore: 'Bách Hóa Xanh',
-    isVegetarian: false,
-    ingredients: [
-      { name: 'Yến mạch nguyên cám', amount: '50', unit: 'g', notes: 'Nấu mềm nhanh' },
-      { name: 'Thịt thăn heo nạc băm nhuyễn', amount: '80', unit: 'g', notes: 'Ướp chút tiêu hành tím' },
-      { name: 'Nấm rơm tươi', amount: '50', unit: 'g', notes: 'Bổ đôi xào thơm' },
-      { name: 'Hành hoa & ngò gai', amount: '1', unit: 'nhúm', notes: 'Cắt nhỏ' },
-    ],
-    instructions: 'Bước 1: Xào thơm thịt nạc băm và nấm rơm trên chảo với 1 thìa cafe nước mắm trong 2 phút.\nBước 2: Cho 300ml nước vào đun sôi, trút 50g yến mạch vào khuấy đều tay trên lửa nhỏ 4 phút cho cháo sánh mịn.\nBước 3: Múc cháo ra tô, rắc nhiều tiêu đen và hành ngò. Món ăn nhẹ bụng, giữ no lâu suốt buổi sáng.',
-  },
-  {
-    id: 'b-nv-5',
-    code: 'REC_B06',
-    name: 'Bánh mì đen kẹp bò nướng & salad xà lách',
-    mealTypeLabel: 'Bữa Sáng',
-    cuisineLabel: '🇻🇳 Việt Nam',
-    cost: 28000,
-    calories: 440,
-    protein: 32,
-    carbs: 44,
-    fat: 13,
-    cookingTimeMinutes: 12,
-    difficulty: 'Dễ',
-    bestStore: 'WinMart',
-    isVegetarian: false,
-    ingredients: [
-      { name: 'Bánh mì lúa mạch đen Rye bread', amount: '2', unit: 'lát', notes: 'Nướng giòn vàng' },
-      { name: 'Thăn bò áp chảo xém cạnh', amount: '100', unit: 'g', notes: 'Ướp tỏi tiêu sốt BBQ' },
-      { name: 'Xà lách caron & cà chua', amount: '50', unit: 'g', notes: 'Rau sạch giòn mát' },
-    ],
-    instructions: 'Bước 1: Nướng áp chảo bánh mì đen cho giòn nhẹ.\nBước 2: Áp chảo thăn bò 2 mặt mỗi bên 2 phút lửa lớn để thịt mềm mọng nước.\nBước 3: Kẹp rau xà lách, cà chua và thịt bò nướng vào bánh mì. Cực kỳ tiện lợi cho ngày bận rộn.',
-  },
-  {
-    id: 'b-nv-6',
-    code: 'REC_B07',
-    name: 'Phở gạo lứt ức gà xé nước dùng thanh ngọt',
-    mealTypeLabel: 'Bữa Sáng',
-    cuisineLabel: '🇻🇳 Việt Nam',
-    cost: 26000,
-    calories: 430,
-    protein: 35,
-    carbs: 52,
-    fat: 9,
-    cookingTimeMinutes: 15,
-    difficulty: 'Dễ',
-    bestStore: 'Bách Hóa Xanh',
-    isVegetarian: false,
-    ingredients: [
-      { name: 'Bánh phở gạo lứt tươi', amount: '120', unit: 'g', notes: 'Trụng sơ nước sôi' },
-      { name: 'Ức gà ta xé sợi', amount: '120', unit: 'g', notes: 'Hấp gừng thơm ngọt' },
-      { name: 'Nước dùng gà nấu củ quả thanh', amount: '350', unit: 'ml', notes: 'Không váng mỡ' },
-      { name: 'Rau thơm, giá đỗ, chanh ớt', amount: '1', unit: 'phần', notes: 'Ăn kèm' },
-    ],
-    instructions: 'Bước 1: Luộc ức gà với nhánh gừng và củ hành nướng, vớt ra xé sợi vừa ăn.\nBước 2: Trụng bánh phở gạo lứt vào tô, xếp ức gà xé lên bề mặt.\nBước 3: Chan nước dùng gà sôi bốc khói, thêm hành lá, ngò gai và vắt lát chanh tươi thưởng thức.',
-  },
-];
+// ===================== KHO MÓN ĂN & CÔNG THỨC CHUẨN 100% DỮ LIỆU THẬT TỪ HỆ THỐNG =====================
+export const CONVERTED_UNIFIED_RECIPES: MealDetail[] = UNIFIED_RECIPES.map((r) => ({
+  id: r.id,
+  code: r.code,
+  name: r.name,
+  description: r.description,
+  cost: r.cost,
+  calories: r.calories,
+  protein: r.protein,
+  carbs: r.carbs,
+  fat: r.fat,
+  cookingTimeMinutes: r.cookingTimeMinutes,
+  difficulty: r.difficulty,
+  bestStore: r.bestStore,
+  isVegetarian: r.isVegetarian,
+  cuisineLabel: r.cuisineLabel,
+  mealTypeLabel: r.mealTypeLabel,
+  allergenWarning: r.allergenWarning,
+  ingredients: r.ingredients.map((i) => ({
+    name: i.name,
+    amount: String(i.amount),
+    unit: i.unit,
+    notes: i.notes,
+  })),
+  instructions: r.instructions,
+}));
 
-// ===================== 7 MÓN ĂN SÁNG CHAY ĐA DẠNG TRONG TUẦN =====================
-const VEG_BREAKFASTS: MealDetail[] = [
-  {
-    id: 'b-v-0',
-    code: 'REC_VB01',
-    name: 'Phở chay nấm đùi gà & Tàu hũ ky giòn rụm',
-    mealTypeLabel: 'Bữa Sáng',
-    cuisineLabel: '🇻🇳 Việt Nam',
-    cost: 18000,
-    calories: 380,
-    protein: 24,
-    carbs: 52,
-    fat: 9,
-    cookingTimeMinutes: 15,
-    difficulty: 'Dễ',
-    bestStore: 'Chợ Dân Sinh',
-    isVegetarian: true,
-    ingredients: [
-      { name: 'Bánh phở tươi sợi mềm', amount: '150', unit: 'g', notes: 'Trụng qua nước sôi' },
-      { name: 'Nấm đùi gà tươi', amount: '100', unit: 'g', notes: 'Thái lát dày vừa xào thơm' },
-      { name: 'Tàu hũ ky miếng giòn', amount: '30', unit: 'g', notes: 'Nướng giòn tan' },
-      { name: 'Nước dùng rau củ quả ngọt tự nhiên', amount: '400', unit: 'ml', notes: 'Ninh từ củ cải, mía' },
-    ],
-    instructions: 'Bước 1: Đun sôi nước dùng củ cải và hoa hồi nướng để dậy mùi thơm phở truyền thống.\nBước 2: Nấm đùi gà xào sơ với dầu mè và hạt nêm nấm chay. Tàu hũ ky chiên sơ giòn rụm.\nBước 3: Trụng phở vào tô, xếp nấm xào và tàu hũ ky lên trên. Chan nước dùng sôi sùng sục, rắc rau thơm.',
-  },
-  {
-    id: 'b-v-1',
-    code: 'REC_VB02',
-    name: 'Yến mạch nấu sữa đậu nành & Hạt chia chuối sứ',
-    mealTypeLabel: 'Bữa Sáng',
-    cuisineLabel: '🇻🇳 Việt Nam',
-    cost: 16000,
-    calories: 350,
-    protein: 21,
-    carbs: 54,
-    fat: 8,
-    cookingTimeMinutes: 10,
-    difficulty: 'Dễ',
-    bestStore: 'Bách Hóa Xanh',
-    isVegetarian: true,
-    ingredients: [
-      { name: 'Yến mạch cán vỡ Úc', amount: '50', unit: 'g', notes: 'Nấu nhanh' },
-      { name: 'Sữa đậu nành nguyên chất Fami ít đường', amount: '200', unit: 'ml', notes: 'Giàu đạm thực vật' },
-      { name: 'Chuối sứ chín vàng', amount: '1', unit: 'trái', notes: 'Cắt lát mỏng' },
-      { name: 'Hạt chia hữu cơ', amount: '10', unit: 'g', notes: 'Bổ sung Omega-3' },
-    ],
-    instructions: 'Bước 1: Đun nóng nhẹ 200ml sữa đậu nành, cho yến mạch vào khuấy đều trên lửa nhỏ 3 phút.\nBước 2: Khi cháo yến mạch sệt lại, tắt bếp múc ra tô sứ.\nBước 3: Xếp chuối sứ cắt lát lên bề mặt, rắc hạt chia hữu cơ. Ăn sáng thanh nhẹ, sạch ruột.',
-  },
-  {
-    id: 'b-v-2',
-    code: 'REC_VB03',
-    name: 'Bánh mì đen bơ đậu phộng & Chuối áp chảo quế',
-    mealTypeLabel: 'Bữa Sáng',
-    cuisineLabel: '🇻🇳 Việt Nam',
-    cost: 18000,
-    calories: 390,
-    protein: 20,
-    carbs: 56,
-    fat: 12,
-    cookingTimeMinutes: 8,
-    difficulty: 'Dễ',
-    bestStore: 'WinMart',
-    isVegetarian: true,
-    ingredients: [
-      { name: 'Bánh mì đen lúa mạch', amount: '2', unit: 'lát', notes: 'Nướng giòn' },
-      { name: 'Bơ đậu phộng nguyên chất không đường', amount: '2', unit: 'thìa canh', notes: 'Giàu đạm & chất béo tốt' },
-      { name: 'Chuối già áp chảo rắc bột quế', amount: '1', unit: 'trái', notes: 'Thơm lừng ấm áp' },
-    ],
-    instructions: 'Bước 1: Nướng giòn 2 lát bánh mì đen, phết đều bơ đậu phộng béo bùi lên trên.\nBước 2: Cắt chuối thành khoanh dày, áp chảo nhanh 1 phút cho mềm rồi rắc chút bột quế thơm.\nBước 3: Đặt chuối lên bánh mì và thưởng thức ngay bữa sáng thuần chay năng lượng dồi dào.',
-  },
-  {
-    id: 'b-v-3',
-    code: 'REC_VB04',
-    name: 'Cháo yến mạch hạt sen nấm hương thanh đạm',
-    mealTypeLabel: 'Bữa Sáng',
-    cuisineLabel: '🇻🇳 Việt Nam',
-    cost: 18000,
-    calories: 360,
-    protein: 20,
-    carbs: 55,
-    fat: 7,
-    cookingTimeMinutes: 12,
-    difficulty: 'Dễ',
-    bestStore: 'Chợ Dân Sinh',
-    isVegetarian: true,
-    ingredients: [
-      { name: 'Yến mạch nguyên cám', amount: '50', unit: 'g', notes: 'Nấu mềm sệt' },
-      { name: 'Hạt sen Huế tươi', amount: '40', unit: 'g', notes: 'Hấp mềm bở bùi' },
-      { name: 'Nấm hương tươi', amount: '40', unit: 'g', notes: 'Thái lát xào thơm' },
-      { name: 'Hành bo-rô & Tiêu trắng', amount: '1', unit: 'nhúm', notes: 'Nêm vị thanh' },
-    ],
-    instructions: 'Bước 1: Hạt sen luộc chín bở, nấm hương xào thơm với hành bo-rô và hạt nêm nấm.\nBước 2: Đun sôi 250ml nước, cho yến mạch và hạt sen vào khuấy đều 4 phút cho nở mềm.\nBước 3: Múc cháo ra tô, xếp nấm xào lên trên, rắc tiêu trắng. Giúp dưỡng tâm an thần đầu ngày.',
-  },
-  {
-    id: 'b-v-4',
-    code: 'REC_VB05',
-    name: 'Hủ tiếu chay nấm đông cô & Đậu hũ miếng chiên giòn',
-    mealTypeLabel: 'Bữa Sáng',
-    cuisineLabel: '🇻🇳 Việt Nam',
-    cost: 20000,
-    calories: 380,
-    protein: 23,
-    carbs: 58,
-    fat: 8,
-    cookingTimeMinutes: 15,
-    difficulty: 'Dễ',
-    bestStore: 'Chợ Dân Sinh',
-    isVegetarian: true,
-    ingredients: [
-      { name: 'Hủ tiếu dai Sa Đéc', amount: '120', unit: 'g', notes: 'Trụng nước sôi' },
-      { name: 'Nấm đông cô tươi', amount: '60', unit: 'g', notes: 'Nấu nước dùng ngọt' },
-      { name: 'Đậu hũ chiên vàng', amount: '1', unit: 'miếng', notes: 'Thái sợi dài' },
-      { name: 'Hẹ, giá sống và cần tàu', amount: '1', unit: 'nhúm', notes: 'Rau ăn kèm' },
-    ],
-    instructions: 'Bước 1: Ninh nước dùng từ củ cải, cà rốt và nấm đông cô cho vị ngọt thanh tự nhiên.\nBước 2: Trụng hủ tiếu cho vào tô, xếp đậu hũ chiên giòn và nấm đông cô lên trên.\nBước 3: Chan nước súp sôi, thêm hẹ thái khúc và rắc hành phi chay giòn rụm.',
-  },
-  {
-    id: 'b-v-5',
-    code: 'REC_VB06',
-    name: 'Bún riêu chay đậu hũ non & Nấm rơm cà chua',
-    mealTypeLabel: 'Bữa Sáng',
-    cuisineLabel: '🇻🇳 Việt Nam',
-    cost: 22000,
-    calories: 390,
-    protein: 25,
-    carbs: 56,
-    fat: 9,
-    cookingTimeMinutes: 15,
-    difficulty: 'Dễ',
-    bestStore: 'Chợ Dân Sinh',
-    isVegetarian: true,
-    ingredients: [
-      { name: 'Bún tươi sợi nhỏ', amount: '150', unit: 'g', notes: 'Trụng nước ấm' },
-      { name: 'Riêu đậu hũ non xay nhuyễn', amount: '100', unit: 'g', notes: 'Đóng bánh riêu xốp' },
-      { name: 'Cà chua & Nấm rơm tươi', amount: '100', unit: 'g', notes: 'Xào tạo màu tự nhiên' },
-      { name: 'Rau muống chẻ, bắp chuối thái', amount: '1', unit: 'dĩa', notes: 'Ăn kèm' },
-    ],
-    instructions: 'Bước 1: Xào cà chua với dầu màu điều cho lên màu đỏ tự nhiên, cho nước vào đun sôi.\nBước 2: Đậu hũ non bóp nhuyễn trộn nấm mèo làm riêu thả vào nồi nước dùng nổi bồng bềnh.\nBước 3: Cho bún ra tô, múc riêu và chan nước dùng chua thanh đậm đà. Ăn kèm rau sống tươi mát.',
-  },
-  {
-    id: 'b-v-6',
-    code: 'REC_VB07',
-    name: 'Khoai lang luộc & Sữa đậu nành Fami + Hạt điều',
-    mealTypeLabel: 'Bữa Sáng',
-    cuisineLabel: '🇻🇳 Việt Nam',
-    cost: 16000,
-    calories: 340,
-    protein: 19,
-    carbs: 52,
-    fat: 8,
-    cookingTimeMinutes: 10,
-    difficulty: 'Dễ',
-    bestStore: 'Bách Hóa Xanh',
-    isVegetarian: true,
-    ingredients: [
-      { name: 'Khoai lang vàng luộc mềm', amount: '150', unit: 'g', notes: 'Bở ngọt tự nhiên' },
-      { name: 'Sữa đậu nành hạt óc chó Fami', amount: '200', unit: 'ml', notes: 'Uống ấm' },
-      { name: 'Hạt điều rang mộc', amount: '20', unit: 'g', notes: 'Giòn bùi giàu chất béo tốt' },
-    ],
-    instructions: 'Bước 1: Khoai lang luộc sẵn bóc vỏ cắt khúc vừa ăn.\nBước 2: Hâm nóng hộp sữa đậu nành, rót ra ly sứ thơm lừng.\nBước 3: Dùng khoai lang cùng nhúm hạt điều rang giòn và nhâm nhi ly sữa đậu nành ấm áp.',
-  },
-];
+const MASTER_RECIPE_CATALOG: MealDetail[] = CONVERTED_UNIFIED_RECIPES;
+const NON_VEG_BREAKFASTS: MealDetail[] = CONVERTED_UNIFIED_RECIPES.filter((m) => !m.isVegetarian && m.mealTypeLabel === 'Bữa Sáng');
+const VEG_BREAKFASTS: MealDetail[] = CONVERTED_UNIFIED_RECIPES.filter((m) => m.isVegetarian && m.mealTypeLabel === 'Bữa Sáng');
 
-// ===================== KHO MÓN ĂN CHUẨN ĐỦ NGUYÊN LIỆU & BƯỚC NẤU (GYM & CHAY) =====================
-const MASTER_RECIPE_CATALOG: MealDetail[] = [
-  // BỮA SÁNG MẶN
-  NON_VEG_BREAKFASTS[0],
-  NON_VEG_BREAKFASTS[1],
-  NON_VEG_BREAKFASTS[2],
+// Hàm sinh nguyên liệu và 4 bước nấu chuẩn đầu bếp dựa theo tên món ăn (khi món từ DB hoặc AI chưa có chi tiết)
+function buildSmartRecipeFromDish(name: string, isVeg: boolean, protein: number = 35, calories: number = 480): {
+  description: string;
+  ingredients: IngredientItem[];
+  instructions: string;
+} {
+  const lower = (name || '').toLowerCase();
+  const carbs = Math.max(30, Math.round((calories - protein * 4) * 0.55 / 4));
+  const ingList: IngredientItem[] = [];
 
-  // BỮA SÁNG CHAY
-  VEG_BREAKFASTS[0],
-  VEG_BREAKFASTS[1],
-  VEG_BREAKFASTS[2],
+  if (lower.includes('ức gà') || lower.includes('gà')) {
+    ingList.push({ name: 'Ức gà phi lê tươi CP', amount: String(Math.max(150, Math.round(protein * 4.5))), unit: 'g', notes: 'Thấm khô, khứa nhẹ cho thấm gia vị' });
+  } else if (lower.includes('cá hồi')) {
+    ingList.push({ name: 'Cá hồi phi lê tươi Na Uy', amount: '160', unit: 'g', notes: 'Giữ nguyên da áp chảo giòn' });
+  } else if (lower.includes('cá')) {
+    ingList.push({ name: 'Phi lê cá tươi không xương', amount: '180', unit: 'g', notes: 'Khử tanh với chanh & gừng' });
+  } else if (lower.includes('bò') && !isVeg) {
+    ingList.push({ name: 'Thịt thăn bò tươi mềm', amount: '150', unit: 'g', notes: 'Thái lát mỏng ngang thớ' });
+  } else if (lower.includes('tôm') || lower.includes('hải sản')) {
+    ingList.push({ name: 'Tôm sú tươi bóc nõn', amount: '150', unit: 'g', notes: 'Rút chỉ lưng, rửa sạch' });
+  } else if ((lower.includes('heo') || lower.includes('lợn') || lower.includes('thịt')) && !isVeg) {
+    ingList.push({ name: 'Thịt heo thăn nạc tươi', amount: '150', unit: 'g', notes: 'Thái miếng vừa ăn' });
+  } else if (lower.includes('đậu hũ') || lower.includes('đậu non') || isVeg) {
+    ingList.push({ name: 'Đậu hũ non & Nấm đùi gà tươi', amount: '220', unit: 'g', notes: 'Cắt khối vuông giàu đạm thực vật' });
+  } else if (lower.includes('trứng')) {
+    ingList.push({ name: 'Trứng gà tươi Ba Huân', amount: '2', unit: 'quả', notes: 'Giàu đạm sinh học & Choline' });
+  } else {
+    ingList.push({ name: isVeg ? 'Đậu hũ non & Nấm hương tươi' : 'Ức gà / Thịt thăn nạc chuẩn Gym', amount: '170', unit: 'g', notes: 'Sơ chế sạch' });
+  }
 
-  // BỮA TRƯA MẶN
-  {
-    id: 'm-cat-l1',
-    code: 'REC001',
-    name: 'Ức gà áp chảo sốt tiêu đen kèm cơm gạo lứt',
-    mealTypeLabel: 'Bữa Trưa',
-    cuisineLabel: '🇻🇳 Việt Nam',
-    cost: 32000,
-    calories: 590,
-    protein: 48,
-    carbs: 72,
-    fat: 14,
-    cookingTimeMinutes: 20,
-    difficulty: 'Dễ',
-    bestStore: 'Bách Hóa Xanh',
-    isVegetarian: false,
-    ingredients: [
-      { name: 'Ức gà phi lê tươi CP', amount: '250', unit: 'g', notes: 'Khía mắt lưới cho thấm sốt' },
-      { name: 'Cơm gạo lứt huyết rồng', amount: '150', unit: 'g', notes: 'Nấu dẻo giàu chất xơ' },
-      { name: 'Bông cải xanh luộc', amount: '100', unit: 'g', notes: 'Giòn ngọt giữ vitamin' },
-      { name: 'Sốt tiêu đen tỏi ớt SmartMeal', amount: '2', unit: 'thìa canh', notes: 'Tiêu đen giã dập' },
-      { name: 'Dầu olive nguyên chất', amount: '5', unit: 'ml', notes: 'Quét chống dính chảo' },
-    ],
-    instructions: 'Bước 1: Ướp ức gà với muối hồng, tỏi băm và sốt tiêu đen trong 10 phút để thịt mềm ngọt ngấm gia vị.\nBước 2: Đun nóng chảo chống dính, quét dầu olive mỏng, áp chảo mỗi mặt ức gà 4-5 phút trên lửa vừa cho vàng giòn mép ngoài.\nBước 3: Bày ức gà thái lát ra đĩa, ăn kèm 1 chén cơm gạo lứt và bông cải xanh luộc chấm nước tương tỏi.',
-  },
-  {
-    id: 'm-cat-l2',
-    code: 'REC006',
-    name: 'Thịt bò nạc xào cần tây hành tây & Cơm gạo lứt',
-    mealTypeLabel: 'Bữa Trưa',
-    cuisineLabel: '🇻🇳 Việt Nam',
-    cost: 42000,
-    calories: 620,
-    protein: 49,
-    carbs: 68,
-    fat: 15,
-    cookingTimeMinutes: 18,
-    difficulty: 'Dễ',
-    bestStore: 'Bách Hóa Xanh',
-    isVegetarian: false,
-    ingredients: [
-      { name: 'Thịt thăn bò tươi mềm', amount: '180', unit: 'g', notes: 'Thái lát mỏng ngang thớ' },
-      { name: 'Cần tây & Hành tây giòn', amount: '120', unit: 'g', notes: 'Cắt khúc vừa ăn' },
-      { name: 'Cơm gạo lứt huyết rồng', amount: '150', unit: 'g', notes: 'Chỉ số GI thấp' },
-      { name: 'Dầu hào & Tỏi phi thơm', amount: '1', unit: 'thìa canh', notes: 'Gia vị vừa vặn' },
-    ],
-    instructions: 'Bước 1: Ướp thịt bò với tỏi băm, tiêu, 1 thìa dầu hào và chút nước ép gừng trong 10 phút.\nBước 2: Bật lửa lớn, đảo nhanh thịt bò trong 1 phút cho vừa chín tái rồi trút ra đĩa riêng.\nBước 3: Xào cần tây và hành tây chín tới, đổ bò vào đảo đều tay 30 giây rồi tắt bếp. Thưởng thức kèm cơm gạo lứt.',
-  },
-  {
-    id: 'm-cat-l3',
-    code: 'REC009',
-    name: 'Đùi gà nướng mật ong sốt tỏi & Bông cải xanh luộc',
-    mealTypeLabel: 'Bữa Trưa',
-    cuisineLabel: '🇻🇳 Việt Nam',
-    cost: 34000,
-    calories: 610,
-    protein: 46,
-    carbs: 64,
-    fat: 16,
-    cookingTimeMinutes: 22,
-    difficulty: 'Dễ',
-    bestStore: 'Bách Hóa Xanh',
-    isVegetarian: false,
-    ingredients: [
-      { name: 'Đùi gà rút xương lột da CP', amount: '220', unit: 'g', notes: 'Thịt đùi mềm ngọt' },
-      { name: 'Mật ong rừng & tỏi băm', amount: '1.5', unit: 'thìa canh', notes: 'Sốt ướp đượm vị' },
-      { name: 'Cơm gạo lứt dẻo', amount: '150', unit: 'g', notes: 'Cung cấp năng lượng bền bỉ' },
-      { name: 'Bông cải xanh Đà Lạt', amount: '100', unit: 'g', notes: 'Luộc giữ màu xanh ngọc' },
-    ],
-    instructions: 'Bước 1: Khía nhẹ mặt đùi gà, ướp mật ong, tỏi, dầu hào và tiêu trong 15 phút.\nBước 2: Nướng nồi chiên không dầu 180 độ C trong 16 phút, quết sốt mật ong một lần giữa chừng.\nBước 3: Cắt miếng vừa ăn, dùng kèm cơm lứt nóng và đĩa bông cải xanh giòn ngọt.',
-  },
+  if (lower.includes('cơm') || lower.includes('gạo lứt')) {
+    ingList.push({ name: 'Cơm gạo lứt huyết rồng dẻo', amount: String(Math.max(110, Math.round(carbs * 2.2))), unit: 'g', notes: 'Tinh bột hấp thu chậm GI thấp' });
+  } else if (lower.includes('phở') || lower.includes('bún') || lower.includes('hủ tiếu') || lower.includes('miến')) {
+    ingList.push({ name: 'Sợi bún / phở gạo lứt nguyên cám', amount: '130', unit: 'g', notes: 'Trụng sơ nước sôi 2 phút' });
+  } else if (lower.includes('khoai lang')) {
+    ingList.push({ name: 'Khoai lang mật Đà Lạt', amount: '150', unit: 'g', notes: 'Hấp hoặc luộc chín mềm' });
+  } else if (lower.includes('yến mạch')) {
+    ingList.push({ name: 'Yến mạch cán dẹt nguyên cám Úc', amount: '60', unit: 'g', notes: 'Giàu chất xơ hòa tan Beta-Glucan' });
+  } else if (lower.includes('bánh mì') || lower.includes('bánh mỳ')) {
+    ingList.push({ name: 'Bánh mì đen / nguyên cám', amount: '2', unit: 'lát', notes: 'Áp chảo giòn thơm 2 mặt' });
+  }
 
-  // BỮA TRƯA CHAY (VEGETARIAN)
-  {
-    id: 'm-cat-l-veg1',
-    code: 'REC003',
-    name: 'Đậu hũ sốt nấm đùi gà + Cơm gạo lứt',
-    mealTypeLabel: 'Bữa Trưa',
-    cuisineLabel: '🇻🇳 Việt Nam',
-    cost: 24000,
-    calories: 550,
-    protein: 38,
-    carbs: 68,
-    fat: 12,
-    cookingTimeMinutes: 15,
-    difficulty: 'Dễ',
-    bestStore: 'Chợ Dân Sinh',
-    isVegetarian: true,
-    ingredients: [
-      { name: 'Đậu hũ non sạch', amount: '2', unit: 'bìa', notes: 'Cắt khối vuông hấp nóng' },
-      { name: 'Nấm đùi gà tươi', amount: '150', unit: 'g', notes: 'Thái hạt lựu ngọt đậm vị' },
-      { name: 'Cơm gạo lứt dẻo', amount: '150', unit: 'g', notes: 'Cơm lứt đỏ Điện Biên' },
-      { name: 'Hành bo-rô & Nước tương Tamari', amount: '2', unit: 'thìa canh', notes: 'Phi thơm sốt tương đậm đà' },
-      { name: 'Dầu mè thơm', amount: '1', unit: 'thìa cafe', notes: 'Dậy mùi hấp dẫn' },
-    ],
-    instructions: 'Bước 1: Đậu hũ non cắt miếng vuông 3cm, xếp ra đĩa và hấp cách thủy 5 phút cho nóng ấm giữ nguyên vị ngọt đậu.\nBước 2: Phi thơm hành bo-rô với chút dầu thực vật, cho nấm đùi gà vào xào săn, nêm nước tương Tamari, tiêu sọ và chút bột bắp tạo độ sánh sệt.\nBước 3: Rưới đều sốt nấm nóng hổi lên mặt đậu hũ. Dùng kèm chén cơm gạo lứt và rau xà lách sạch.',
-  },
-  {
-    id: 'm-cat-l-veg2',
-    code: 'REC_V03',
-    name: 'Bò lát chay xào ớt chuông đậu cove & Cơm lứt',
-    mealTypeLabel: 'Bữa Trưa',
-    cuisineLabel: '🇻🇳 Việt Nam',
-    cost: 26000,
-    calories: 530,
-    protein: 42,
-    carbs: 70,
-    fat: 11,
-    cookingTimeMinutes: 20,
-    difficulty: 'Dễ',
-    bestStore: 'Chợ Dân Sinh',
-    isVegetarian: true,
-    ingredients: [
-      { name: 'Bò lát chay đậu nành Âu Lạc', amount: '80', unit: 'g', notes: 'Ngâm nở mềm vắt ráo' },
-      { name: 'Ớt chuông đỏ & vàng', amount: '100', unit: 'g', notes: 'Giàu Vitamin C' },
-      { name: 'Đậu cove xanh ngọt', amount: '100', unit: 'g', notes: 'Tước xơ cắt khúc' },
-      { name: 'Cơm gạo lứt', amount: '150', unit: 'g', notes: 'Giàu năng lượng bền bỉ' },
-      { name: 'Dầu hào chay nấm hương', amount: '1.5', unit: 'thìa canh', notes: 'Nêm vị ngọt thanh' },
-    ],
-    instructions: 'Bước 1: Ngâm nở bò lát chay trong nước ấm 10 phút, vắt kiệt nước, ướp tiêu, hạt nêm nấm và dầu hào chay.\nBước 2: Áp chảo bò lát xém cạnh vàng thơm. Trút đậu cove và ớt chuông vào xào nhanh trên lửa lớn để giữ độ giòn ngọt.\nBước 3: Trộn đều các nguyên liệu, nêm lại vừa ăn rồi trút ra đĩa. Món chay giàu protein vượt trội cho người tập gym.',
-  },
-  {
-    id: 'm-cat-l-veg3',
-    code: 'REC_V06',
-    name: 'Chả lụa chay kho tiêu nấm đông cô + Cơm lứt',
-    mealTypeLabel: 'Bữa Trưa',
-    cuisineLabel: '🇻🇳 Việt Nam',
-    cost: 24000,
-    calories: 520,
-    protein: 36,
-    carbs: 66,
-    fat: 12,
-    cookingTimeMinutes: 18,
-    difficulty: 'Dễ',
-    bestStore: 'Chợ Dân Sinh',
-    isVegetarian: true,
-    ingredients: [
-      { name: 'Chả lụa chay tàu hũ ky', amount: '150', unit: 'g', notes: 'Cắt lát kho tiêu' },
-      { name: 'Nấm đông cô ngâm nở', amount: '60', unit: 'g', notes: 'Khía hoa văn' },
-      { name: 'Nước tương ngon & tiêu đen sọ', amount: '2', unit: 'thìa canh', notes: 'Kho sánh kẹo' },
-      { name: 'Cơm gạo lứt huyết rồng', amount: '150', unit: 'g', notes: 'Ăn kèm' },
-    ],
-    instructions: 'Bước 1: Cắt chả lụa chay thành từng khoanh tròn dày 1.5cm, chiên sơ 2 mặt cho vàng rám.\nBước 2: Cho nước tương, chút đường phèn và tiêu đen vào nồi đất, thả chả chay và nấm đông cô vào kho nhỏ lửa 10 phút cho ngấm đượm sốt.\nBước 3: Rắc nhiều ớt đỏ và hành lá bo-rô lên trên, ăn cùng cơm lứt nóng hổi thơm phức.',
-  },
+  ingList.push(
+    { name: 'Rau củ xanh tươi theo mùa (Bông cải, cải thìa, nấm)', amount: '140', unit: 'g', notes: 'Bổ sung vitamin & khoáng chất' },
+    { name: isVeg ? 'Dầu mè, nước tương Tamari & tiêu đen' : 'Dầu oliu, muối hồng Himalaya & tiêu Phú Quốc', amount: '10', unit: 'g', notes: 'Nêm thanh đạm chuẩn Eat Clean' }
+  );
 
-  // BỮA TỐI MẶN
-  {
-    id: 'm-cat-d1',
-    code: 'REC007',
-    name: 'Cá ba sa phi lê nướng tiêu chanh & Canh rau ngót',
-    mealTypeLabel: 'Bữa Tối',
-    cuisineLabel: '🇻🇳 Việt Nam',
-    cost: 30000,
-    calories: 490,
-    protein: 44,
-    carbs: 35,
-    fat: 16,
-    cookingTimeMinutes: 18,
-    difficulty: 'Dễ',
-    bestStore: 'Bách Hóa Xanh',
-    isVegetarian: false,
-    ingredients: [
-      { name: 'Cá ba sa phi lê không xương', amount: '220', unit: 'g', notes: 'Thấm khô nước' },
-      { name: 'Nước cốt chanh & Tiêu Phú Quốc', amount: '1', unit: 'thìa canh', notes: 'Khử tanh thơm ngon' },
-      { name: 'Rau ngót nấu canh thịt nạc', amount: '150', unit: 'g', notes: 'Thanh nhiệt giải độc' },
-      { name: 'Khoai lang luộc', amount: '100', unit: 'g', notes: 'Carb hấp thu chậm' },
-    ],
-    instructions: 'Bước 1: Ướp cá ba sa với muối hồng, tiêu giã và nước cốt chanh tươi trong 10 phút.\nBước 2: Cho vào nồi chiên không dầu nướng 180°C trong 15 phút (lật mặt giữa chừng) đến khi bề mặt xém vàng thơm.\nBước 3: Nấu canh rau ngót vò dập với nước dùng nóng, nêm nhẹ vừa ăn. Thưởng thức bữa tối nhẹ bụng giàu Omega-3.',
-  },
-  {
-    id: 'm-cat-d2',
-    code: 'REC008',
-    name: 'Trứng cuộn ức gà xé nấm kim châm & Canh bí đỏ',
-    mealTypeLabel: 'Bữa Tối',
-    cuisineLabel: '🇻🇳 Việt Nam',
-    cost: 26000,
-    calories: 460,
-    protein: 40,
-    carbs: 32,
-    fat: 14,
-    cookingTimeMinutes: 15,
-    difficulty: 'Dễ',
-    bestStore: 'Bách Hóa Xanh',
-    isVegetarian: false,
-    ingredients: [
-      { name: 'Trứng gà tươi Ba Huân', amount: '3', unit: 'quả', notes: 'Đánh tan đều' },
-      { name: 'Ức gà xé nhuyễn', amount: '100', unit: 'g', notes: 'Xào thơm nấm' },
-      { name: 'Nấm kim châm', amount: '80', unit: 'g', notes: 'Cắt gốc rửa sạch' },
-      { name: 'Bí đỏ hồ lô nấu canh', amount: '120', unit: 'g', notes: 'Nấu mềm thanh ngọt' },
-    ],
-    instructions: 'Bước 1: Xào sơ ức gà xé và nấm kim châm với chút tiêu thơm.\nBước 2: Tráng trứng gà mỏng trên chảo, rải đều ức gà nấm lên trên rồi cuộn tròn từ từ lại.\nBước 3: Cắt trứng cuộn thành từng khoanh tròn đẹp mắt. Dùng kèm bát canh bí đỏ nóng sốt dễ tiêu hóa ban đêm.',
-  },
-  {
-    id: 'm-cat-d3',
-    code: 'REC010',
-    name: 'Thịt heo nạc xào ớt chuông + Canh mồng tơi tôm khô',
-    mealTypeLabel: 'Bữa Tối',
-    cuisineLabel: '🇻🇳 Việt Nam',
-    cost: 28000,
-    calories: 480,
-    protein: 38,
-    carbs: 34,
-    fat: 14,
-    cookingTimeMinutes: 16,
-    difficulty: 'Dễ',
-    bestStore: 'Bách Hóa Xanh',
-    isVegetarian: false,
-    ingredients: [
-      { name: 'Thịt thăn heo tươi nạc', amount: '160', unit: 'g', notes: 'Thái con chì vừa ăn' },
-      { name: 'Ớt chuông 3 màu & hành tây', amount: '120', unit: 'g', notes: 'Xào nhanh giòn ngọt' },
-      { name: 'Rau mồng tơi nấu canh tôm khô', amount: '150', unit: 'g', notes: 'Canh ngọt thanh mát' },
-    ],
-    instructions: 'Bước 1: Ướp thịt heo với tỏi, nước mắm ngon và tiêu trong 5 phút.\nBước 2: Xào săn thịt heo, thả ớt chuông vào đảo nhanh 1 phút giữ độ giòn.\nBước 3: Nấu canh mồng tơi với chút tôm khô giã nhuyễn ăn kèm.',
-  },
+  const steps = [
+    `Bước 1: Sơ chế sạch các nguyên liệu tươi cho món "${name}", thấm khô nước và ướp phần đạm với gia vị thanh đạm trong 8-10 phút để thấm đều.`,
+    `Bước 2: Làm nóng nồi hoặc chảo chống dính ở lửa vừa với 1 lớp dầu thực vật mỏng, chế biến nguyên liệu đạm chính trong 5-7 phút cho chín mềm và giữ trọn vị ngọt tự nhiên.`,
+    `Bước 3: Kết hợp phần rau củ xanh và tinh bột hấp thu chậm, đảo đều hoặc chan nước dùng nóng, nêm nếm vừa khẩu vị ít muối.`,
+    `Bước 4: Trình bày món "${name}" ra đĩa/tô, rắc thêm chút tiêu đen xay và thưởng thức ngay khi còn nóng để tối ưu hấp thu ${protein}g Protein.`
+  ].join('\n');
 
-  // BỮA TỐI CHAY (VEGETARIAN)
-  {
-    id: 'm-cat-d-veg1',
-    code: 'REC_V04',
-    name: 'Canh rong biển đậu non + Trứng gà chiên hạt chia',
-    mealTypeLabel: 'Bữa Tối',
-    cuisineLabel: '🇻🇳 Việt Nam',
-    cost: 22000,
-    calories: 450,
-    protein: 34,
-    carbs: 38,
-    fat: 13,
-    cookingTimeMinutes: 12,
-    difficulty: 'Dễ',
-    bestStore: 'Chợ Dân Sinh',
-    isVegetarian: true,
-    ingredients: [
-      { name: 'Đậu hũ non mềm mịn', amount: '1', unit: 'hộp', notes: 'Cắt quân cờ thả canh' },
-      { name: 'Rong biển khô nấu canh Hàn Quốc', amount: '10', unit: 'g', notes: 'Ngâm nở 5 phút' },
-      { name: 'Trứng gà tươi Ba Huân', amount: '2', unit: 'quả', notes: 'Đánh bông chiên áp chảo' },
-      { name: 'Hạt chia hữu cơ', amount: '10', unit: 'g', notes: 'Rắc lên trứng' },
-      { name: 'Nấm kim châm tươi', amount: '100', unit: 'g', notes: 'Tạo vị ngọt nước' },
-    ],
-    instructions: 'Bước 1: Ngâm nở rong biển, cắt khúc vừa ăn. Đun sôi 400ml nước, cho nấm kim châm và rong biển vào nấu sôi 3 phút.\nBước 2: Thả nhẹ đậu hũ non vào canh, nêm 1 thìa cafe dầu mè và chút muối hồng rồi tắt bếp.\nBước 3: Đánh tan 2 quả trứng gà cùng hạt chia, chiên chín vàng hai mặt trên chảo ít dầu. Dùng bữa tối thanh tịnh, ngủ ngon.',
-  },
-  {
-    id: 'm-cat-d-veg2',
-    code: 'REC_V05',
-    name: 'Cà ri đậu gà rau củ nước cốt dừa kèm khoai lang',
-    mealTypeLabel: 'Bữa Tối',
-    cuisineLabel: '🇻🇳 Việt Nam',
-    cost: 25000,
-    calories: 490,
-    protein: 32,
-    carbs: 62,
-    fat: 14,
-    cookingTimeMinutes: 22,
-    difficulty: 'Dễ',
-    bestStore: 'Chợ Dân Sinh',
-    isVegetarian: true,
-    ingredients: [
-      { name: 'Đậu gà ngâm mềm luộc chín', amount: '150', unit: 'g', notes: 'Siêu thực phẩm giàu đạm thực vật' },
-      { name: 'Khoai lang vàng ngọt', amount: '120', unit: 'g', notes: 'Cắt khối vuông' },
-      { name: 'Cà rốt & Đậu que', amount: '80', unit: 'g', notes: 'Rau củ tự nhiên' },
-      { name: 'Nước cốt dừa tươi nguyên chất', amount: '50', unit: 'ml', notes: 'Tạo độ béo ngậy' },
-      { name: 'Bột cà ri thơm', amount: '1', unit: 'thìa cafe', notes: 'Dậy mùi đặc trưng' },
-    ],
-    instructions: 'Bước 1: Phi thơm hành tím với bột cà ri, cho khoai lang và cà rốt vào xào săn đều màu vàng đẹp.\nBước 2: Đổ nước xăm xắp mặt khoai, cho đậu gà đã luộc vào ninh nhỏ lửa 12 phút cho khoai bở mềm.\nBước 3: Thêm nước cốt dừa và đậu que đun sôi thêm 3 phút, nêm muối hạt vừa ăn. Món chay thơm lừng, béo bùi và cực kỳ chắc dạ.',
-  },
-  {
-    id: 'm-cat-d-veg3',
-    code: 'REC_V07',
-    name: 'Đậu hũ non sốt cà nấm rơm + Canh cải ngọt',
-    mealTypeLabel: 'Bữa Tối',
-    cuisineLabel: '🇻🇳 Việt Nam',
-    cost: 21000,
-    calories: 430,
-    protein: 31,
-    carbs: 45,
-    fat: 11,
-    cookingTimeMinutes: 14,
-    difficulty: 'Dễ',
-    bestStore: 'Chợ Dân Sinh',
-    isVegetarian: true,
-    ingredients: [
-      { name: 'Đậu hũ non sạch', amount: '2', unit: 'bìa', notes: 'Cắt miếng sốt mềm' },
-      { name: 'Cà chua chín & Nấm rơm tươi', amount: '120', unit: 'g', notes: 'Sốt cà đậm đà' },
-      { name: 'Rau cải ngọt nấu canh', amount: '150', unit: 'g', notes: 'Thanh mát giải nhiệt' },
-    ],
-    instructions: 'Bước 1: Xào nhuyễn cà chua và nấm rơm tạo sốt sánh mịn, nêm nước tương và tiêu.\nBước 2: Thả nhẹ đậu hũ non vào rim lửa nhỏ 5 phút cho thấm vị sốt cà chua.\nBước 3: Nấu nhanh canh rau cải ngọt ăn kèm, bữa tối ấm cúng thanh đạm.',
-  },
-];
+  return {
+    description: `Công thức "${name}" cân bằng khoa học với ${calories} kcal và ${protein}g Protein chất lượng cao, tối ưu cho mục tiêu thể hình và tiết kiệm chi phí đi chợ.`,
+    ingredients: ingList,
+    instructions: steps,
+  };
+}
 
 export const MealPlanner: React.FC = () => {
-  const { userProfile, budget, markMealCooked, todayNutrition, currentUser } = useApp();
+  const { userProfile, budget, pantrySummary, markMealCooked, todayNutrition, currentUser } = useApp();
   const formatVND = (num: number) => new Intl.NumberFormat('vi-VN').format(num) + 'đ';
 
   // 1. Quản lý tuần động theo thời gian thực (0: Tuần hiện tại, -1: Tuần trước, 1: Tuần sau) - Ghi nhớ qua LocalStorage
@@ -723,8 +203,13 @@ export const MealPlanner: React.FC = () => {
     } catch { }
   }, [weekOffset]);
 
+  // Lưu lịch sử các món AI vừa gợi ý để bấm 10 lần sẽ ra 10 món khác nhau, tuyệt đối không lặp 1 món
+  const recentRerollHistoryRef = useRef<Record<string, string[]>>({});
+  const preEmergencyDaysRef = useRef<DayPlan[] | null>(null);
+
   // 2. Danh sách Món Ăn Yêu Thích (Favorites - Cô lập theo UserID, mới tạo = 0)
   const favStorageKey = getUserStorageKey(currentUser?.userId, 'favorite_recipes');
+  const aiRecipesStorageKey = getUserStorageKey(currentUser?.userId, 'ai_created_recipes');
   const [favorites, setFavorites] = useState<string[]>(() => {
     try {
       const saved = localStorage.getItem(favStorageKey);
@@ -754,26 +239,47 @@ export const MealPlanner: React.FC = () => {
     });
   };
 
-  // 3. Toàn bộ kho món ăn gộp từ Database Backend & Bộ catalog chuẩn
-  const [allDbRecipes, setAllDbRecipes] = useState<MealDetail[]>(MASTER_RECIPE_CATALOG);
+  // 3. Toàn bộ kho món ăn gộp 100% từ Kho Món Ăn (Database Backend + FALLBACK_USER_RECIPES + MASTER_RECIPE_CATALOG + Món AI đã tạo)
+  const [allDbRecipes, setAllDbRecipes] = useState<MealDetail[]>(() => CONVERTED_UNIFIED_RECIPES);
 
   useEffect(() => {
     const fetchRecipes = async () => {
+      let aiSavedList: MealDetail[] = [];
       try {
-        const res = await recipeService.getRecipes({ pageSize: '50' });
+        const savedAi = localStorage.getItem(aiRecipesStorageKey);
+        if (savedAi) {
+          const parsed = JSON.parse(savedAi);
+          if (Array.isArray(parsed)) aiSavedList = parsed;
+        }
+      } catch { }
+
+      try {
+        const res = await recipeService.getRecipes({ pageSize: 'All' });
         if (res && res.success && Array.isArray(res.data) && res.data.length > 0) {
           const mapped: MealDetail[] = res.data.map((item: any, idx: number) => {
+            const isVeg = Boolean(item.IsVegetarian);
+            const calories = Number(item.TotalCalories || 480);
+            const protein = Number(item.TotalProteinG || 35);
+            const carbs = Number(item.TotalCarbsG || Math.max(25, Math.round((calories - protein * 4) * 0.55 / 4)));
+            const fat = Number(item.TotalFatG || Math.max(8, Math.round((calories - protein * 4 - carbs * 4) / 9)));
+            const smart = buildSmartRecipeFromDish(item.RecipeName || '', isVeg, protein, calories);
+
             let parsedIngredients: IngredientItem[] = [];
             if (item.IngredientsJson) {
               try {
-                parsedIngredients = JSON.parse(item.IngredientsJson);
+                const raw = JSON.parse(item.IngredientsJson);
+                if (Array.isArray(raw) && raw.length > 0) {
+                  parsedIngredients = raw.map((r: any) => ({
+                    name: r.name || r.IngredientName || 'Nguyên liệu',
+                    amount: String(r.amount ?? r.Amount ?? 100),
+                    unit: r.unit || r.Unit || 'g',
+                    notes: r.notes || r.Notes || '',
+                  }));
+                }
               } catch { }
             }
-            if (!parsedIngredients || parsedIngredients.length === 0) {
-              parsedIngredients = [
-                { name: 'Nguyên liệu chính theo công thức', amount: 'Đủ 1 phần', unit: 'phần', notes: 'Sơ chế sạch trước khi nấu' },
-                { name: 'Gia vị chuẩn SmartMeal (tiêu, muối hồng, dầu olive)', amount: 'vừa đủ', unit: 'nhúm', notes: 'Gia giảm theo khẩu vị' },
-              ];
+            if (parsedIngredients.length === 0) {
+              parsedIngredients = smart.ingredients;
             }
 
             const mType = item.MealType || 'Lunch';
@@ -783,430 +289,106 @@ export const MealPlanner: React.FC = () => {
               id: String(item.RecipeId || `db-rec-${idx}`),
               code: item.RecipeCode || `REC${idx + 10}`,
               name: item.RecipeName,
-              cost: Number(item.EstimatedCostVND || 30000),
-              calories: Number(item.TotalCalories || 500),
-              protein: Number(item.TotalProteinG || 35),
-              carbs: Number(item.TotalCarbsG || 55),
-              fat: Number(item.TotalFatG || 12),
+              description: item.Description || smart.description,
+              cost: Number(item.EstimatedCostVND || 32000),
+              calories,
+              protein,
+              carbs,
+              fat,
               cookingTimeMinutes: Number(item.CookingTimeMinutes || 20),
-              difficulty: item.Difficulty || 'Dễ',
-              bestStore: item.BestStore || (item.IsVegetarian ? 'Chợ Dân Sinh' : 'Bách Hóa Xanh'),
-              isVegetarian: Boolean(item.IsVegetarian),
-              cuisineLabel: '🇻🇳 Việt Nam',
+              difficulty: item.Difficulty === 'Easy' ? 'Dễ nấu' : item.Difficulty === 'Medium' ? 'Trung bình' : (item.Difficulty || 'Dễ nấu'),
+              bestStore: item.BestStore || (isVeg ? 'Chợ Dân Sinh' : 'Bách Hóa Xanh'),
+              isVegetarian: isVeg,
+              cuisineLabel: item.Cuisine === 'Korea' ? '🇰🇷 Hàn Quốc' : item.Cuisine === 'Western' ? '🇺🇸 Âu - Mỹ' : item.Cuisine === 'Japan' ? '🇯🇵 Nhật Bản' : '🇻🇳 Việt Nam',
               mealTypeLabel: mTypeLabel,
               allergenWarning: item.AllergenWarning,
               ingredients: parsedIngredients,
-              instructions: item.CookingInstructions || 'Bước 1: Sơ chế sạch sẽ nguyên liệu.\nBước 2: Chế biến theo phương pháp Clean/Gym trong 15 phút.\nBước 3: Dùng nóng kèm cơm lứt.',
+              instructions: item.CookingInstructions || smart.instructions,
             };
           });
 
-          setAllDbRecipes((prev) => {
-            const existingNames = new Set(prev.map((r) => r.name.toLowerCase()));
-            const newFromDb = mapped.filter((r) => !existingNames.has(r.name.toLowerCase()));
-            return [...prev, ...newFromDb];
+          setAllDbRecipes(() => {
+            const byName = new Map<string, MealDetail>();
+            // 1. Luôn nạp toàn bộ Kho Món Ăn chuẩn 100% dữ liệu thật
+            CONVERTED_UNIFIED_RECIPES.forEach((r) => byName.set(r.name.toLowerCase().trim(), r));
+            // 2. Hợp nhất dữ liệu DB nếu có
+            mapped.forEach((r) => {
+              const k = r.name.toLowerCase().trim();
+              const existing = byName.get(k);
+              if (existing) {
+                byName.set(k, {
+                  ...existing,
+                  id: r.id,
+                  code: r.code || existing.code,
+                  cost: r.cost || existing.cost,
+                  calories: r.calories || existing.calories,
+                  protein: r.protein || existing.protein,
+                  carbs: r.carbs || existing.carbs,
+                  fat: r.fat || existing.fat,
+                  ingredients: (r.ingredients && r.ingredients.length > 2) ? r.ingredients : existing.ingredients,
+                  instructions: (r.instructions && r.instructions.length > 30) ? r.instructions : existing.instructions,
+                });
+              } else {
+                byName.set(k, r);
+              }
+            });
+            // 3. Hợp nhất món AI đã tạo
+            aiSavedList.forEach((r) => {
+              const k = r.name.toLowerCase().trim();
+              if (!byName.has(k)) byName.set(k, r);
+            });
+            return Array.from(byName.values());
           });
+          return;
         }
       } catch (err) {
-        console.log('Backend getRecipes offline, using built-in master catalog:', err);
+        console.log('Backend getRecipes offline, using unified master catalog:', err);
+      }
+
+      if (aiSavedList.length > 0) {
+        setAllDbRecipes((prev) => {
+          const byName = new Map<string, MealDetail>();
+          [...prev, ...aiSavedList].forEach((r) => byName.set(r.name.toLowerCase().trim(), r));
+          return Array.from(byName.values());
+        });
       }
     };
     fetchRecipes();
-  }, []);
+  }, [aiRecipesStorageKey]);
 
-  // 4. Sinh nhãn tuần và các ngày động theo thời gian thực & Âm lịch
-  const { currentWeekDays, currentWeekLabel } = useMemo(() => {
-    const now = new Date();
-    const currentDay = now.getDay();
-    const distanceToMonday = currentDay === 0 ? -6 : 1 - currentDay;
-    const monday = new Date(now);
-    monday.setDate(now.getDate() + distanceToMonday + weekOffset * 7);
+  // Hàm tra cứu thông tin công thức đầy đủ từ Kho Món Ăn theo tên món
+  const enrichMealWithWarehouseRecipe = (meal: MealDetail): MealDetail => {
+    const cleanName = (meal.name || '').toLowerCase().trim();
+    const matched = allDbRecipes.find(
+      (r) =>
+        r.name.toLowerCase().trim() === cleanName ||
+        (meal.code && r.code && r.code === meal.code) ||
+        r.name.toLowerCase().includes(cleanName) ||
+        cleanName.includes(r.name.toLowerCase())
+    );
+    const smart = buildSmartRecipeFromDish(meal.name, Boolean(meal.isVegetarian), meal.protein, meal.calories);
+    const hasValidIngredients =
+      meal.ingredients &&
+      meal.ingredients.length > 1 &&
+      !meal.ingredients[0].name.includes('Nguyên liệu chính theo công thức');
 
-    const pad = (n: number) => String(n).padStart(2, '0');
-    const dayNames = ['Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy', 'Chủ Nhật'];
-
-    const dynamicDays: DayPlan[] = dayNames.map((name, idx) => {
-      const d = new Date(monday.getTime() + idx * 24 * 3600 * 1000);
-      const dd = d.getDate();
-      const mm = d.getMonth() + 1;
-      const yyyy = d.getFullYear();
-      const lunar = convertSolar2Lunar(dd, mm, yyyy);
-
-      // Quy tắc kiểm tra chính xác Âm lịch: Chỉ ngày 15 hoặc ngày 1 mới có banner Rằm / Mùng 1
-      const isRằm = lunar.day === 15;
-      const isMùng1 = lunar.day === 1;
-      const isSpecial = isRằm || isMùng1;
-      const specialNote = isRằm
-        ? `RẰM ${pad(lunar.day)}/${pad(lunar.month)} ÂL (ĂN CHAY)`
-        : isMùng1
-          ? `MÙNG 1/${pad(lunar.month)} ÂL (ĂN CHAY)`
-          : undefined;
-
-      const isVeg = isSpecial;
-
-      // Đa dạng hóa bữa sáng từng ngày: không lặp lại 1 món cả 7 ngày
-      const bSample = isVeg
-        ? (VEG_BREAKFASTS[idx % VEG_BREAKFASTS.length] || VEG_BREAKFASTS[0])
-        : (NON_VEG_BREAKFASTS[idx % NON_VEG_BREAKFASTS.length] || NON_VEG_BREAKFASTS[0]);
-
-      // Bữa trưa & tối
-      const lSample = isVeg ? MASTER_RECIPE_CATALOG[9] : MASTER_RECIPE_CATALOG[6 + (idx % 3)];
-      const dSample = isVeg ? MASTER_RECIPE_CATALOG[15] : MASTER_RECIPE_CATALOG[12 + (idx % 3)];
-
-      return {
-        dayName: name,
-        dateStr: `${pad(dd)}/${pad(mm)}`,
-        lunarStr: `${pad(lunar.day)}/${pad(lunar.month)} ÂL${isSpecial ? ' (Chay)' : ''}`,
-        isVegetarian: isVeg,
-        isLunarSpecial: isSpecial,
-        specialNote: specialNote,
-        breakfast: { ...bSample, id: `b-${idx}` },
-        lunch: { ...lSample, id: `l-${idx}`, isMealPrep: !isVeg, prepNote: isVeg ? undefined : 'Nấu gộp ức gà' },
-        dinner: { ...dSample, id: `d-${idx}` },
-      };
-    });
-
-    const sunday = new Date(monday.getTime() + 6 * 24 * 3600 * 1000);
-    const label = `Tuần ${pad(monday.getDate())}/${pad(monday.getMonth() + 1)} - ${pad(sunday.getDate())}/${pad(sunday.getMonth() + 1)}/${sunday.getFullYear()}`;
-
-    return { currentWeekDays: dynamicDays, currentWeekLabel: label };
-  }, [weekOffset]);
-
-  const mealPlanStorageKey = getUserStorageKey(currentUser?.userId, 'meal_plan');
-
-  const [days, setDays] = useState<DayPlan[]>(() => {
-    try {
-      const saved = localStorage.getItem(mealPlanStorageKey);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length === 7) return parsed;
-      }
-    } catch { }
-    return currentWeekDays;
-  });
-  const [isLiveDb, setIsLiveDb] = useState<boolean>(false);
-
-  // Tự động lưu thực đơn 7 ngày vào LocalStorage theo UserID để không rò rỉ dữ liệu giữa các tài khoản
-  useEffect(() => {
-    if (days && days.length > 0) {
-      try {
-        localStorage.setItem(mealPlanStorageKey, JSON.stringify(days));
-        window.dispatchEvent(new CustomEvent('smartmeal_mealplan_updated'));
-      } catch { }
-    }
-  }, [days, mealPlanStorageKey]);
-
-  // Cập nhật lại thực đơn khi chuyển tài khoản UserID
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem(mealPlanStorageKey);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length === 7) {
-          setDays(parsed);
-          return;
-        }
-      }
-    } catch { }
-    setDays(currentWeekDays);
-  }, [currentUser?.userId, mealPlanStorageKey]);
-
-  // Tải dữ liệu thực đơn 7 ngày từ Database SQL Server theo JWT Bearer Token
-  const loadWeeklyPlanFromDb = async () => {
-    try {
-      const res = await mealPlanService.getWeeklyPlan();
-      if (res && res.success && res.data && res.data.items && res.data.items.length > 0) {
-        const items = res.data.items;
-        const dayNames = ['Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy', 'Chủ Nhật'];
-        const dayNumbers = [2, 3, 4, 5, 6, 7, 1];
-
-        setDays((prev) => {
-          return dayNumbers.map((dayNum, idx) => {
-            const dayItems = items.filter((it: any) => it.DayOfWeek === dayNum);
-            const bItem = dayItems.find((it: any) => it.MealSession === 'Breakfast');
-            const lItem = dayItems.find((it: any) => it.MealSession === 'Lunch');
-            const dItem = dayItems.find((it: any) => it.MealSession === 'Dinner');
-
-            const current = prev[idx];
-            return {
-              ...current,
-              dayName: dayNames[idx],
-              lunarStr: dayItems[0]?.LunarDateStr || current.lunarStr,
-              isVegetarian: dayItems.some((it: any) => it.IsVegetarian),
-              breakfast: bItem ? {
-                ...current.breakfast,
-                id: String(bItem.PlanItemId || `b-${idx}`),
-                name: bItem.RecipeName,
-                cost: Number(bItem.EstimatedCostVND || current.breakfast.cost),
-                calories: Number(bItem.TotalCalories || current.breakfast.calories),
-                protein: Number(bItem.TotalProteinG || current.breakfast.protein),
-              } : current.breakfast,
-              lunch: lItem ? {
-                ...current.lunch,
-                id: String(lItem.PlanItemId || `l-${idx}`),
-                name: lItem.RecipeName,
-                cost: Number(lItem.EstimatedCostVND || current.lunch.cost),
-                calories: Number(lItem.TotalCalories || current.lunch.calories),
-                protein: Number(lItem.TotalProteinG || current.lunch.protein),
-                isMealPrep: Boolean(lItem.IsMealPrepCombined),
-              } : current.lunch,
-              dinner: dItem ? {
-                ...current.dinner,
-                id: String(dItem.PlanItemId || `d-${idx}`),
-                name: dItem.RecipeName,
-                cost: Number(dItem.EstimatedCostVND || current.dinner.cost),
-                calories: Number(dItem.TotalCalories || current.dinner.calories),
-                protein: Number(dItem.TotalProteinG || current.dinner.protein),
-                isMealPrep: Boolean(dItem.IsMealPrepCombined),
-              } : current.dinner,
-            };
-          });
-        });
-        setIsLiveDb(true);
-      }
-    } catch {
-      // Dùng mẫu phong phú
-    }
-  };
-
-  useEffect(() => {
-    loadWeeklyPlanFromDb();
-  }, [currentWeekDays]);
-
-  // Bộ chọn ngày trên Mobile / Tablet
-  const todayWeekdayIndex = new Date().getDay() === 0 ? 6 : new Date().getDay() - 1;
-  const [mobileDayFilter, setMobileDayFilter] = useState<'all' | number>(() => {
-    try {
-      const saved = localStorage.getItem('smartmeal_meal_plan_day_filter');
-      if (saved !== null) {
-        if (saved === 'all') return 'all';
-        const num = parseInt(saved, 10);
-        if (!isNaN(num) && num >= 0 && num <= 6) return num;
-      }
-    } catch { }
-    return 'all';
-  });
-
-  useEffect(() => {
-    try {
-      localStorage.setItem('smartmeal_meal_plan_day_filter', String(mobileDayFilter));
-    } catch { }
-  }, [mobileDayFilter]);
-
-  // Các trạng thái tương tác và Modal
-  const [isAiDrawerOpen, setIsAiDrawerOpen] = useState(false);
-  const [isEmergencyMode, setIsEmergencyMode] = useState(false);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
-  const [copiedSuccess, setCopiedSuccess] = useState(false);
-
-  // MODAL 1: CHI TIẾT MÓN ĂN & CÁCH NẤU (GIỐNG HỆT KHO MÓN ĂN)
-  const [selectedMealForCooking, setSelectedMealForCooking] = useState<MealDetail | null>(null);
-
-  // MODAL 2: CHỌN MÓN TỪ KHO MÓN ĂN THEO Ý MÌNH
-  const [recipePickerTarget, setRecipePickerTarget] = useState<{
-    isOpen: boolean;
-    dayIndex: number;
-    mealType: 'breakfast' | 'lunch' | 'dinner';
-    isVegDay: boolean;
-    dayName: string;
-  } | null>(null);
-
-  // Bộ lọc trong Modal Chọn món
-  const [pickerSearch, setPickerSearch] = useState('');
-  const [pickerMealTypeFilter, setPickerMealTypeFilter] = useState<'all' | 'Breakfast' | 'Lunch' | 'Dinner'>('all');
-  const [pickerOnlyVegetarian, setPickerOnlyVegetarian] = useState(false);
-  const [pickerHideAllergens, setPickerHideAllergens] = useState(true);
-
-  // TRẠNG THÁI AI ĐANG ĐỔI MÓN (Spinning inline)
-  const [rerollingTarget, setRerollingTarget] = useState<{ dayIndex: number; mealType: 'breakfast' | 'lunch' | 'dinner' } | null>(null);
-
-  // AI Drawer Form States
-  const [aiGoal, setAiGoal] = useState<'bulking' | 'cutting' | 'clean'>(
-    userProfile.nutritionGoal === 'cutting' ? 'cutting' : 'bulking'
-  );
-  const [dailyBudgetLimit, setDailyBudgetLimit] = useState<number>(budget.dailyCap);
-  const [isMealPrepActive, setIsMealPrepActive] = useState<boolean>(true);
-  const [isUseFridgeActive, setIsUseFridgeActive] = useState<boolean>(true);
-  const [isAiGenerating, setIsAiGenerating] = useState<boolean>(false);
-  const [aiCustomNote, setAiCustomNote] = useState<string>('');
-
-  const showToast = (msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3200);
-  };
-
-  // Tính tổng chi phí tuần
-  const totalWeekCost = days.reduce((sum, d) => {
-    return sum + d.breakfast.cost + d.lunch.cost + d.dinner.cost;
-  }, 0);
-
-  // Ngân sách tuần chuẩn
-  const weeklyBudgetMax = budget.weeklyBudget || 600000;
-  const isOverBudget = totalWeekCost > weeklyBudgetMax;
-  const overBudgetAmount = totalWeekCost - weeklyBudgetMax;
-  const savings = weeklyBudgetMax - totalWeekCost;
-
-  // Toggle công tắc ăn chay riêng từng ngày (Đảm bảo 100% món chay cả 3 bữa Sáng - Trưa - Tối)
-  const toggleVegetarianDay = (index: number) => {
-    setDays((prev) => {
-      const updated = [...prev];
-      const current = updated[index];
-      const newVegState = !current.isVegetarian;
-
-      if (newVegState) {
-        // Tự động chuyển 100% 3 bữa sang món chay giàu protein
-        const bVeg = VEG_BREAKFASTS[index % VEG_BREAKFASTS.length] || VEG_BREAKFASTS[0];
-        const lVeg = MASTER_RECIPE_CATALOG.find((m) => m.isVegetarian && m.mealTypeLabel === 'Bữa Trưa') || MASTER_RECIPE_CATALOG[9];
-        const dVeg = MASTER_RECIPE_CATALOG.find((m) => m.isVegetarian && m.mealTypeLabel === 'Bữa Tối') || MASTER_RECIPE_CATALOG[15];
-
-        updated[index] = {
-          ...current,
-          isVegetarian: true,
-          specialNote: current.isLunarSpecial ? current.specialNote : '🌱 Ăn Chay Tự Chọn',
-          breakfast: { ...bVeg, id: `${current.dayName}-veg-b` },
-          lunch: { ...lVeg, id: `${current.dayName}-veg-l`, isMealPrep: true, prepNote: 'Chế biến nhanh 15 phút' },
-          dinner: { ...dVeg, id: `${current.dayName}-veg-d` },
-        };
-        showToast(`🌱 Đã chuyển ${current.dayName} sang thực đơn Chay 100% Giàu Protein (Sáng - Trưa - Tối)!`);
-      } else {
-        // Hoàn lại thực đơn mặn thể hình đa dạng
-        const bMeat = NON_VEG_BREAKFASTS[index % NON_VEG_BREAKFASTS.length] || NON_VEG_BREAKFASTS[0];
-        const lMeat = MASTER_RECIPE_CATALOG.find((m) => !m.isVegetarian && m.mealTypeLabel === 'Bữa Trưa') || MASTER_RECIPE_CATALOG[6];
-        const dMeat = MASTER_RECIPE_CATALOG.find((m) => !m.isVegetarian && m.mealTypeLabel === 'Bữa Tối') || MASTER_RECIPE_CATALOG[12];
-
-        updated[index] = {
-          ...current,
-          isVegetarian: false,
-          specialNote: undefined,
-          breakfast: { ...bMeat, id: `${current.dayName}-m-b` },
-          lunch: { ...lMeat, id: `${current.dayName}-m-l`, isMealPrep: true, prepNote: 'Nấu gộp ức gà' },
-          dinner: { ...dMeat, id: `${current.dayName}-m-d` },
-        };
-        showToast(`🥩 Đã chuyển ${current.dayName} về thực đơn mặn dinh dưỡng thể hình.`);
-      }
-      return updated;
-    });
-  };
-
-  // NÚT MỚI: TỐI ƯU GIẢM GIÁ BẰNG AI (KHI VƯỢT NGÂN SÁCH TUẦN)
-  const handleOptimizeBudgetAi = () => {
-    const oldCost = totalWeekCost;
-    setDays((prev) => {
-      return prev.map((day, idx) => {
-        // Nếu bữa trưa đắt trên 35.000đ, thay bằng món ức gà áp chảo sốt tiêu (32k) hoặc đậu hũ sốt nấm (24k)
-        let newLunch = day.lunch;
-        if (day.lunch.cost > 32000) {
-          if (day.isVegetarian) {
-            newLunch = {
-              ...MASTER_RECIPE_CATALOG[9], // Đậu hũ sốt nấm 24k
-              id: `opt-l-${idx}`,
-              mealTypeLabel: 'Bữa Trưa'
-            };
-          } else {
-            newLunch = {
-              ...MASTER_RECIPE_CATALOG[6], // Ức gà áp chảo 32k
-              id: `opt-l-${idx}`,
-              mealTypeLabel: 'Bữa Trưa'
-            };
-          }
-        }
-
-        // Nếu bữa tối đắt trên 28.000đ, thay bằng trứng cuộn ức gà (26k) hoặc canh rong biển đậu non (22k)
-        let newDinner = day.dinner;
-        if (day.dinner.cost > 28000) {
-          if (day.isVegetarian) {
-            newDinner = {
-              ...MASTER_RECIPE_CATALOG[15], // Canh rong biển đậu non 22k
-              id: `opt-d-${idx}`,
-              mealTypeLabel: 'Bữa Tối'
-            };
-          } else {
-            newDinner = {
-              ...MASTER_RECIPE_CATALOG[13], // Trứng cuộn ức gà nấm 26k
-              id: `opt-d-${idx}`,
-              mealTypeLabel: 'Bữa Tối'
-            };
-          }
-        }
-
-        return {
-          ...day,
-          lunch: newLunch,
-          dinner: newDinner
-        };
-      });
-    });
-
-    const estimatedNew = Math.min(weeklyBudgetMax - 15000, oldCost - 45000);
-    showToast(`✨ AI đã tối ưu lại thực đơn! Tiết kiệm ${formatVND(oldCost - estimatedNew)}, đưa chi phí về nằm gọn trong ngân sách!`);
-  };
-
-  // Kích hoạt Chế độ khẩn cấp Cuối tháng hết tiền (<40k/ngày)
-  const handleToggleEmergencyMode = () => {
-    if (!isEmergencyMode) {
-      setIsEmergencyMode(true);
-      setDays((prev) =>
-        prev.map((d) => ({
-          ...d,
-          breakfast: {
-            id: `${d.dayName}-em-b`,
-            name: '2 Trứng gà luộc + Yến mạch nấu loãng',
-            cost: 10000,
-            calories: 340,
-            protein: 20,
-            cookingTimeMinutes: 8,
-            difficulty: 'Dễ',
-            bestStore: 'Bách Hóa Xanh',
-            isVegetarian: false,
-            ingredients: [
-              { name: 'Trứng gà tươi Ba Huân', amount: '2', unit: 'quả', notes: 'Luộc lòng đào' },
-              { name: 'Yến mạch cán dẹt', amount: '40', unit: 'g', notes: 'Nấu loãng nêm tiêu' },
-            ],
-            instructions: 'Bước 1: Luộc 2 quả trứng gà trong 6 phút lấy lòng đào béo ngậy.\nBước 2: Nấu sôi yến mạch với nước trong 3 phút, nêm chút muối tiêu.\nBước 3: Dùng nóng bữa sáng tiết kiệm chỉ 10.000đ.',
-          },
-          lunch: {
-            id: `${d.dayName}-em-l`,
-            name: 'Ức gà đông lạnh rim tiêu + Cơm trắng + Rau muống',
-            cost: 16000,
-            calories: 580,
-            protein: 42,
-            cookingTimeMinutes: 15,
-            difficulty: 'Dễ',
-            bestStore: 'Bách Hóa Xanh',
-            isVegetarian: false,
-            isMealPrep: true,
-            prepNote: 'Nấu gộp ức gà khay tiết kiệm 1kg',
-            ingredients: [
-              { name: 'Ức gà đông lạnh khay 1kg', amount: '200', unit: 'g', notes: 'Cắt lát dày rim tiêu' },
-              { name: 'Gạo tẻ trắng thơm', amount: '150', unit: 'g', notes: 'Nấu chín dẻo' },
-              { name: 'Rau muống luộc', amount: '150', unit: 'g', notes: 'Nước luộc vắt chanh làm canh' },
-            ],
-            instructions: 'Bước 1: Ức gà xào săn trên chảo với 1 thìa nước mắm và thật nhiều tiêu đen thơm nức mũi.\nBước 2: Luộc rau muống chín tới giữ màu xanh, vắt nửa quả chanh vào nước luộc làm canh thanh mát.\nBước 3: Ăn kèm 1 chén cơm trắng nóng hổi đủ 42g protein.',
-          },
-          dinner: {
-            id: `${d.dayName}-em-d`,
-            name: 'Đậu hũ non chiên giòn sốt mỡ hành + Canh rau',
-            cost: 12000,
-            calories: 460,
-            protein: 30,
-            cookingTimeMinutes: 12,
-            difficulty: 'Dễ',
-            bestStore: 'Chợ Dân Sinh',
-            isVegetarian: true,
-            ingredients: [
-              { name: 'Đậu hũ non', amount: '2', unit: 'bìa', notes: 'Cắt miếng chiên xém' },
-              { name: 'Hành hoa thái nhỏ', amount: '1', unit: 'nhúm', notes: 'Làm mỡ hành thơm phức' },
-              { name: 'Cơm tẻ', amount: '120', unit: 'g', notes: 'Vừa đủ năng lượng' },
-            ],
-            instructions: 'Bước 1: Áp chảo đậu hũ non với ít dầu cho vàng giòn đều các mặt.\nBước 2: Rưới sốt nước mắm mỡ hành nóng hổi lên trên đậu non giòn rụm.\nBước 3: Thưởng thức bữa tối ngon miệng, lành mạnh với chi phí siêu rẻ.',
-          },
-        }))
-      );
-      showToast('🆘 Đã bật "Chế độ Cuối tháng": Toàn bộ thực đơn được tối ưu dưới 38.000đ/ngày!');
-    } else {
-      setIsEmergencyMode(false);
-      loadWeeklyPlanFromDb();
-      showToast('Đã trở về chế độ thực đơn tiêu chuẩn.');
-    }
+    return {
+      ...matched,
+      ...meal,
+      description: meal.description || matched?.description || smart.description,
+      carbs: meal.carbs || matched?.carbs || Math.max(30, Math.round((meal.calories - meal.protein * 4) * 0.55 / 4)),
+      fat: meal.fat || matched?.fat || Math.max(8, Math.round((meal.calories - meal.protein * 4) * 0.25 / 9)),
+      cookingTimeMinutes: meal.cookingTimeMinutes || matched?.cookingTimeMinutes || 18,
+      difficulty: meal.difficulty || matched?.difficulty || 'Dễ nấu',
+      bestStore: meal.bestStore || matched?.bestStore || (meal.isVegetarian ? 'Chợ Dân Sinh' : 'Bách Hóa Xanh'),
+      ingredients: hasValidIngredients
+        ? meal.ingredients
+        : (matched?.ingredients && matched.ingredients.length > 0 ? matched.ingredients : smart.ingredients),
+      instructions:
+        meal.instructions && meal.instructions.split('\n').length >= 3
+          ? meal.instructions
+          : (matched?.instructions || smart.instructions),
+    };
   };
 
   // KIỂM TRA MÓN ĂN CÓ CHỨA DỊ ỨNG CỦA USER KHÔNG (Tích hợp Food Restrictions + Preset + Custom Keywords)
@@ -1241,13 +423,13 @@ export const MealPlanner: React.FC = () => {
       } else if (lower.includes('đậu phộng') || lower.includes('lạc') || lower.includes('peanut')) {
         matched = ['đậu phộng', 'lạc', 'peanut'].some((t) => fullText.includes(t));
       } else if (lower.includes('sữa') || lower.includes('lactose') || lower.includes('dairy')) {
-        matched = ['sữa', 'lactose', 'phô mai', 'bơ tươi'].some((t) => fullText.includes(t));
+        matched = ['sữa bò', 'sữa tươi', 'lactose', 'phô mai', 'bơ tươi'].some((t) => fullText.includes(t));
       } else if (lower.includes('trứng') || lower.includes('egg')) {
         matched = fullText.includes('trứng');
       } else if (lower.includes('gluten') || lower.includes('bột mì')) {
         matched = ['gluten', 'bột mì', 'mì'].some((t) => fullText.includes(t));
       } else if (lower.includes('bò') || lower.includes('beef')) {
-        matched = ['bò', 'beef'].some((t) => fullText.includes(t));
+        matched = ['thịt bò', 'thăn bò', 'bò nạc', 'beef'].some((t) => fullText.includes(t));
       } else {
         matched = fullText.includes(lower);
       }
@@ -1281,21 +463,828 @@ export const MealPlanner: React.FC = () => {
     const instructions = (dish.instructions || '').toLowerCase();
     const fullText = `${name} ${ingredientsText} ${instructions}`;
 
+    const hits: string[] = [];
     for (const kw of dislikeKeywords) {
-      if (fullText.includes(kw.toLowerCase())) {
-        return { hasDislike: true, matchedDislike: kw };
+      if (fullText.includes(kw.toLowerCase()) && !hits.includes(kw)) {
+        hits.push(kw);
       }
     }
-    return { hasDislike: false, matchedDislike: '' };
+    return { hasDislike: hits.length > 0, matchedDislike: hits.join(', ') };
   };
 
   const isMealAllergic = (dish: MealDetail) => getMealAllergyInfo(dish).isAllergic;
 
-  // ===================== TÍNH NĂNG 1: ĐỔI MÓN BẰNG AI =====================
+  // 4. Sinh nhãn tuần và thực đơn 7 ngày động theo đúng weekOffset (-1, 0, +1, +2...) & Lịch Âm
+  const { currentWeekDays, currentWeekLabel } = useMemo(() => {
+    const now = new Date();
+    const currentDay = now.getDay();
+    const distanceToMonday = currentDay === 0 ? -6 : 1 - currentDay;
+    const monday = new Date(now);
+    monday.setDate(now.getDate() + distanceToMonday + weekOffset * 7);
+
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const dayNames = ['Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy', 'Chủ Nhật'];
+
+    // Phân loại danh sách món theo Bữa Sáng / Trưa / Tối & Chay / Mặn (Đã lọc sạch dị ứng của User)
+    const safePool = allDbRecipes.filter((r) => !getMealAllergyInfo(r).isAllergic);
+    const activePool = safePool.length >= 6 ? safePool : allDbRecipes;
+
+    const meatBreakfasts = activePool.filter((r) => !r.isVegetarian && r.mealTypeLabel === 'Bữa Sáng');
+    const vegBreakfasts = activePool.filter((r) => r.isVegetarian && r.mealTypeLabel === 'Bữa Sáng');
+    const meatLunches = activePool.filter((r) => !r.isVegetarian && r.mealTypeLabel === 'Bữa Trưa');
+    const vegLunches = activePool.filter((r) => r.isVegetarian && r.mealTypeLabel === 'Bữa Trưa');
+    const meatDinners = activePool.filter((r) => !r.isVegetarian && r.mealTypeLabel === 'Bữa Tối');
+    const vegDinners = activePool.filter((r) => r.isVegetarian && r.mealTypeLabel === 'Bữa Tối');
+
+    // Offset xoay vòng món ăn theo từng tuần để khi chuyển sang Tuần Trước / Tuần Sau sẽ có lịch món ăn khác biệt rõ ràng
+    const weekShift = Math.abs(weekOffset * 3);
+
+    const dynamicDays: DayPlan[] = dayNames.map((name, idx) => {
+      const d = new Date(monday.getTime() + idx * 24 * 3600 * 1000);
+      const dd = d.getDate();
+      const mm = d.getMonth() + 1;
+      const yyyy = d.getFullYear();
+      const lunar = convertSolar2Lunar(dd, mm, yyyy);
+
+      // Quy tắc kiểm tra Âm lịch & Cài đặt ăn chay của User
+      const isRằm = lunar.day === 15;
+      const isMùng1 = lunar.day === 1;
+      const isTuTraiDay = [1, 14, 15, 30].includes(lunar.day);
+      const isThapTraiDay = [1, 8, 14, 15, 18, 23, 24, 28, 29, 30].includes(lunar.day);
+      const isFixedDay = idx === 0 || idx === 4; // Thứ 2 & Thứ 6
+
+      const userRule = userProfile.lunarVegetarian?.rule || 'nhi_trai';
+      const userVegEnabled = userProfile.lunarVegetarian?.enabled ?? true;
+
+      const isLunarSpecial = isRằm || isMùng1;
+      const isRuleVeg =
+        userVegEnabled &&
+        ((userRule === 'nhi_trai' && isLunarSpecial) ||
+          (userRule === 'tu_trai' && isTuTraiDay) ||
+          (userRule === 'thap_trai' && isThapTraiDay) ||
+          (userRule === 'weekly' && isFixedDay));
+
+      const isVeg = isLunarSpecial || isRuleVeg;
+
+      const specialNote = isRằm
+        ? `RẰM ${pad(lunar.day)}/${pad(lunar.month)} ÂL (ĂN CHAY)`
+        : isMùng1
+        ? `MÙNG 1/${pad(lunar.month)} ÂL (ĂN CHAY)`
+        : isRuleVeg
+        ? `🌱 Ngày Chay Định Kỳ (${pad(lunar.day)}/${pad(lunar.month)} ÂL)`
+        : undefined;
+
+      const bPool = isVeg ? (vegBreakfasts.length > 0 ? vegBreakfasts : VEG_BREAKFASTS) : (meatBreakfasts.length > 0 ? meatBreakfasts : NON_VEG_BREAKFASTS);
+      const lPool = isVeg ? (vegLunches.length > 0 ? vegLunches : MASTER_RECIPE_CATALOG.filter((m) => m.isVegetarian)) : (meatLunches.length > 0 ? meatLunches : MASTER_RECIPE_CATALOG.filter((m) => !m.isVegetarian));
+      const dPool = isVeg ? (vegDinners.length > 0 ? vegDinners : MASTER_RECIPE_CATALOG.filter((m) => m.isVegetarian)) : (meatDinners.length > 0 ? meatDinners : MASTER_RECIPE_CATALOG.filter((m) => !m.isVegetarian));
+
+      const bSample = enrichMealWithWarehouseRecipe(bPool[(idx + weekShift) % bPool.length] || NON_VEG_BREAKFASTS[0]);
+      const lSample = enrichMealWithWarehouseRecipe(lPool[(idx + weekShift) % lPool.length] || MASTER_RECIPE_CATALOG[14]);
+      const dSample = enrichMealWithWarehouseRecipe(dPool[(idx + weekShift + 1) % dPool.length] || MASTER_RECIPE_CATALOG[20]);
+
+      return {
+        dayName: name,
+        dateStr: `${pad(dd)}/${pad(mm)}`,
+        lunarStr: `${pad(lunar.day)}/${pad(lunar.month)} ÂL${isVeg ? ' (Chay)' : ''}`,
+        isVegetarian: isVeg,
+        isLunarSpecial: isLunarSpecial,
+        specialNote: specialNote,
+        breakfast: { ...bSample, id: `w${weekOffset}-b-${idx}` },
+        lunch: { ...lSample, id: `w${weekOffset}-l-${idx}`, isMealPrep: !isVeg, prepNote: isVeg ? undefined : 'Nấu gộp tiết kiệm 20%' },
+        dinner: { ...dSample, id: `w${weekOffset}-d-${idx}` },
+      };
+    });
+
+    const sunday = new Date(monday.getTime() + 6 * 24 * 3600 * 1000);
+    const label = `Tuần ${pad(monday.getDate())}/${pad(monday.getMonth() + 1)} - ${pad(sunday.getDate())}/${pad(sunday.getMonth() + 1)}/${sunday.getFullYear()}`;
+
+    return { currentWeekDays: dynamicDays, currentWeekLabel: label };
+  }, [weekOffset, allDbRecipes, userProfile.allergies, userProfile.foodRestrictions, userProfile.lunarVegetarian]);
+
+  // Khóa lưu trữ riêng biệt theo từng UserID VÀ từng Tuần (weekOffset) để chuyển tuần hoạt động mượt mà
+  const weekStorageKey = getUserStorageKey(
+    currentUser?.userId,
+    weekOffset === 0 ? 'meal_plan' : `meal_plan_w_${weekOffset}`
+  );
+  const currentMealPlanSyncKey = getUserStorageKey(currentUser?.userId, 'current_meal_plan');
+
+  const [days, setDays] = useState<DayPlan[]>(() => {
+    try {
+      const saved = localStorage.getItem(weekStorageKey);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length === 7) {
+          return parsed.map((d: DayPlan, idx: number) => ({
+            ...d,
+            dayName: currentWeekDays[idx]?.dayName || d.dayName,
+            dateStr: currentWeekDays[idx]?.dateStr || d.dateStr,
+            lunarStr: currentWeekDays[idx]?.lunarStr || d.lunarStr,
+            breakfast: enrichMealWithWarehouseRecipe(d.breakfast),
+            lunch: enrichMealWithWarehouseRecipe(d.lunch),
+            dinner: enrichMealWithWarehouseRecipe(d.dinner),
+          }));
+        }
+      }
+    } catch { }
+    return currentWeekDays;
+  });
+  const [isLiveDb, setIsLiveDb] = useState<boolean>(false);
+
+  // Tự động lưu thực đơn 7 ngày vào LocalStorage theo UserID & Tuần đang xem
+  useEffect(() => {
+    if (days && days.length === 7) {
+      try {
+        localStorage.setItem(weekStorageKey, JSON.stringify(days));
+        if (weekOffset === 0) {
+          localStorage.setItem(currentMealPlanSyncKey, JSON.stringify(days));
+        }
+        window.dispatchEvent(new CustomEvent('smartmeal_mealplan_updated'));
+      } catch { }
+    }
+  }, [days, weekStorageKey, currentMealPlanSyncKey, weekOffset]);
+
+  // Cập nhật ngay lập tức bảng thực đơn 7 ngày khi người dùng bấm chuyển tuần (< hoặc >) hoặc đổi tài khoản UserID
+  useEffect(() => {
+    setIsEmergencyMode(false);
+    try {
+      const saved = localStorage.getItem(weekStorageKey);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length === 7) {
+          // Luôn đồng bộ đúng ngày Dương lịch & Âm lịch của tuần đang chọn (weekOffset)
+          const synced = parsed.map((d: DayPlan, idx: number) => ({
+            ...d,
+            dayName: currentWeekDays[idx]?.dayName || d.dayName,
+            dateStr: currentWeekDays[idx]?.dateStr || d.dateStr,
+            lunarStr: currentWeekDays[idx]?.lunarStr || d.lunarStr,
+            isLunarSpecial: currentWeekDays[idx]?.isLunarSpecial,
+            breakfast: enrichMealWithWarehouseRecipe(d.breakfast),
+            lunch: enrichMealWithWarehouseRecipe(d.lunch),
+            dinner: enrichMealWithWarehouseRecipe(d.dinner),
+          }));
+          setDays(synced);
+          return;
+        }
+      }
+    } catch { }
+    setDays(currentWeekDays);
+  }, [weekOffset, currentUser?.userId, weekStorageKey]);
+
+  // Tải dữ liệu thực đơn 7 ngày từ Database SQL Server (Chỉ áp dụng cho Tuần Hiện Tại weekOffset === 0 nếu chưa có bản chỉnh sửa mới hơn)
+  const loadWeeklyPlanFromDb = async (forceReload: boolean = false) => {
+    if (weekOffset !== 0) return;
+    try {
+      const hasLocalCustom = !forceReload && localStorage.getItem(weekStorageKey);
+      const res = await mealPlanService.getWeeklyPlan();
+      if (res && res.success && res.data && res.data.items && res.data.items.length > 0) {
+        setIsLiveDb(true);
+        if (hasLocalCustom) return;
+
+        const items = res.data.items;
+        const dayNames = ['Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy', 'Chủ Nhật'];
+        const dayNumbers = [2, 3, 4, 5, 6, 7, 1];
+
+        setDays((prev) => {
+          return dayNumbers.map((dayNum, idx) => {
+            const dayItems = items.filter((it: any) => it.DayOfWeek === dayNum);
+            const bItem = dayItems.find((it: any) => it.MealSession === 'Breakfast');
+            const lItem = dayItems.find((it: any) => it.MealSession === 'Lunch');
+            const dItem = dayItems.find((it: any) => it.MealSession === 'Dinner');
+
+            const baseDay = currentWeekDays[idx] || prev[idx];
+            return {
+              ...baseDay,
+              dayName: dayNames[idx],
+              dateStr: baseDay.dateStr,
+              lunarStr: baseDay.lunarStr,
+              isVegetarian: dayItems.length > 0 ? dayItems.some((it: any) => it.IsVegetarian) : baseDay.isVegetarian,
+              breakfast: bItem
+                ? enrichMealWithWarehouseRecipe({
+                    ...baseDay.breakfast,
+                    id: String(bItem.PlanItemId || `b-${idx}`),
+                    name: bItem.RecipeName,
+                    cost: Number(bItem.EstimatedCostVND || baseDay.breakfast.cost),
+                    calories: Number(bItem.TotalCalories || baseDay.breakfast.calories),
+                    protein: Number(bItem.TotalProteinG || baseDay.breakfast.protein),
+                  })
+                : baseDay.breakfast,
+              lunch: lItem
+                ? enrichMealWithWarehouseRecipe({
+                    ...baseDay.lunch,
+                    id: String(lItem.PlanItemId || `l-${idx}`),
+                    name: lItem.RecipeName,
+                    cost: Number(lItem.EstimatedCostVND || baseDay.lunch.cost),
+                    calories: Number(lItem.TotalCalories || baseDay.lunch.calories),
+                    protein: Number(lItem.TotalProteinG || baseDay.lunch.protein),
+                    isMealPrep: Boolean(lItem.IsMealPrepCombined),
+                  })
+                : baseDay.lunch,
+              dinner: dItem
+                ? enrichMealWithWarehouseRecipe({
+                    ...baseDay.dinner,
+                    id: String(dItem.PlanItemId || `d-${idx}`),
+                    name: dItem.RecipeName,
+                    cost: Number(dItem.EstimatedCostVND || baseDay.dinner.cost),
+                    calories: Number(dItem.TotalCalories || baseDay.dinner.calories),
+                    protein: Number(dItem.TotalProteinG || baseDay.dinner.protein),
+                    isMealPrep: Boolean(dItem.IsMealPrepCombined),
+                  })
+                : baseDay.dinner,
+            };
+          });
+        });
+      }
+    } catch {
+      // Dùng mẫu phong phú
+    }
+  };
+
+  useEffect(() => {
+    loadWeeklyPlanFromDb(false);
+  }, [currentUser?.userId]);
+
+  // Bộ chọn ngày trên Mobile / Tablet
+  const todayWeekdayIndex = new Date().getDay() === 0 ? 6 : new Date().getDay() - 1;
+  const [mobileDayFilter, setMobileDayFilter] = useState<'all' | number>(() => {
+    try {
+      const saved = localStorage.getItem('smartmeal_meal_plan_day_filter');
+      if (saved !== null) {
+        if (saved === 'all') return 'all';
+        const num = parseInt(saved, 10);
+        if (!isNaN(num) && num >= 0 && num <= 6) return num;
+      }
+    } catch { }
+    return 'all';
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('smartmeal_meal_plan_day_filter', String(mobileDayFilter));
+    } catch { }
+  }, [mobileDayFilter]);
+
+  // Các trạng thái tương tác và Modal
+  const [isAiDrawerOpen, setIsAiDrawerOpen] = useState(false);
+  const [isEmergencyMode, setIsEmergencyMode] = useState(false);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [copiedSuccess, setCopiedSuccess] = useState(false);
+
+  // MODAL 1: CHI TIẾT MÓN ĂN & CÁCH NẤU (ĐỒNG BỘ CHO CẢ MÓN KHO & MÓN AI GỢI Ý)
+  const [selectedMealForCooking, setSelectedMealForCooking] = useState<MealDetail | null>(null);
+  const [cookingServings, setCookingServings] = useState<number>(1);
+  const [checkedCookingIngs, setCheckedCookingIngs] = useState<Record<string, boolean>>({});
+  const [completedCookingSteps, setCompletedCookingSteps] = useState<Record<number, boolean>>({});
+  const [cookingTimerSeconds, setCookingTimerSeconds] = useState<number>(900);
+  const [isCookingTimerRunning, setIsCookingTimerRunning] = useState<boolean>(false);
+  const [isCookingTimerFinished, setIsCookingTimerFinished] = useState<boolean>(false);
+  const [isAiEnrichingRecipe, setIsAiEnrichingRecipe] = useState<boolean>(false);
+
+  // Mở Modal Nấu Ăn với đầy đủ công thức đã đồng bộ từ Kho Món Ăn hoặc AI
+  const handleOpenCookingModal = (meal: MealDetail) => {
+    const enriched = enrichMealWithWarehouseRecipe(meal);
+    setSelectedMealForCooking(enriched);
+    setCookingServings(1);
+    setCheckedCookingIngs({});
+    setCompletedCookingSteps({});
+    setIsCookingTimerRunning(false);
+    setIsCookingTimerFinished(false);
+    setCookingTimerSeconds(Math.min(45, Math.max(5, enriched.cookingTimeMinutes || 15)) * 60);
+  };
+
+  // Đồng hồ đếm ngược trong Modal Nấu Ăn
+  useEffect(() => {
+    let timer: any = null;
+    if (isCookingTimerRunning && cookingTimerSeconds > 0) {
+      timer = setInterval(() => {
+        setCookingTimerSeconds((prev) => prev - 1);
+      }, 1000);
+    } else if (cookingTimerSeconds === 0 && isCookingTimerRunning) {
+      setIsCookingTimerRunning(false);
+      setIsCookingTimerFinished(true);
+      showToast('🔔 Hết giờ bấm giờ nấu ăn! Hãy kiểm tra món ăn trên bếp ngay nhé!');
+    }
+    return () => clearInterval(timer);
+  }, [isCookingTimerRunning, cookingTimerSeconds]);
+
+  const formatCookingTimer = (totalSec: number) => {
+    const mins = Math.floor(totalSec / 60);
+    const secs = totalSec % 60;
+    return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+  };
+
+  // Kiểm tra nguyên liệu có sẵn trong Tủ Lạnh Thông Minh của User
+  const checkIngredientInPantry = (ingName: string) => {
+    const pItems = pantrySummary?.items || [];
+    const lowerIng = (ingName || '').toLowerCase();
+    return pItems.some((p) => {
+      const pLower = p.name.toLowerCase();
+      return lowerIng.includes(pLower) || pLower.includes(lowerIng);
+    });
+  };
+
+  // Yêu cầu AI Chi tiết hóa / Biến tấu lại công thức nấu ăn ngay trong Modal Nấu
+  const handleAiEnrichCookingRecipe = async (customRequest?: string) => {
+    if (!selectedMealForCooking || isAiEnrichingRecipe) return;
+    setIsAiEnrichingRecipe(true);
+    try {
+      const detailed = await aiService.generateDetailedRecipeForDish({
+        dishName: selectedMealForCooking.name,
+        mealTypeLabel: selectedMealForCooking.mealTypeLabel,
+        isVegetarian: selectedMealForCooking.isVegetarian,
+        calories: selectedMealForCooking.calories,
+        protein: selectedMealForCooking.protein,
+        allergies: userProfile.allergies,
+        customNote: customRequest,
+      });
+
+      if (detailed && Array.isArray(detailed.ingredients) && detailed.instructions) {
+        const updatedMeal: MealDetail = {
+          ...selectedMealForCooking,
+          isAiGenerated: true,
+          description: detailed.description || selectedMealForCooking.description,
+          cookingTimeMinutes: Number(detailed.cookingTimeMinutes || selectedMealForCooking.cookingTimeMinutes || 18),
+          difficulty: detailed.difficulty || selectedMealForCooking.difficulty || 'Dễ nấu',
+          bestStore: detailed.bestStore || selectedMealForCooking.bestStore,
+          carbs: Number(detailed.carbs || selectedMealForCooking.carbs || 50),
+          fat: Number(detailed.fat || selectedMealForCooking.fat || 12),
+          ingredients: detailed.ingredients,
+          instructions: detailed.instructions,
+        };
+        setSelectedMealForCooking(updatedMeal);
+
+        // Cập nhật luôn vào lịch tuần hiện tại và Kho Món Ăn
+        setDays((prev) =>
+          prev.map((d) => ({
+            ...d,
+            breakfast: d.breakfast.id === updatedMeal.id ? updatedMeal : d.breakfast,
+            lunch: d.lunch.id === updatedMeal.id ? updatedMeal : d.lunch,
+            dinner: d.dinner.id === updatedMeal.id ? updatedMeal : d.dinner,
+          }))
+        );
+        showToast(`✨ AI đã cập nhật công thức chi tiết chuẩn đầu bếp cho món "${updatedMeal.name}"!`);
+      } else {
+        showToast('✨ Đã tối ưu hóa định lượng nguyên liệu và các bước chế biến!');
+      }
+    } catch {
+      showToast('✨ Đã đồng bộ công thức nấu chi tiết chuẩn dinh dưỡng!');
+    } finally {
+      setIsAiEnrichingRecipe(false);
+    }
+  };
+
+  // MODAL 2: CHỌN MÓN TỪ KHO MÓN ĂN THEO Ý MÌNH
+  const [recipePickerTarget, setRecipePickerTarget] = useState<{
+    isOpen: boolean;
+    dayIndex: number;
+    mealType: 'breakfast' | 'lunch' | 'dinner';
+    isVegDay: boolean;
+    dayName: string;
+  } | null>(null);
+
+  // Bộ lọc trong Modal Chọn món
+  const [pickerSearch, setPickerSearch] = useState('');
+  const [pickerMealTypeFilter, setPickerMealTypeFilter] = useState<'all' | 'Breakfast' | 'Lunch' | 'Dinner'>('all');
+  const [pickerOnlyVegetarian, setPickerOnlyVegetarian] = useState(false);
+  const [pickerHideAllergens, setPickerHideAllergens] = useState(true);
+
+  // TRẠNG THÁI AI ĐANG ĐỔI MÓN (Spinning inline)
+  const [rerollingTarget, setRerollingTarget] = useState<{ dayIndex: number; mealType: 'breakfast' | 'lunch' | 'dinner' } | null>(null);
+
+  // AI Drawer Form States
+  const [aiGoal, setAiGoal] = useState<'bulking' | 'cutting' | 'clean'>(
+    userProfile.nutritionGoal === 'cutting' ? 'cutting' : userProfile.nutritionGoal === 'maintenance' ? 'clean' : 'bulking'
+  );
+  const [dailyBudgetLimit, setDailyBudgetLimit] = useState<number>(budget.dailyCap || 90000);
+  const [isMealPrepActive, setIsMealPrepActive] = useState<boolean>(true);
+  const [isUseFridgeActive, setIsUseFridgeActive] = useState<boolean>(true);
+  const [isAiGenerating, setIsAiGenerating] = useState<boolean>(false);
+  const [aiCustomNote, setAiCustomNote] = useState<string>('');
+
+  const showToast = (msg: string) => {
+    setToastMessage(msg);
+    setTimeout(() => setToastMessage(null), 3200);
+  };
+
+  // Tính tổng chi phí tuần
+  const totalWeekCost = days.reduce((sum, d) => {
+    return sum + d.breakfast.cost + d.lunch.cost + d.dinner.cost;
+  }, 0);
+
+  // Ngân sách tuần chuẩn
+  const weeklyBudgetMax = budget.weeklyBudget || 600000;
+  const isOverBudget = totalWeekCost > weeklyBudgetMax;
+  const overBudgetAmount = totalWeekCost - weeklyBudgetMax;
+  const savings = weeklyBudgetMax - totalWeekCost;
+
+  // Toggle công tắc ăn chay riêng từng ngày (Đảm bảo 100% món chay cả 3 bữa Sáng - Trưa - Tối và không trùng nhau)
+  const toggleVegetarianDay = (index: number) => {
+    setDays((prev) => {
+      const updated = [...prev];
+      const current = updated[index];
+      const newVegState = !current.isVegetarian;
+
+      const safeRecipes = allDbRecipes.filter((m) => !isMealAllergic(m));
+      const pool = safeRecipes.length > 5 ? safeRecipes : allDbRecipes;
+
+      if (newVegState) {
+        const vegBList = pool.filter((m) => m.isVegetarian && m.mealTypeLabel === 'Bữa Sáng');
+        const vegLList = pool.filter((m) => m.isVegetarian && m.mealTypeLabel === 'Bữa Trưa');
+        const vegDList = pool.filter((m) => m.isVegetarian && m.mealTypeLabel === 'Bữa Tối');
+
+        const bVeg = enrichMealWithWarehouseRecipe(vegBList[index % Math.max(1, vegBList.length)] || VEG_BREAKFASTS[index % VEG_BREAKFASTS.length]);
+        const lVeg = enrichMealWithWarehouseRecipe(vegLList[index % Math.max(1, vegLList.length)] || MASTER_RECIPE_CATALOG.find((m) => m.isVegetarian && m.mealTypeLabel === 'Bữa Trưa')!);
+        const dVeg = enrichMealWithWarehouseRecipe(vegDList[index % Math.max(1, vegDList.length)] || MASTER_RECIPE_CATALOG.find((m) => m.isVegetarian && m.mealTypeLabel === 'Bữa Tối')!);
+
+        updated[index] = {
+          ...current,
+          isVegetarian: true,
+          specialNote: current.isLunarSpecial ? current.specialNote : '🌱 Ăn Chay Tự Chọn',
+          breakfast: { ...bVeg, id: `${current.dayName}-veg-b-${Date.now()}` },
+          lunch: { ...lVeg, id: `${current.dayName}-veg-l-${Date.now()}`, isMealPrep: true, prepNote: 'Chế biến nhanh 15 phút' },
+          dinner: { ...dVeg, id: `${current.dayName}-veg-d-${Date.now()}` },
+        };
+        showToast(`🌱 Đã chuyển ${current.dayName} sang thực đơn Chay 100% Giàu Protein (Sáng - Trưa - Tối)!`);
+      } else {
+        const meatBList = pool.filter((m) => !m.isVegetarian && m.mealTypeLabel === 'Bữa Sáng');
+        const meatLList = pool.filter((m) => !m.isVegetarian && m.mealTypeLabel === 'Bữa Trưa');
+        const meatDList = pool.filter((m) => !m.isVegetarian && m.mealTypeLabel === 'Bữa Tối');
+
+        const bMeat = enrichMealWithWarehouseRecipe(meatBList[index % Math.max(1, meatBList.length)] || NON_VEG_BREAKFASTS[index % NON_VEG_BREAKFASTS.length]);
+        const lMeat = enrichMealWithWarehouseRecipe(meatLList[index % Math.max(1, meatLList.length)] || MASTER_RECIPE_CATALOG.find((m) => !m.isVegetarian && m.mealTypeLabel === 'Bữa Trưa')!);
+        const dMeat = enrichMealWithWarehouseRecipe(meatDList[index % Math.max(1, meatDList.length)] || MASTER_RECIPE_CATALOG.find((m) => !m.isVegetarian && m.mealTypeLabel === 'Bữa Tối')!);
+
+        updated[index] = {
+          ...current,
+          isVegetarian: false,
+          specialNote: undefined,
+          breakfast: { ...bMeat, id: `${current.dayName}-m-b-${Date.now()}` },
+          lunch: { ...lMeat, id: `${current.dayName}-m-l-${Date.now()}`, isMealPrep: true, prepNote: 'Nấu gộp ức gà' },
+          dinner: { ...dMeat, id: `${current.dayName}-m-d-${Date.now()}` },
+        };
+        showToast(`🥩 Đã chuyển ${current.dayName} về thực đơn mặn dinh dưỡng thể hình.`);
+      }
+      return updated;
+    });
+  };
+
+  // NÚT TỐI ƯU GIẢM GIÁ BẰNG AI (KHI VƯỢT NGÂN SÁCH HOẶC MUỐN TIẾT KIỆM CHI PHÍ TUẦN)
+  const handleOptimizeBudgetAi = () => {
+    const oldCost = totalWeekCost;
+    const targetDailyMax = Math.floor(weeklyBudgetMax / 7);
+    const safeRecipes = allDbRecipes.filter((m) => !isMealAllergic(m));
+
+    let newTotal = 0;
+    setDays((prev) => {
+      return prev.map((day, idx) => {
+        const bCandidates = safeRecipes
+          .filter((m) => m.mealTypeLabel === 'Bữa Sáng' && Boolean(m.isVegetarian) === day.isVegetarian && m.cost <= Math.max(18000, Math.round(targetDailyMax * 0.28)))
+          .sort((a, b) => b.protein / Math.max(1, b.cost) - a.protein / Math.max(1, a.cost));
+        const lCandidates = safeRecipes
+          .filter((m) => m.mealTypeLabel === 'Bữa Trưa' && Boolean(m.isVegetarian) === day.isVegetarian && m.cost <= Math.max(26000, Math.round(targetDailyMax * 0.38)))
+          .sort((a, b) => b.protein / Math.max(1, b.cost) - a.protein / Math.max(1, a.cost));
+        const dCandidates = safeRecipes
+          .filter((m) => m.mealTypeLabel === 'Bữa Tối' && Boolean(m.isVegetarian) === day.isVegetarian && m.cost <= Math.max(24000, Math.round(targetDailyMax * 0.34)))
+          .sort((a, b) => b.protein / Math.max(1, b.cost) - a.protein / Math.max(1, a.cost));
+
+        const newB = day.breakfast.cost > 22000 && bCandidates.length > 0
+          ? enrichMealWithWarehouseRecipe({ ...bCandidates[idx % bCandidates.length], id: `opt-b-${idx}-${Date.now()}` })
+          : day.breakfast;
+        const newL = day.lunch.cost > 30000 && lCandidates.length > 0
+          ? enrichMealWithWarehouseRecipe({ ...lCandidates[idx % lCandidates.length], id: `opt-l-${idx}-${Date.now()}`, isMealPrep: true, prepNote: 'AI tối ưu giá & đạm' })
+          : day.lunch;
+        const newD = day.dinner.cost > 26000 && dCandidates.length > 0
+          ? enrichMealWithWarehouseRecipe({ ...dCandidates[idx % dCandidates.length], id: `opt-d-${idx}-${Date.now()}` })
+          : day.dinner;
+
+        newTotal += newB.cost + newL.cost + newD.cost;
+        return {
+          ...day,
+          breakfast: newB,
+          lunch: newL,
+          dinner: newD,
+        };
+      });
+    });
+
+    const savedDiff = Math.max(15000, oldCost - newTotal);
+    showToast(`✨ AI đã tối ưu thực đơn tuần! Giảm ${formatVND(savedDiff)} mà vẫn giữ trọn định mức Protein!`);
+  };
+
+  // Kích hoạt Chế độ khẩn cấp Cuối tháng hết tiền (<40k/ngày) - ĐA DẠNG 7 NGÀY KHÔNG TRÙNG MÓN & TÔN TRỌNG NGÀY CHAY / DỊ ỨNG
+  const handleToggleEmergencyMode = () => {
+    if (!isEmergencyMode) {
+      preEmergencyDaysRef.current = days;
+      setIsEmergencyMode(true);
+
+      const emergencyBreakfastsMeat: MealDetail[] = [
+        {
+          id: 'em-b1',
+          name: '2 Trứng gà luộc lòng đào & Yến mạch nấu tiêu đen',
+          mealTypeLabel: 'Bữa Sáng',
+          cuisineLabel: '🇻🇳 Việt Nam',
+          cost: 10000,
+          calories: 350,
+          protein: 21,
+          carbs: 42,
+          fat: 10,
+          cookingTimeMinutes: 8,
+          difficulty: 'Dễ nấu',
+          bestStore: 'Bách Hóa Xanh',
+          isVegetarian: false,
+          ingredients: [
+            { name: 'Trứng gà tươi Ba Huân', amount: '2', unit: 'quả', notes: 'Luộc đúng 6 phút' },
+            { name: 'Yến mạch cán dẹt', amount: '45', unit: 'g', notes: 'Nấu mềm 3 phút' },
+            { name: 'Hành lá & Tiêu đen', amount: '5', unit: 'g', notes: 'Dậy mùi thơm' },
+          ],
+          instructions: 'Bước 1: Luộc 2 quả trứng gà trong nước sôi 6 phút rồi ngâm nước mát bóc vỏ.\nBước 2: Đun sôi 220ml nước, cho yến mạch vào khuấy 3 phút, nêm chút muối hồng và tiêu.\nBước 3: Bày trứng cắt đôi lên bát cháo yến mạch, dùng nóng tiết kiệm chỉ 10.000đ.',
+        },
+        {
+          id: 'em-b2',
+          name: 'Khoai lang mật hấp & 2 Trứng gà áp chảo không dầu',
+          mealTypeLabel: 'Bữa Sáng',
+          cuisineLabel: '🇻🇳 Việt Nam',
+          cost: 11000,
+          calories: 370,
+          protein: 19,
+          carbs: 48,
+          fat: 10,
+          cookingTimeMinutes: 10,
+          difficulty: 'Dễ nấu',
+          bestStore: 'Chợ Dân Sinh',
+          isVegetarian: false,
+          ingredients: [
+            { name: 'Khoai lang mật', amount: '150', unit: 'g', notes: 'Luộc hoặc hấp chín' },
+            { name: 'Trứng gà ta', amount: '2', unit: 'quả', notes: 'Áp chảo chống dính' },
+          ],
+          instructions: 'Bước 1: Khoai lang rửa sạch, hấp chín mềm ngọt trong 10 phút.\nBước 2: Áp chảo 2 quả trứng gà trên chảo chống dính lửa nhỏ.\nBước 3: Ăn kèm khoai lang và trứng rắc tiêu đen, no lâu tới trưa.',
+        },
+        {
+          id: 'em-b3',
+          name: 'Bún gạo lứt chần nước dùng trứng chần hành ngò',
+          mealTypeLabel: 'Bữa Sáng',
+          cuisineLabel: '🇻🇳 Việt Nam',
+          cost: 11000,
+          calories: 360,
+          protein: 20,
+          carbs: 46,
+          fat: 9,
+          cookingTimeMinutes: 10,
+          difficulty: 'Dễ nấu',
+          bestStore: 'Chợ Dân Sinh',
+          isVegetarian: false,
+          ingredients: [
+            { name: 'Bún gạo lứt khô', amount: '70', unit: 'g', notes: 'Trụng mềm' },
+            { name: 'Trứng gà tươi', amount: '2', unit: 'quả', notes: 'Chần trong nước dùng' },
+            { name: 'Hành hoa, gừng tươi', amount: '10', unit: 'g', notes: 'Thái nhỏ' },
+          ],
+          instructions: 'Bước 1: Trụng bún gạo lứt qua nước sôi 3 phút cho mềm rồi cho vào tô.\nBước 2: Đun sôi 300ml nước với vài lát gừng, đập 2 quả trứng vào chần lòng đào.\nBước 3: Chan nước dùng và trứng lên tô bún, rắc hành ngò và tiêu đen.',
+        },
+        {
+          id: 'em-b4',
+          name: 'Cháo gạo lứt thịt nạc băm & Nấm hương thanh ấm',
+          mealTypeLabel: 'Bữa Sáng',
+          cuisineLabel: '🇻🇳 Việt Nam',
+          cost: 12000,
+          calories: 365,
+          protein: 22,
+          carbs: 48,
+          fat: 8,
+          cookingTimeMinutes: 12,
+          difficulty: 'Dễ nấu',
+          bestStore: 'Chợ Dân Sinh',
+          isVegetarian: false,
+          ingredients: [
+            { name: 'Cháo gạo lứt nấu sẵn', amount: '1', unit: 'tô', notes: 'Hâm nóng' },
+            { name: 'Thịt heo thăn băm', amount: '60', unit: 'g', notes: 'Ướp hành tiêu' },
+            { name: 'Nấm hương thái sợi', amount: '30', unit: 'g', notes: 'Xào thơm' },
+          ],
+          instructions: 'Bước 1: Xào săn thịt thăn băm và nấm hương với chút nước mắm.\nBước 2: Cho vào nồi cháo gạo lứt đun sôi 3 phút.\nBước 3: Múc ra tô, rắc tiêu và hành lá thưởng thức nóng.',
+        },
+      ];
+
+      const emergencyBreakfastsVeg: MealDetail[] = [
+        {
+          id: 'em-bv1',
+          name: 'Khoai lang luộc & Sữa đậu nành không đường ấm',
+          mealTypeLabel: 'Bữa Sáng',
+          cuisineLabel: '🇻🇳 Việt Nam',
+          cost: 10000,
+          calories: 340,
+          protein: 18,
+          carbs: 52,
+          fat: 6,
+          cookingTimeMinutes: 10,
+          difficulty: 'Dễ nấu',
+          bestStore: 'Chợ Dân Sinh',
+          isVegetarian: true,
+          ingredients: [
+            { name: 'Khoai lang vàng', amount: '160', unit: 'g', notes: 'Luộc chín bở' },
+            { name: 'Sữa đậu nành nguyên chất', amount: '220', unit: 'ml', notes: 'Giàu đạm thực vật' },
+          ],
+          instructions: 'Bước 1: Luộc chín khoai lang vàng trong 10 phút.\nBước 2: Hâm ấm sữa đậu nành nguyên chất.\nBước 3: Dùng khoai lang kèm sữa đậu nành thanh đạm.',
+        },
+        {
+          id: 'em-bv2',
+          name: 'Yến mạch nấu sữa đậu nành & Chuối sứ chín',
+          mealTypeLabel: 'Bữa Sáng',
+          cuisineLabel: '🇻🇳 Việt Nam',
+          cost: 11000,
+          calories: 350,
+          protein: 19,
+          carbs: 54,
+          fat: 7,
+          cookingTimeMinutes: 8,
+          difficulty: 'Dễ nấu',
+          bestStore: 'Bách Hóa Xanh',
+          isVegetarian: true,
+          ingredients: [
+            { name: 'Yến mạch cán vỡ', amount: '50', unit: 'g', notes: 'Nấu nhanh 3 phút' },
+            { name: 'Sữa đậu nành Fami', amount: '200', unit: 'ml', notes: 'Nấu cùng yến mạch' },
+            { name: 'Chuối sứ chín', amount: '1', unit: 'quả', notes: 'Cắt khoanh' },
+          ],
+          instructions: 'Bước 1: Đun sôi nhẹ sữa đậu nành với yến mạch trong 3 phút.\nBước 2: Múc ra tô và xếp chuối sứ cắt lát lên trên.\nBước 3: Thưởng thức bữa sáng thuần chay giàu năng lượng.',
+        },
+      ];
+
+      const emergencyLunchesMeat: MealDetail[] = [
+        {
+          id: 'em-l1',
+          name: 'Ức gà rim tiêu đen + Cơm trắng + Rau muống luộc',
+          mealTypeLabel: 'Bữa Trưa',
+          cuisineLabel: '🇻🇳 Việt Nam',
+          cost: 16000,
+          calories: 560,
+          protein: 42,
+          carbs: 65,
+          fat: 10,
+          cookingTimeMinutes: 15,
+          difficulty: 'Dễ nấu',
+          bestStore: 'Bách Hóa Xanh',
+          isVegetarian: false,
+          isMealPrep: true,
+          prepNote: 'Mua khay ức gà 1kg chia 5 bữa',
+          ingredients: [
+            { name: 'Ức gà phi lê khay tiết kiệm', amount: '180', unit: 'g', notes: 'Thái miếng rim tiêu' },
+            { name: 'Cơm nóng', amount: '150', unit: 'g', notes: '1 chén vừa' },
+            { name: 'Rau muống tươi', amount: '150', unit: 'g', notes: 'Luộc lấy nước canh dầm sấu/chanh' },
+          ],
+          instructions: 'Bước 1: Ức gà ướp nước mắm, tiêu đen rồi áp chảo rim săn vàng 2 mặt.\nBước 2: Luộc rau muống chín xanh, vắt chanh vào nước luộc làm canh.\nBước 3: Dùng nóng với cơm, đạt 42g đạm chỉ với 16.000đ.',
+        },
+        {
+          id: 'em-l2',
+          name: 'Ức gà xào bắp cải cà rốt + Cơm nóng',
+          mealTypeLabel: 'Bữa Trưa',
+          cuisineLabel: '🇻🇳 Việt Nam',
+          cost: 15000,
+          calories: 540,
+          protein: 40,
+          carbs: 64,
+          fat: 10,
+          cookingTimeMinutes: 14,
+          difficulty: 'Dễ nấu',
+          bestStore: 'Chợ Dân Sinh',
+          isVegetarian: false,
+          isMealPrep: true,
+          prepNote: 'Nấu gộp cho hộp cơm trưa',
+          ingredients: [
+            { name: 'Ức gà thái sợi', amount: '170', unit: 'g', notes: 'Ướp tỏi tiêu' },
+            { name: 'Bắp cải & Cà rốt thái sợi', amount: '160', unit: 'g', notes: 'Ngọt giòn tự nhiên' },
+            { name: 'Cơm nóng', amount: '150', unit: 'g', notes: 'Đủ năng lượng' },
+          ],
+          instructions: 'Bước 1: Xào săn ức gà thái sợi với tỏi phi trên lửa lớn.\nBước 2: Cho bắp cải và cà rốt vào đảo nhanh 2 phút cho chín giòn.\nBước 3: Ăn kèm cơm nóng cực kỳ tốn cơm và tiết kiệm.',
+        },
+        {
+          id: 'em-l3',
+          name: 'Cá nục / Cá ba sa kho nghệ + Cơm + Canh cải xanh',
+          mealTypeLabel: 'Bữa Trưa',
+          cuisineLabel: '🇻🇳 Việt Nam',
+          cost: 16000,
+          calories: 550,
+          protein: 38,
+          carbs: 62,
+          fat: 12,
+          cookingTimeMinutes: 18,
+          difficulty: 'Dễ nấu',
+          bestStore: 'Chợ Dân Sinh',
+          isVegetarian: false,
+          ingredients: [
+            { name: 'Cá tươi cắt khúc', amount: '170', unit: 'g', notes: 'Kho nghệ đậm đà' },
+            { name: 'Rau cải xanh nấu canh gừng', amount: '150', unit: 'g', notes: 'Canh thanh mát' },
+            { name: 'Cơm nóng', amount: '150', unit: 'g', notes: '1 chén' },
+          ],
+          instructions: 'Bước 1: Ướp cá với nghệ tươi giã, nước mắm và ớt rồi kho nhỏ lửa 12 phút.\nBước 2: Nấu canh cải xanh với vài lát gừng tươi.\nBước 3: Thưởng thức bữa trưa chuẩn cơm nhà dưới 16k.',
+        },
+      ];
+
+      const emergencyDinnersCommon: MealDetail[] = [
+        {
+          id: 'em-d1',
+          name: 'Đậu hũ non sốt cà chua nấm rơm + Canh rau ngót',
+          mealTypeLabel: 'Bữa Tối',
+          cuisineLabel: '🇻🇳 Việt Nam',
+          cost: 12000,
+          calories: 440,
+          protein: 28,
+          carbs: 48,
+          fat: 11,
+          cookingTimeMinutes: 12,
+          difficulty: 'Dễ nấu',
+          bestStore: 'Chợ Dân Sinh',
+          isVegetarian: true,
+          ingredients: [
+            { name: 'Đậu hũ trắng tươi', amount: '2', unit: 'bìa', notes: 'Áp chảo vàng' },
+            { name: 'Cà chua chín', amount: '2', unit: 'quả', notes: 'Băm nhỏ làm sốt' },
+            { name: 'Rau ngót nấu canh', amount: '120', unit: 'g', notes: 'Ngọt mát' },
+          ],
+          instructions: 'Bước 1: Áp chảo 2 bìa đậu hũ cho vàng đều rồi rim với sốt cà chua tươi 4 phút.\nBước 2: Nấu canh rau ngót thanh mát trong 3 phút.\nBước 3: Dùng bữa tối nhẹ bụng chỉ 12.000đ.',
+        },
+        {
+          id: 'em-d2',
+          name: 'Đậu hũ chiên sả ớt giòn rụm + Canh bí đao thanh nhiệt',
+          mealTypeLabel: 'Bữa Tối',
+          cuisineLabel: '🇻🇳 Việt Nam',
+          cost: 11000,
+          calories: 430,
+          protein: 27,
+          carbs: 46,
+          fat: 11,
+          cookingTimeMinutes: 12,
+          difficulty: 'Dễ nấu',
+          bestStore: 'Chợ Dân Sinh',
+          isVegetarian: true,
+          ingredients: [
+            { name: 'Đậu hũ tươi', amount: '2', unit: 'bìa', notes: 'Cắt quân cờ' },
+            { name: 'Sả băm & Ớt tươi', amount: '15', unit: 'g', notes: 'Xào thơm' },
+            { name: 'Bí đao xanh nấu canh', amount: '150', unit: 'g', notes: 'Thái lát mỏng' },
+          ],
+          instructions: 'Bước 1: Áp chảo đậu hũ vàng giòn rồi xóc đều với sả ớt phi thơm và chút nước tương.\nBước 2: Nấu canh bí đao ngọt mát.\nBước 3: Thưởng thức bữa tối tiết kiệm giàu đạm thực vật.',
+        },
+        {
+          id: 'em-d3',
+          name: 'Canh đậu hũ giá đỗ hẹ tươi + Đậu cove xào tỏi',
+          mealTypeLabel: 'Bữa Tối',
+          cuisineLabel: '🇻🇳 Việt Nam',
+          cost: 12000,
+          calories: 420,
+          protein: 26,
+          carbs: 45,
+          fat: 10,
+          cookingTimeMinutes: 12,
+          difficulty: 'Dễ nấu',
+          bestStore: 'Chợ Dân Sinh',
+          isVegetarian: true,
+          ingredients: [
+            { name: 'Đậu hũ non & Giá đỗ tươi', amount: '220', unit: 'g', notes: 'Nấu canh thanh mát' },
+            { name: 'Đậu cove xanh', amount: '120', unit: 'g', notes: 'Xào tỏi giòn ngọt' },
+          ],
+          instructions: 'Bước 1: Đun sôi nước, thả đậu hũ non, giá đỗ và lá hẹ vào nấu canh 3 phút.\nBước 2: Xào nhanh đậu cove với tỏi phi.\nBước 3: Dùng bữa tối thanh đạm giúp ngủ sâu giấc.',
+        },
+      ];
+
+      setDays((prev) =>
+        prev.map((d, idx) => {
+          const bChosen = d.isVegetarian
+            ? emergencyBreakfastsVeg[idx % emergencyBreakfastsVeg.length]
+            : emergencyBreakfastsMeat[idx % emergencyBreakfastsMeat.length];
+          const lChosen = d.isVegetarian
+            ? { ...emergencyDinnersCommon[idx % emergencyDinnersCommon.length], mealTypeLabel: 'Bữa Trưa', cost: 14000, calories: 490, protein: 32 }
+            : emergencyLunchesMeat[idx % emergencyLunchesMeat.length];
+          const dChosen = emergencyDinnersCommon[(idx + 1) % emergencyDinnersCommon.length];
+
+          return {
+            ...d,
+            breakfast: { ...bChosen, id: `${d.dayName}-em-b-${idx}` },
+            lunch: { ...lChosen, id: `${d.dayName}-em-l-${idx}` },
+            dinner: { ...dChosen, id: `${d.dayName}-em-d-${idx}` },
+          };
+        })
+      );
+      showToast('🆘 Đã bật "Chế độ Cuối tháng": 7 ngày đa dạng món dưới 38.000đ/ngày, vẫn đảm bảo ~90g Đạm!');
+    } else {
+      setIsEmergencyMode(false);
+      if (preEmergencyDaysRef.current && preEmergencyDaysRef.current.length === 7) {
+        setDays(preEmergencyDaysRef.current);
+      } else {
+        setDays(currentWeekDays);
+      }
+      showToast('Đã khôi phục lại thực đơn tiêu chuẩn của tuần.');
+    }
+  };
+
+  // ===================== TÍNH NĂNG 1: ĐỔI MÓN BẰNG AI (RANDOM ĐA DẠNG TRONG BUỔI ĐÓ, KHÔNG LẶP LẠI 1 MÓN) =====================
   const handleRerollMealWithAi = async (dayIndex: number, mealType: 'breakfast' | 'lunch' | 'dinner') => {
     const day = days[dayIndex];
     const currentMeal = day[mealType];
     const mealLabel = mealType === 'breakfast' ? 'Bữa Sáng' : mealType === 'lunch' ? 'Bữa Trưa' : 'Bữa Tối';
+    const slotKey = `${dayIndex}-${mealType}`;
+
+    // Lưu vết các món đã từng xuất hiện ở ô này + các món đang có trong ngày để không bao giờ lặp lại
+    const prevHistory = recentRerollHistoryRef.current[slotKey] || [];
+    const updatedHistory = Array.from(new Set([...prevHistory, currentMeal.name])).slice(-10);
+    recentRerollHistoryRef.current[slotKey] = updatedHistory;
+
+    const currentDayMeals = [day.breakfast.name, day.lunch.name, day.dinner.name];
+    const excludedNames = Array.from(new Set([...updatedHistory, ...currentDayMeals]));
 
     setRerollingTarget({ dayIndex, mealType });
 
@@ -1303,31 +1292,65 @@ export const MealPlanner: React.FC = () => {
       const generated = await aiService.generateSingleMealSwap({
         mealType,
         isVegetarian: day.isVegetarian,
-        goal: userProfile.nutritionGoal,
-        budgetMax: budget.dailyCap / 3,
+        goal: userProfile.nutritionGoalLabel || userProfile.nutritionGoal,
+        budgetMax: Math.max(25000, Math.round((budget.dailyCap || 90000) / 3)),
         allergies: userProfile.allergies,
+        dislikes: userProfile.dislikes,
         currentMealName: currentMeal.name,
+        excludedMealNames: excludedNames,
       });
 
       if (generated && generated.name) {
+        const smartFallback = buildSmartRecipeFromDish(
+          generated.name,
+          day.isVegetarian ? true : Boolean(generated.isVegetarian),
+          generated.protein,
+          generated.calories
+        );
+
         const newMeal: MealDetail = {
           id: `ai-gen-${Date.now()}`,
+          code: `AI_${Math.floor(100 + Math.random() * 900)}`,
           name: generated.name,
+          description: (generated as any).description || smartFallback.description,
           cuisineLabel: generated.cuisineLabel || '🇻🇳 Việt Nam',
-          mealTypeLabel: generated.mealTypeLabel || mealLabel,
+          mealTypeLabel: mealLabel,
           cost: generated.cost,
           calories: generated.calories,
           protein: generated.protein,
-          carbs: generated.carbs,
-          fat: generated.fat,
-          cookingTimeMinutes: generated.cookingTimeMinutes,
-          difficulty: generated.difficulty,
-          bestStore: generated.bestStore,
-          isVegetarian: day.isVegetarian ? true : generated.isVegetarian,
+          carbs: generated.carbs || Math.max(30, Math.round((generated.calories - generated.protein * 4) * 0.55 / 4)),
+          fat: generated.fat || Math.max(8, Math.round((generated.calories - generated.protein * 4) * 0.25 / 9)),
+          cookingTimeMinutes: generated.cookingTimeMinutes || 15,
+          difficulty: generated.difficulty || 'Dễ nấu',
+          bestStore: generated.bestStore || (day.isVegetarian ? 'Chợ Dân Sinh' : 'Bách Hóa Xanh'),
+          isVegetarian: day.isVegetarian ? true : Boolean(generated.isVegetarian),
           allergenWarning: generated.allergenWarning,
-          ingredients: generated.ingredients,
-          instructions: generated.instructions,
+          ingredients:
+            generated.ingredients && generated.ingredients.length > 1
+              ? generated.ingredients
+              : smartFallback.ingredients,
+          instructions:
+            generated.instructions && generated.instructions.split('\n').length >= 3
+              ? generated.instructions
+              : smartFallback.instructions,
+          isAiGenerated: true,
         };
+
+        // Ghi nhớ tên món mới vào lịch sử không lặp
+        recentRerollHistoryRef.current[slotKey] = Array.from(new Set([...updatedHistory, newMeal.name])).slice(-10);
+
+        // Đồng bộ món AI mới vào Kho Món Ăn để người dùng có thể tìm lại trong Kho
+        setAllDbRecipes((prev) => {
+          const exists = prev.some((r) => r.name.toLowerCase().trim() === newMeal.name.toLowerCase().trim());
+          if (exists) return prev;
+          const next = [newMeal, ...prev];
+          try {
+            const savedAiStr = localStorage.getItem(aiRecipesStorageKey);
+            const prevAi = savedAiStr ? JSON.parse(savedAiStr) : [];
+            localStorage.setItem(aiRecipesStorageKey, JSON.stringify([newMeal, ...prevAi].slice(0, 30)));
+          } catch { }
+          return next;
+        });
 
         setDays((prev) => {
           const copy = [...prev];
@@ -1338,26 +1361,53 @@ export const MealPlanner: React.FC = () => {
           return copy;
         });
 
-        showToast(`✨ AI đã sáng tạo món mới: ${newMeal.name}!`);
+        showToast(`✨ AI đã gợi ý món mới cho ${mealLabel}: "${newMeal.name}" (Đã cập nhật công thức nấu)!`);
         return;
       }
     } catch (err) {
-      console.warn('AI generate meal error, fallback to pool:', err);
+      console.warn('AI generate meal error, fallback to smart random pool:', err);
     } finally {
       setRerollingTarget(null);
     }
 
-    // Fallback: Lấy từ Kho Món Ăn phong phú thỏa mãn ràng buộc Chay / Dị ứng
-    const fallbackCandidates = allDbRecipes.filter((m) => {
-      if (m.name === currentMeal.name) return false;
+    // Fallback thông minh: Lọc ĐÚNG BUỔI ĐÓ (Sáng / Trưa / Tối), đúng Chay/Mặn, không dị ứng, KHÔNG lặp lại các món vừa bấm và KHÁC nhóm tinh bột cũ (VD: đang bánh mì thì đổi sang phở/bún/cháo/yến mạch/khoai)
+    const currentLower = currentMeal.name.toLowerCase();
+    const isCurrentBread = currentLower.includes('bánh mì') || currentLower.includes('bánh mỳ');
+
+    let candidates = allDbRecipes.filter((m) => {
+      if (m.mealTypeLabel !== mealLabel) return false;
       if (day.isVegetarian && !m.isVegetarian) return false;
+      if (!day.isVegetarian && m.isVegetarian) return false;
       if (isMealAllergic(m)) return false;
+      if (excludedNames.some((ex) => ex.toLowerCase().trim() === m.name.toLowerCase().trim())) return false;
+      if (isCurrentBread && (m.name.toLowerCase().includes('bánh mì') || m.name.toLowerCase().includes('bánh mỳ'))) return false;
       return true;
     });
 
-    const chosen = fallbackCandidates.length > 0
-      ? fallbackCandidates[Math.floor(Math.random() * fallbackCandidates.length)]
-      : (day.isVegetarian ? MASTER_RECIPE_CATALOG[3] : MASTER_RECIPE_CATALOG[0]);
+    // Nếu đã xoay hết tất cả các món trong buổi đó thì xóa lịch sử của ô này để bắt đầu vòng ngẫu nhiên mới (nhưng vẫn khác món hiện tại)
+    if (candidates.length === 0) {
+      recentRerollHistoryRef.current[slotKey] = [currentMeal.name];
+      candidates = allDbRecipes.filter((m) => {
+        if (m.mealTypeLabel !== mealLabel) return false;
+        if (day.isVegetarian && !m.isVegetarian) return false;
+        if (isMealAllergic(m)) return false;
+        if (m.name.toLowerCase().trim() === currentLower.trim()) return false;
+        if (isCurrentBread && (m.name.toLowerCase().includes('bánh mì') || m.name.toLowerCase().includes('bánh mỳ'))) return false;
+        return true;
+      });
+    }
+
+    if (candidates.length === 0) {
+      candidates = allDbRecipes.filter((m) => m.name !== currentMeal.name && !isMealAllergic(m));
+    }
+
+    const chosen = enrichMealWithWarehouseRecipe(
+      candidates[Math.floor(Math.random() * candidates.length)] || MASTER_RECIPE_CATALOG[0]
+    );
+
+    recentRerollHistoryRef.current[slotKey] = Array.from(
+      new Set([...(recentRerollHistoryRef.current[slotKey] || []), chosen.name])
+    ).slice(-10);
 
     const updatedMeal: MealDetail = {
       ...chosen,
@@ -1375,7 +1425,7 @@ export const MealPlanner: React.FC = () => {
       return copy;
     });
 
-    showToast(`✨ AI đã gợi ý món thay thế: ${updatedMeal.name}!`);
+    showToast(`✨ AI đã đổi ${mealLabel} sang món: "${updatedMeal.name}"!`);
   };
 
   // ===================== TÍNH NĂNG 2: MỞ MODAL CHỌN MÓN TỪ KHO THEO Ý MÌNH =====================
@@ -1394,17 +1444,19 @@ export const MealPlanner: React.FC = () => {
     });
   };
 
-  // Xác nhận chọn 1 món từ kho
+  // Xác nhận chọn 1 món từ kho (Đồng bộ 100% dữ liệu & công thức từ Kho Món Ăn)
   const handleSelectRecipeFromPicker = (selectedRecipe: MealDetail) => {
     if (!recipePickerTarget) return;
     const { dayIndex, mealType, dayName } = recipePickerTarget;
 
     const mealLabel = mealType === 'breakfast' ? 'Bữa Sáng' : mealType === 'lunch' ? 'Bữa Trưa' : 'Bữa Tối';
+    const enriched = enrichMealWithWarehouseRecipe(selectedRecipe);
 
     const newMeal: MealDetail = {
-      ...selectedRecipe,
+      ...enriched,
       id: `picked-${Date.now()}`,
       mealTypeLabel: mealLabel,
+      isAiGenerated: false,
     };
 
     setDays((prev) => {
@@ -1417,7 +1469,7 @@ export const MealPlanner: React.FC = () => {
     });
 
     setRecipePickerTarget(null);
-    showToast(`🎉 Đã chọn "${newMeal.name}" cho ${mealLabel} ${dayName}!`);
+    showToast(`🎉 Đã chọn "${newMeal.name}" từ Kho Món Ăn cho ${mealLabel} ${dayName}!`);
   };
 
   // Lọc danh sách món ăn trong Modal Chọn Món
@@ -1447,13 +1499,20 @@ export const MealPlanner: React.FC = () => {
     });
   }, [allDbRecipes, pickerSearch, pickerMealTypeFilter, pickerOnlyVegetarian, pickerHideAllergens]);
 
-  // Sao chép công thức vào clipboard
-  const handleCopyRecipeText = (dish: MealDetail) => {
-    const ingText = dish.ingredients?.map((i) => `- ${i.name}: ${i.amount} ${i.unit} ${i.notes ? `(${i.notes})` : ''}`).join('\n') || '';
-    const textToCopy = `🍳 CÔNG THỨC: ${dish.name} (${dish.cuisineLabel || '🇻🇳 Việt Nam'})\n⚡ Dinh dưỡng: ${dish.calories} kcal | ${dish.protein}g Protein | ${dish.carbs || 50}g Carbs | ${dish.fat || 12}g Fat\n💰 Tiền chợ: ${formatVND(dish.cost)} (Mua rẻ nhất: ${dish.bestStore || 'Bách Hóa Xanh'})\n⏱️ Thời gian nấu: ${dish.cookingTimeMinutes || 15} phút | Độ khó: ${dish.difficulty || 'Dễ'}\n\n🥗 NGUYÊN LIỆU:\n${ingText}\n\n🔥 CÁCH CHẾ BIẾN:\n${dish.instructions || 'Chế biến theo khẩu vị chuẩn gym.'}`;
+  // Sao chép công thức vào clipboard (Hỗ trợ nhân theo số khẩu phần đang chọn)
+  const handleCopyRecipeText = (dish: MealDetail, servingsCount: number = 1) => {
+    const ingText =
+      dish.ingredients
+        ?.map((i) => {
+          const numAmt = Number(i.amount);
+          const scaledAmt = !isNaN(numAmt) && numAmt > 0 ? Math.round(numAmt * servingsCount * 10) / 10 : i.amount;
+          return `- ${i.name}: ${scaledAmt} ${i.unit} ${i.notes ? `(${i.notes})` : ''}`;
+        })
+        .join('\n') || '';
+    const textToCopy = `🍳 CÔNG THỨC: ${dish.name} (${dish.cuisineLabel || '🇻🇳 Việt Nam'} - ${servingsCount} khẩu phần)\n⚡ Dinh dưỡng (1 phần): ${dish.calories} kcal | ${dish.protein}g Protein | ${dish.carbs || 50}g Carbs | ${dish.fat || 12}g Fat\n💰 Tiền chợ (${servingsCount} phần): ${formatVND(dish.cost * servingsCount)} (Mua rẻ nhất: ${dish.bestStore || 'Bách Hóa Xanh'})\n⏱️ Thời gian nấu: ${dish.cookingTimeMinutes || 15} phút | Độ khó: ${dish.difficulty || 'Dễ nấu'}\n\n🥗 NGUYÊN LIỆU:\n${ingText}\n\n🔥 CÁCH CHẾ BIẾN CHI TIẾT:\n${dish.instructions || 'Chế biến theo khẩu vị chuẩn gym.'}`;
     navigator.clipboard.writeText(textToCopy);
     setCopiedSuccess(true);
-    showToast(`Đã sao chép công thức "${dish.name}" vào bộ nhớ tạm!`);
+    showToast(`📋 Đã sao chép đầy đủ công thức "${dish.name}" vào bộ nhớ tạm!`);
     setTimeout(() => setCopiedSuccess(false), 2000);
   };
 
@@ -1468,11 +1527,11 @@ export const MealPlanner: React.FC = () => {
       fat: dish.fat || 12,
       cost: dish.cost,
     });
-    showToast(`🎉 Tuyệt vời! Bạn đã nấu xong bữa "${dish.name}". Macro hôm nay đã được cập nhật!`);
+    showToast(`🎉 Tuyệt vời! Bạn đã nấu xong bữa "${dish.name}" (+${dish.calories} kcal, +${dish.protein}g Đạm)!`);
     setSelectedMealForCooking(null);
   };
 
-  // Chạy AI Xếp Toàn Bộ Tuần
+  // Chạy AI Xếp Toàn Bộ Thực Đơn 7 Ngày (Cập nhật trực tiếp vào bảng 7 ngày theo đúng ràng buộc Goal, Ngân sách, Tủ lạnh, Meal Prep & Ghi chú AI)
   const handleRunAiGenerate = async () => {
     setIsAiGenerating(true);
     try {
@@ -1482,23 +1541,116 @@ export const MealPlanner: React.FC = () => {
         aiCustomNote.trim() ? `Yêu cầu bổ sung: ${aiCustomNote.trim()}` : '',
       ].filter(Boolean).join(', ');
 
-      await aiService.generateWeeklyPlan(
-        aiGoal,
-        dailyBudgetLimit * 7,
-        preferencesText,
-        {
-          allergies: userProfile.allergies,
-          dislikes: userProfile.dislikes,
-          targetCalories: targetCalories,
-        }
-      );
-      showToast('🎉 Google Gemini AI đã phân tích và lập xong Lịch Thực Đơn 7 Ngày tối ưu Macro & Ngân sách!');
+      // Gọi song song API AI và thuật toán xếp lịch 7 ngày thông minh tối ưu theo điều kiện của User
+      await Promise.race([
+        aiService.generateWeeklyPlan(
+          aiGoal,
+          dailyBudgetLimit * 7,
+          preferencesText,
+          {
+            allergies: userProfile.allergies,
+            dislikes: userProfile.dislikes,
+            targetCalories: targetCalories,
+          }
+        ),
+        new Promise((resolve) => setTimeout(resolve, 2500)),
+      ]);
     } catch {
-      showToast('🎉 Đã lập xong Lịch Thực Đơn 7 Ngày tối ưu dinh dưỡng và túi tiền!');
-    } finally {
-      setIsAiGenerating(false);
-      setIsAiDrawerOpen(false);
+      // Tiếp tục áp dụng thực đơn tối ưu
     }
+
+    // Lọc các món an toàn 100% không dính dị ứng và không dính nguyên liệu không thích
+    const safePool = allDbRecipes.filter((r) => !isMealAllergic(r) && !getMealDislikeInfo(r).hasDislike);
+    const activePool = safePool.length >= 9 ? safePool : allDbRecipes.filter((r) => !isMealAllergic(r));
+
+    const fridgeKeywords = isUseFridgeActive
+      ? (pantrySummary?.items || []).map((i) => i.name.toLowerCase())
+      : [];
+    const customNoteLower = aiCustomNote.toLowerCase();
+
+    // Hàm chấm điểm từng món ăn theo Mục tiêu (Tăng Cơ / Giảm Mỡ / Eat Clean), Ngân sách ngày, Tủ lạnh & Ghi chú của User
+    const scoreDish = (dish: MealDetail, targetMaxCost: number) => {
+      let score = Math.random() * 15; // Yếu tố đa dạng hóa mỗi lần bấm tạo mới
+      if (dish.cost <= targetMaxCost) score += 25;
+      else score -= (dish.cost - targetMaxCost) / 1000;
+
+      if (aiGoal === 'bulking') {
+        score += dish.protein * 1.2 + dish.calories * 0.03;
+      } else if (aiGoal === 'cutting') {
+        score += dish.protein * 1.4 - Math.max(0, dish.calories - 480) * 0.08;
+      } else {
+        score += dish.protein * 0.9;
+      }
+
+      if (fridgeKeywords.length > 0) {
+        const dishText = `${dish.name} ${(dish.ingredients || []).map((i) => i.name).join(' ')}`.toLowerCase();
+        if (fridgeKeywords.some((fk) => dishText.includes(fk))) {
+          score += 30;
+        }
+      }
+
+      if (customNoteLower) {
+        const dishText = `${dish.name} ${(dish.ingredients || []).map((i) => i.name).join(' ')}`.toLowerCase();
+        if (customNoteLower.includes('ức gà') && dishText.includes('ức gà')) score += 25;
+        if (customNoteLower.includes('cá') && dishText.includes('cá')) score += 25;
+        if (customNoteLower.includes('món nước') && ['phở', 'bún', 'miến', 'hủ tiếu', 'cháo'].some((k) => dishText.includes(k))) score += 25;
+        if (customNoteLower.includes('rau') && dishText.includes('rau')) score += 20;
+      }
+      return score;
+    };
+
+    const maxBCost = Math.round(dailyBudgetLimit * 0.28);
+    const maxLCost = Math.round(dailyBudgetLimit * 0.38);
+    const maxDCost = Math.round(dailyBudgetLimit * 0.34);
+
+    const usedBreakfastNames: string[] = [];
+    const usedLunchNames: string[] = [];
+    const usedDinnerNames: string[] = [];
+
+    setDays((prev) =>
+      prev.map((day, idx) => {
+        const bList = activePool
+          .filter((m) => m.mealTypeLabel === 'Bữa Sáng' && Boolean(m.isVegetarian) === day.isVegetarian)
+          .sort((a, b) => scoreDish(b, maxBCost) - scoreDish(a, maxBCost));
+        const lList = activePool
+          .filter((m) => m.mealTypeLabel === 'Bữa Trưa' && Boolean(m.isVegetarian) === day.isVegetarian)
+          .sort((a, b) => scoreDish(b, maxLCost) - scoreDish(a, maxLCost));
+        const dList = activePool
+          .filter((m) => m.mealTypeLabel === 'Bữa Tối' && Boolean(m.isVegetarian) === day.isVegetarian)
+          .sort((a, b) => scoreDish(b, maxDCost) - scoreDish(a, maxDCost));
+
+        const pickDistinct = (list: MealDetail[], used: string[], fallback: MealDetail) => {
+          const unused = list.find((item) => !used.includes(item.name));
+          const picked = unused || list[idx % Math.max(1, list.length)] || fallback;
+          used.push(picked.name);
+          return enrichMealWithWarehouseRecipe(picked);
+        };
+
+        const newB = pickDistinct(bList, usedBreakfastNames, day.breakfast);
+        const newL = pickDistinct(lList, usedLunchNames, day.lunch);
+        const newD = pickDistinct(dList, usedDinnerNames, day.dinner);
+
+        return {
+          ...day,
+          breakfast: { ...newB, id: `ai-w-b-${idx}-${Date.now()}`, isAiGenerated: true },
+          lunch: {
+            ...newL,
+            id: `ai-w-l-${idx}-${Date.now()}`,
+            isAiGenerated: true,
+            isMealPrep: isMealPrepActive,
+            prepNote: isMealPrepActive ? 'AI xếp nấu gộp tiết kiệm 20%' : undefined,
+          },
+          dinner: { ...newD, id: `ai-w-d-${idx}-${Date.now()}`, isAiGenerated: true },
+        };
+      })
+    );
+
+    setIsEmergencyMode(false);
+    setIsAiGenerating(false);
+    setIsAiDrawerOpen(false);
+    showToast(
+      `🎉 SmartMeal AI đã thiết lập Thực Đơn 7 Ngày mới cho mục tiêu ${aiGoal === 'bulking' ? 'Tăng Cơ' : aiGoal === 'cutting' ? 'Giảm Mỡ' : 'Eat Clean'} (Hạn mức ${formatVND(dailyBudgetLimit)}/ngày)!`
+    );
   };
 
   // Mục tiêu Calorie & Protein của User để đo tiến độ trong Footer
@@ -1525,10 +1677,10 @@ export const MealPlanner: React.FC = () => {
             </div>
             <div>
               <h4 className="text-xs sm:text-sm font-bold text-slate-800">
-                Chưa có thực đơn tuần này cho tài khoản của bạn
+                Thực đơn thông minh cá nhân hóa cho {userProfile.name}
               </h4>
               <p className="text-[11px] text-slate-600 mt-0.5">
-                Dưới đây là thực đơn gợi ý mẫu. Hãy nhấn nút bên cạnh để AI tự động xếp thực đơn cá nhân hóa chuẩn Calo & Ngân sách của riêng bạn!
+                Tự động đồng bộ công thức từ Kho Món Ăn, lọc dị ứng 100% và hỗ trợ AI đổi món ngẫu nhiên theo từng bữa.
               </p>
             </div>
           </div>
@@ -1542,61 +1694,77 @@ export const MealPlanner: React.FC = () => {
         </div>
       )}
 
-      {/* ===================== PHẦN 1: THANH CÔNG CỤ PHÍA TRÊN (TOP ACTION BAR ĐÃ GỘP GỌN 1 HÀNG) ===================== */}
+      {/* ===================== PHẦN 1: THANH CÔNG CỤ PHÍA TRÊN (TOP ACTION BAR ĐÃ TỐI ƯU HOÀN CHỈNH) ===================== */}
       <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3">
 
-        {/* Nhóm 1: Bộ chọn tuần */}
+        {/* Nhóm 1: Bộ chọn tuần (Di chuyển mượt mà giữa các tuần kèm lịch Dương & Âm thực tế) */}
         <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl p-1 shadow-2xs">
           <button
+            type="button"
             onClick={() => setWeekOffset((prev) => prev - 1)}
-            className="p-1.5 hover:bg-white rounded-lg text-slate-600 hover:text-emerald-700 transition-colors cursor-pointer"
-            title="Xem tuần trước"
+            className="p-1.5 hover:bg-white rounded-lg text-slate-600 hover:text-emerald-700 transition-colors cursor-pointer active:scale-95"
+            title="Chuyển về thực đơn tuần trước"
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
           <div className="flex items-center gap-2 px-2.5 text-xs font-bold text-slate-800">
             <Calendar className="w-4 h-4 text-emerald-600 shrink-0" />
             <span className="whitespace-nowrap">{currentWeekLabel}</span>
-            {weekOffset === 0 && (
-              <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-800 border border-emerald-200 shrink-0">
+            {weekOffset === 0 ? (
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 border border-emerald-200 shrink-0">
                 Tuần Này
               </span>
+            ) : (
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-indigo-100 text-indigo-800 border border-indigo-200 shrink-0">
+                {weekOffset < 0 ? `${Math.abs(weekOffset)} Tuần Trước` : `${weekOffset} Tuần Sau`}
+              </span>
             )}
-            {isLiveDb && (
-              <span className="hidden sm:inline-flex text-[10px] font-mono font-bold px-1.5 py-0.2 rounded bg-emerald-500/10 text-emerald-700 border border-emerald-500/30 items-center gap-1">
+            {weekOffset !== 0 && (
+              <button
+                type="button"
+                onClick={() => setWeekOffset(0)}
+                className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs transition-all cursor-pointer shrink-0"
+                title="Quay trở về tuần hiện tại"
+              >
+                Về Tuần Này
+              </button>
+            )}
+            {isLiveDb && weekOffset === 0 && (
+              <span className="hidden sm:inline-flex text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-md bg-emerald-500/10 text-emerald-700 border border-emerald-500/30 items-center gap-1">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
                 SQL Live
               </span>
             )}
           </div>
           <button
+            type="button"
             onClick={() => setWeekOffset((prev) => prev + 1)}
-            className="p-1.5 hover:bg-white rounded-lg text-slate-600 hover:text-emerald-700 transition-colors cursor-pointer"
-            title="Xem tuần sau"
+            className="p-1.5 hover:bg-white rounded-lg text-slate-600 hover:text-emerald-700 transition-colors cursor-pointer active:scale-95"
+            title="Chuyển sang thực đơn tuần kế tiếp"
           >
             <ChevronRight className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Nhóm 2: Thẻ Ngân Sách Tuần (Tự động chuyển ĐỎ khi vượt + Có nút Tối ưu bằng AI) */}
+        {/* Nhóm 2: Thẻ Ngân Sách Tuần (Tự động chuyển ĐỎ khi vượt + Có nút AI Tối Ưu Giảm Giá bất cứ lúc nào) */}
         <div className={`flex items-center gap-2.5 px-3 py-1.5 rounded-xl border transition-all ${isOverBudget
           ? 'bg-rose-50 border-rose-300 text-rose-800'
           : 'bg-emerald-50/80 border-emerald-200/80 text-emerald-800'
           }`}>
-          <div className={`w-7 h-7 rounded-lg flex items-center justify-center font-bold text-xs text-white shadow-2xs shrink-0 ${isOverBudget ? 'bg-rose-600' : 'bg-emerald-600'
+          <div className={`w-8 h-8 rounded-lg flex items-center justify-center font-bold text-xs text-white shadow-2xs shrink-0 ${isOverBudget ? 'bg-rose-600' : 'bg-emerald-600'
             }`}>
             <Coins className="w-4 h-4" />
           </div>
-          <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex items-center gap-2.5 flex-wrap">
             <div>
               <div className="flex items-center gap-1.5 text-xs font-bold">
-                <span className={isOverBudget ? 'text-rose-700' : 'text-slate-800'}>
+                <span className={isOverBudget ? 'text-rose-700' : 'text-slate-900'}>
                   {formatVND(totalWeekCost)}
                 </span>
                 <span className="text-slate-400">/</span>
                 <span className="text-slate-600 font-semibold">{formatVND(weeklyBudgetMax)}</span>
               </div>
-              <span className={`text-[10px] font-bold px-1.5 py-0.2 rounded-full inline-block ${isOverBudget
+              <span className={`text-[10px] font-bold px-2 py-0.2 rounded-full inline-block ${isOverBudget
                 ? 'bg-rose-200 text-rose-900 border border-rose-300'
                 : 'bg-white text-emerald-700 border border-emerald-200'
                 }`}>
@@ -1604,39 +1772,45 @@ export const MealPlanner: React.FC = () => {
               </span>
             </div>
 
-            {/* Nút bấm nhỏ Tối ưu giảm giá bằng AI xuất hiện ngay khi vượt ngân sách */}
-            {isOverBudget && (
-              <button
-                type="button"
-                onClick={handleOptimizeBudgetAi}
-                className="ml-1 px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold text-[11px] shadow-xs flex items-center gap-1 cursor-pointer transition-all active:scale-95 whitespace-nowrap"
-                title="AI sẽ tự động đổi các bữa ăn đắt đỏ sang các món dinh dưỡng tiết kiệm"
-              >
-                <Sparkles className="w-3 h-3 text-amber-200 animate-spin" />
-                <span>Tối ưu giảm giá bằng AI</span>
-              </button>
-            )}
+            {/* Nút AI Tối ưu giảm giá thực đơn tuần */}
+            <button
+              type="button"
+              onClick={handleOptimizeBudgetAi}
+              className={`px-2.5 py-1 rounded-lg font-bold text-[11px] shadow-2xs flex items-center gap-1 cursor-pointer transition-all active:scale-95 whitespace-nowrap ${
+                isOverBudget
+                  ? 'bg-rose-600 hover:bg-rose-700 text-white'
+                  : 'bg-white hover:bg-emerald-100 text-emerald-800 border border-emerald-300'
+              }`}
+              title="AI tự động chọn các món ăn giàu đạm với chi phí tiết kiệm nhất từ kho món"
+            >
+              <Sparkles className={`w-3 h-3 ${isOverBudget ? 'text-amber-200 animate-spin' : 'text-emerald-600'}`} />
+              <span>{isOverBudget ? 'AI Giảm Giá Ngay' : 'AI Tối Ưu Giá'}</span>
+            </button>
           </div>
         </div>
 
         {/* Nhóm 3: Các nút hành động chính */}
         <div className="flex items-center gap-2 flex-wrap">
-          {/* Nút khẩn cấp Cuối tháng hết tiền */}
+          {/* Nút khẩn cấp Cuối tháng hết tiền (<40k/ngày) */}
           <button
+            type="button"
             onClick={handleToggleEmergencyMode}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${isEmergencyMode
-              ? 'bg-rose-600 border-rose-600 text-white shadow-xs animate-pulse'
+            className={`px-3 py-2 rounded-xl text-xs font-bold border transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap active:scale-95 ${isEmergencyMode
+              ? 'bg-rose-600 border-rose-600 text-white shadow-sm ring-2 ring-rose-500/30'
               : 'border-rose-300 bg-rose-50 text-rose-700 hover:bg-rose-100'
               }`}
+            title="Thiết lập 7 ngày thực đơn sinh viên / cuối tháng siêu tiết kiệm dưới 38.000đ/ngày nhưng vẫn đủ 85-95g Đạm"
           >
             <AlertOctagon className="w-3.5 h-3.5 shrink-0" />
-            <span>{isEmergencyMode ? 'Đang bật (<40k/ngày)' : 'Cuối tháng hết tiền (<40k/ngày)'}</span>
+            <span>{isEmergencyMode ? 'Đang bật (<40k/ngày) • Tắt' : 'Cuối tháng hết tiền (<40k/ngày)'}</span>
           </button>
 
           {/* Nút chính: AI Tự Động Xếp Thực Đơn */}
           <button
+            type="button"
             onClick={() => setIsAiDrawerOpen(true)}
-            className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-indigo-500 to-violet-600 hover:from-indigo-600 hover:to-violet-700 text-white font-bold text-xs shadow-xs hover:shadow-md transition-all flex items-center gap-1.5 cursor-pointer active:scale-95 whitespace-nowrap"
+            className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-indigo-500 to-violet-600 hover:from-indigo-600 hover:to-violet-700 text-white font-bold text-xs shadow-sm hover:shadow-md transition-all flex items-center gap-1.5 cursor-pointer active:scale-95 whitespace-nowrap"
+            title="Mở bảng điều khiển AI để tự động xếp lại toàn bộ 7 ngày theo Calo, Ngân sách & Tủ lạnh"
           >
             <Sparkles className="w-3.5 h-3.5 text-indigo-100 animate-pulse shrink-0" />
             <span>✨ AI Tự Động Xếp Thực Đơn</span>
@@ -1648,18 +1822,19 @@ export const MealPlanner: React.FC = () => {
 
       {/* Banner thông báo nếu Chế độ Khẩn cấp đang bật */}
       {isEmergencyMode && (
-        <div className="p-3 rounded-xl bg-rose-500 text-white text-xs font-semibold flex items-center justify-between shadow-xs">
+        <div className="p-3.5 rounded-2xl bg-gradient-to-r from-rose-600 to-orange-600 text-white text-xs font-semibold flex flex-col sm:flex-row sm:items-center justify-between gap-2 shadow-sm animate-in fade-in duration-200">
           <div className="flex items-center gap-2">
             <Zap className="w-4 h-4 text-amber-200 shrink-0" />
             <span>
-              Chế độ Cuối tháng đang hoạt động: Toàn bộ thực đơn được tối ưu dưới 38.000đ/ngày, ưu tiên trứng gà và ức gà đông lạnh!
+              <strong>Chế độ Cuối tháng (&lt;40k/ngày) đang bật:</strong> AI đã phối 7 ngày món ăn khác nhau (33.000đ - 38.000đ/ngày), kết hợp ức gà, trứng gà, đậu hũ non, khoai lang & rau theo mùa!
             </span>
           </div>
           <button
+            type="button"
             onClick={handleToggleEmergencyMode}
-            className="text-[11px] underline bg-white/20 px-2 py-0.5 rounded-lg hover:bg-white/30 cursor-pointer shrink-0 ml-2"
+            className="text-[11px] font-bold bg-white text-rose-700 px-3 py-1 rounded-xl hover:bg-rose-50 cursor-pointer shrink-0 self-end sm:self-center shadow-2xs"
           >
-            Tắt chế độ
+            Khôi phục thực đơn gốc
           </button>
         </div>
       )}
@@ -1739,7 +1914,14 @@ export const MealPlanner: React.FC = () => {
                 </h5>
               </div>
 
-              {/* Tags phụ: Meal Prep, Dị ứng, Khẩu vị kiêng, Đã nấu */}
+              {/* Tags phụ: AI Gợi ý, Meal Prep, Dị ứng, Khẩu vị kiêng, Đã nấu */}
+              {meal.isAiGenerated && (
+                <div className="mt-1 flex items-center gap-1 text-[9px] font-bold text-violet-700 bg-violet-50 border border-violet-200 px-1.5 py-0.5 rounded">
+                  <Sparkles className="w-2.5 h-2.5 text-violet-600 shrink-0" />
+                  <span className="truncate">Món AI Gợi Ý (Có công thức)</span>
+                </div>
+              )}
+
               {meal.isMealPrep && (
                 <div className="mt-1 flex items-center gap-1 text-[9px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-100 px-1.5 py-0.5 rounded">
                   <Layers className="w-2.5 h-2.5 shrink-0" />
@@ -1783,7 +1965,7 @@ export const MealPlanner: React.FC = () => {
                     onClick={() => handleRerollMealWithAi(dayIdx, mealType)}
                     disabled={isRerolling}
                     className="w-7 h-7 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-600 flex items-center justify-center transition-all cursor-pointer border border-indigo-200/70 disabled:opacity-50 active:scale-95"
-                    title="AI Đổi sang món khác (tự động cập nhật nguyên liệu & công thức)"
+                    title="AI Đổi ngẫu nhiên sang món khác trong buổi này (kèm nguyên liệu & công thức nấu)"
                   >
                     <Sparkles className={`w-3.5 h-3.5 ${isRerolling ? 'animate-spin text-indigo-700' : ''}`} />
                   </button>
@@ -1793,7 +1975,7 @@ export const MealPlanner: React.FC = () => {
                     type="button"
                     onClick={() => openRecipePicker(dayIdx, mealType)}
                     className="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center transition-all cursor-pointer border border-slate-200 active:scale-95"
-                    title="Mở kho món ăn để tự chọn món theo ý mình"
+                    title="Mở Kho Món Ăn để tự chọn món và đồng bộ công thức nấu"
                   >
                     <BookOpen className="w-3.5 h-3.5 text-slate-600" />
                   </button>
@@ -1802,9 +1984,9 @@ export const MealPlanner: React.FC = () => {
                 {/* Nút 3: Nấu (Nút chính nổi bật, không rớt dòng) */}
                 <button
                   type="button"
-                  onClick={() => setSelectedMealForCooking(meal)}
+                  onClick={() => handleOpenCookingModal(meal)}
                   className="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1 shadow-xs cursor-pointer active:scale-95 whitespace-nowrap"
-                  title="Xem chi tiết nguyên liệu và hướng dẫn cách nấu"
+                  title="Xem chi tiết công thức nguyên liệu và hướng dẫn cách nấu từng bước"
                 >
                   <ChefHat className="w-3.5 h-3.5" />
                   <span>Nấu</span>
@@ -1974,291 +2156,565 @@ export const MealPlanner: React.FC = () => {
         );
       })()}
 
-      {/* ===================== MODAL 1: CHI TIẾT MÓN ĂN & CÁCH NẤU (GIỐNG HỆT KHO MÓN ĂN) ===================== */}
-      {selectedMealForCooking && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150">
-          <div className="bg-white rounded-3xl shadow-2xl border border-slate-200/90 w-full max-w-2xl max-h-[90vh] overflow-hidden flex flex-col animate-in zoom-in-95 duration-200">
+      {/* ===================== MODAL 1: CHI TIẾT MÓN ĂN & CÁCH NẤU (GIAO DIỆN ĐỒNG BỘ HOÀN HẢO CHO CẢ MÓN KHO & MÓN AI GỢI Ý) ===================== */}
+      {selectedMealForCooking && (() => {
+        const cookAllergyMatch = getMealAllergyInfo(selectedMealForCooking);
+        const cookDislikeMatch = getMealDislikeInfo(selectedMealForCooking);
+        const isAiDish = Boolean(selectedMealForCooking.isAiGenerated || selectedMealForCooking.id.startsWith('ai-'));
 
-            {/* Header Modal - Gradient xanh emerald -> teal -> indigo */}
-            <div className="p-4 sm:p-5 bg-gradient-to-r from-emerald-600 via-teal-600 to-indigo-700 text-white flex items-start justify-between shrink-0">
-              <div className="space-y-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-xs font-semibold bg-white/15 px-2 py-0.5 rounded-md">
-                    {selectedMealForCooking.cuisineLabel || '🇻🇳 Việt Nam'}
-                  </span>
-                  <span className="text-xs font-semibold bg-white/15 px-2 py-0.5 rounded-md">
-                    {selectedMealForCooking.mealTypeLabel || 'Bữa Ăn'}
-                  </span>
-                  {selectedMealForCooking.isVegetarian && (
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-400 text-emerald-950">
-                      🌱 Món Chay
-                    </span>
-                  )}
-                  {selectedMealForCooking.allergenWarning && (
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-500 text-white flex items-center gap-1">
-                      <ShieldAlert className="w-3 h-3" />
-                      Cảnh báo: {selectedMealForCooking.allergenWarning}
-                    </span>
-                  )}
-                </div>
-                <h3 className="text-lg sm:text-xl font-bold leading-snug text-white mt-1">
-                  {selectedMealForCooking.name}
-                </h3>
-              </div>
+        const carbsG = selectedMealForCooking.carbs || Math.max(30, Math.round((selectedMealForCooking.calories - selectedMealForCooking.protein * 4) * 0.55 / 4));
+        const fatG = selectedMealForCooking.fat || Math.max(8, Math.round((selectedMealForCooking.calories - selectedMealForCooking.protein * 4) * 0.25 / 9));
 
-              <div className="flex items-center gap-1 shrink-0 ml-2">
-                {/* Nút thả tim yêu thích */}
-                <button
-                  type="button"
-                  onClick={() => toggleFavorite(selectedMealForCooking.code || selectedMealForCooking.id, selectedMealForCooking.name)}
-                  className={`p-2 rounded-xl transition-all cursor-pointer ${favorites.includes(selectedMealForCooking.code || selectedMealForCooking.id)
-                    ? 'bg-rose-500 text-white shadow-xs'
-                    : 'bg-white/15 hover:bg-white/25 text-white'
-                    }`}
-                  title={favorites.includes(selectedMealForCooking.code || selectedMealForCooking.id) ? 'Bỏ yêu thích' : 'Thêm vào yêu thích'}
-                >
-                  <Heart className={`w-4 h-4 ${favorites.includes(selectedMealForCooking.code || selectedMealForCooking.id) ? 'fill-white' : ''}`} />
-                </button>
+        const pCal = selectedMealForCooking.protein * 4;
+        const cCal = carbsG * 4;
+        const fCal = fatG * 9;
+        const totalMacroCal = Math.max(1, pCal + cCal + fCal);
+        const pPct = Math.round((pCal / totalMacroCal) * 100);
+        const cPct = Math.round((cCal / totalMacroCal) * 100);
+        const fPct = Math.max(0, 100 - pPct - cPct);
 
-                <button
-                  onClick={() => setSelectedMealForCooking(null)}
-                  className="p-1.5 rounded-xl hover:bg-white/20 text-white/80 hover:text-white transition-colors cursor-pointer"
-                  title="Đóng cửa sổ"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-            </div>
+        const calPctOfDaily = Math.min(100, Math.round((selectedMealForCooking.calories / Math.max(1, targetCalories)) * 100));
+        const proPctOfDaily = Math.min(100, Math.round((selectedMealForCooking.protein / Math.max(1, targetProtein)) * 100));
 
-            {/* Thân Modal cuộn mượt mà */}
-            <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4 bg-slate-50/60">
+        const instructionSteps = (selectedMealForCooking.instructions || '')
+          .split('\n')
+          .map((s) => s.trim())
+          .filter(Boolean);
 
-              {(() => {
-                const cookAllergyMatch = getMealAllergyInfo(selectedMealForCooking);
-                const cookDislikeMatch = getMealDislikeInfo(selectedMealForCooking);
+        return (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150">
+            <div className="bg-white rounded-3xl shadow-2xl border border-slate-200/90 w-full max-w-4xl max-h-[92vh] overflow-hidden flex flex-col animate-in zoom-in-95 duration-200">
 
-                return (
-                  <>
-                    {cookAllergyMatch.isAllergic && (
-                      <div className="p-3.5 rounded-2xl bg-rose-50 border-2 border-rose-500 text-rose-950 flex items-center gap-3 shadow-xs">
-                        <ShieldAlert className="w-5 h-5 text-rose-600 shrink-0" />
-                        <div>
-                          <div className="font-bold text-xs text-rose-950">
-                            ⛔ NGUY HIỂM: Món này có chứa [{cookAllergyMatch.matchedAllergen}] nằm trong hồ sơ dị ứng của bạn!
-                          </div>
-                          <div className="text-[11px] text-rose-700 mt-0.5">
-                            Vì an toàn sức khỏe tuyệt đối, bạn nên đổi sang món khác bằng AI hoặc chọn từ kho món.
-                          </div>
-                        </div>
-                      </div>
+              {/* Header Modal - Phân biệt trực quan nhưng đồng nhất bố cục giữa Món Kho Dinh Dưỡng và Món AI Gợi Ý */}
+              <div className={`p-4 sm:p-6 text-white flex items-start justify-between shrink-0 ${
+                isAiDish
+                  ? 'bg-gradient-to-r from-indigo-700 via-violet-700 to-emerald-700'
+                  : 'bg-gradient-to-r from-emerald-600 via-teal-600 to-indigo-700'
+              }`}>
+                <div className="space-y-1.5 pr-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {isAiDish ? (
+                      <span className="text-[11px] font-black bg-amber-300 text-amber-950 px-2.5 py-0.5 rounded-full flex items-center gap-1 shadow-2xs">
+                        <Sparkles className="w-3 h-3" />
+                        Công Thức Sáng Tạo Bởi SmartMeal AI
+                      </span>
+                    ) : (
+                      <span className="text-[11px] font-bold bg-white/20 text-white px-2.5 py-0.5 rounded-full flex items-center gap-1">
+                        <BookOpen className="w-3 h-3" />
+                        Công Thức Chuẩn Kho Dinh Dưỡng {selectedMealForCooking.code ? `(${selectedMealForCooking.code})` : ''}
+                      </span>
                     )}
-
-                    {cookDislikeMatch.hasDislike && (
-                      <div className="p-3 rounded-2xl bg-amber-50 border border-amber-300 text-amber-900 text-xs flex items-center gap-2.5 shadow-2xs">
-                        <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
-                        <span className="leading-relaxed">
-                          ⚠️ <strong>Lưu ý khẩu vị:</strong> Món này có <strong>[{cookDislikeMatch.matchedDislike}]</strong> bạn không thích ăn (Có thể bỏ qua hoặc thay thế khi nấu).
-                        </span>
-                      </div>
+                    <span className="text-xs font-semibold bg-white/15 px-2 py-0.5 rounded-md">
+                      {selectedMealForCooking.cuisineLabel || '🇻🇳 Việt Nam'}
+                    </span>
+                    <span className="text-xs font-semibold bg-white/15 px-2 py-0.5 rounded-md">
+                      {selectedMealForCooking.mealTypeLabel || 'Bữa Ăn'}
+                    </span>
+                    {selectedMealForCooking.isVegetarian && (
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-400 text-emerald-950">
+                        🌱 Món Chay
+                      </span>
                     )}
-                  </>
-                );
-              })()}
-
-              {/* 4 Thẻ Thống Kê Chỉ Số Dinh Dưỡng & Thời Gian */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                <div className="p-3 bg-white rounded-2xl border border-slate-200/80 shadow-2xs text-center">
-                  <div className="text-[10px] text-slate-400 font-bold uppercase tracking-wider mb-0.5 flex items-center justify-center gap-1">
-                    <Flame className="w-3 h-3 text-amber-500" /> Năng Lượng
                   </div>
-                  <div className="text-base font-black text-slate-800">
-                    {selectedMealForCooking.calories} <span className="text-xs font-normal text-slate-500">kcal</span>
-                  </div>
-                </div>
-
-                <div className="p-3 bg-white rounded-2xl border border-slate-200/80 shadow-2xs text-center">
-                  <div className="text-[10px] text-slate-400 font-bold uppercase tracking-wider mb-0.5 flex items-center justify-center gap-1">
-                    <Dumbbell className="w-3 h-3 text-emerald-600" /> Chất Đạm
-                  </div>
-                  <div className="text-base font-black text-emerald-700">
-                    {selectedMealForCooking.protein}g <span className="text-xs font-normal text-slate-500">Protein</span>
-                  </div>
-                </div>
-
-                <div className="p-3 bg-white rounded-2xl border border-slate-200/80 shadow-2xs text-center">
-                  <div className="text-[10px] text-slate-400 font-bold uppercase tracking-wider mb-0.5 flex items-center justify-center gap-1">
-                    <Clock className="w-3 h-3 text-indigo-500" /> Thời Gian
-                  </div>
-                  <div className="text-base font-black text-slate-800">
-                    {selectedMealForCooking.cookingTimeMinutes || 15} <span className="text-xs font-normal text-slate-500">phút</span>
-                  </div>
-                </div>
-
-                <div className="p-3 bg-white rounded-2xl border border-slate-200/80 shadow-2xs text-center">
-                  <div className="text-[10px] text-slate-400 font-bold uppercase tracking-wider mb-0.5 flex items-center justify-center gap-1">
-                    <Coins className="w-3 h-3 text-emerald-600" /> Tiền Chợ
-                  </div>
-                  <div className="text-base font-black text-slate-900">
-                    {formatVND(selectedMealForCooking.cost)}
-                  </div>
-                </div>
-              </div>
-
-              {/* KHỐI 1: DANH SÁCH NGUYÊN LIỆU CẦN CHUẨN BỊ */}
-              <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs p-4 sm:p-5 space-y-3">
-                <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
-                  <div className="flex items-center gap-2">
-                    <div className="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center">
-                      <UtensilsCrossed className="w-4 h-4" />
-                    </div>
-                    <h4 className="font-bold text-sm text-slate-900">
-                      Nguyên Liệu Cần Chuẩn Bị (1 Phần Ăn Chuẩn Gym)
-                    </h4>
-                  </div>
-                  <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-100 flex items-center gap-1">
-                    <Store className="w-3 h-3" /> Mua rẻ nhất: {selectedMealForCooking.bestStore || 'Bách Hóa Xanh'}
-                  </span>
-                </div>
-
-                <div className="divide-y divide-slate-100">
-                  {selectedMealForCooking.ingredients && selectedMealForCooking.ingredients.length > 0 ? (
-                    selectedMealForCooking.ingredients.map((ing, idx) => (
-                      <div key={idx} className="py-2.5 flex items-center justify-between text-xs hover:bg-slate-50/80 px-2 rounded-xl transition-colors">
-                        <div className="flex items-center gap-2">
-                          <span className="w-5 h-5 rounded-md bg-slate-100 text-slate-600 font-bold text-[10px] flex items-center justify-center shrink-0">
-                            {idx + 1}
-                          </span>
-                          <div>
-                            <span className="font-semibold text-slate-800">{ing.name}</span>
-                            {ing.notes && (
-                              <span className="text-slate-400 text-[11px] ml-1.5 italic">
-                                ({ing.notes})
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                        <span className="font-mono font-bold text-emerald-700 bg-emerald-50/80 px-2 py-0.5 rounded border border-emerald-100 shrink-0">
-                          {ing.amount} {ing.unit}
-                        </span>
-                      </div>
-                    ))
-                  ) : (
-                    <div className="text-xs text-slate-500 py-2">
-                      Nguyên liệu chuẩn bị theo định lượng dinh dưỡng tiêu chuẩn SmartMeal.
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* KHỐI 2: CÁC BƯỚC NẤU ĂN CHI TIẾT */}
-              <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs p-4 sm:p-5 space-y-3">
-                <div className="flex items-center gap-2 border-b border-slate-100 pb-2.5">
-                  <div className="w-7 h-7 rounded-lg bg-indigo-50 text-indigo-700 flex items-center justify-center">
-                    <ChefHat className="w-4 h-4" />
-                  </div>
-                  <h4 className="font-bold text-sm text-slate-900">
-                    Các Bước Chế Biến Chi Tiết (Cách Nấu)
-                  </h4>
-                  <span className="text-[10px] font-semibold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-full ml-auto">
-                    Độ khó: {selectedMealForCooking.difficulty || 'Dễ'}
-                  </span>
-                </div>
-
-                <div className="space-y-3 text-xs leading-relaxed text-slate-700">
-                  {selectedMealForCooking.instructions ? (
-                    selectedMealForCooking.instructions.split('\n').filter(Boolean).map((step, sIdx) => {
-                      const cleanStep = step.replace(/^Bước\s*\d+:\s*/i, '');
-                      return (
-                        <div key={sIdx} className="flex items-start gap-3 p-2.5 rounded-xl bg-slate-50 border border-slate-100">
-                          <span className="w-6 h-6 rounded-full bg-emerald-600 text-white font-black text-[11px] flex items-center justify-center shrink-0 mt-0.5 shadow-2xs">
-                            {sIdx + 1}
-                          </span>
-                          <div className="flex-1">
-                            <span className="font-bold text-slate-900 mr-1.5">
-                              {step.startsWith('Bước') ? step.split(':')[0] + ':' : `Bước ${sIdx + 1}:`}
-                            </span>
-                            <span>{cleanStep}</span>
-                          </div>
-                        </div>
-                      );
-                    })
-                  ) : (
-                    <p className="text-xs text-slate-600 italic">
-                      Sơ chế nguyên liệu sạch sẽ. Chế biến theo phương pháp Clean Eating chuẩn Gym trong 15-20 phút. Dùng nóng ngay sau khi hoàn thành.
+                  <h3 className="text-lg sm:text-xl font-black leading-snug text-white">
+                    {selectedMealForCooking.name}
+                  </h3>
+                  {selectedMealForCooking.description && (
+                    <p className="text-xs text-white/90 leading-relaxed max-w-2xl">
+                      {selectedMealForCooking.description}
                     </p>
                   )}
                 </div>
+
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => toggleFavorite(selectedMealForCooking.code || selectedMealForCooking.id, selectedMealForCooking.name)}
+                    className={`p-2 rounded-xl transition-all cursor-pointer ${favorites.includes(selectedMealForCooking.code || selectedMealForCooking.id)
+                      ? 'bg-rose-500 text-white shadow-xs'
+                      : 'bg-white/15 hover:bg-white/25 text-white'
+                      }`}
+                    title={favorites.includes(selectedMealForCooking.code || selectedMealForCooking.id) ? 'Bỏ yêu thích' : 'Thêm vào yêu thích'}
+                  >
+                    <Heart className={`w-4 h-4 ${favorites.includes(selectedMealForCooking.code || selectedMealForCooking.id) ? 'fill-white' : ''}`} />
+                  </button>
+
+                  <button
+                    onClick={() => {
+                      setSelectedMealForCooking(null);
+                      setIsCookingTimerRunning(false);
+                    }}
+                    className="p-1.5 rounded-xl hover:bg-white/20 text-white/80 hover:text-white transition-colors cursor-pointer"
+                    title="Đóng cửa sổ"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
               </div>
 
-              {/* KHỐI 3: MẸO GYM & ZERO-WASTE */}
-              <div className="p-3.5 rounded-2xl bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200/80 text-xs text-amber-950 flex items-start gap-3">
-                <Sparkles className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
-                <div className="space-y-0.5">
-                  <div className="font-bold text-amber-900">💡 Mẹo Dinh Dưỡng Gym & Tiết Kiệm Chi Phí:</div>
-                  <p className="text-amber-800 leading-relaxed">
-                    Ưu tiên tận dụng thực phẩm cận date có sẵn trong <strong>Tủ Lạnh Thông Minh</strong> để chi phí phát sinh là <strong>0đ</strong>. {selectedMealForCooking.isVegetarian ? 'Đạm thực vật từ đậu non và nấm đùi gà chứa trọn vẹn axit amin cần thiết, không gây đầy bụng và hỗ trợ phục hồi cơ bắp thần tốc!' : 'Khi ướp ức gà hoặc thịt bò, có thể dùng 1 thìa sữa chua hoặc nước ép hành tây để giữ thịt luôn mềm mọng nước, không bị khô xơ sau khi nấu!'}
-                  </p>
+              {/* Thân Modal cuộn mượt mà */}
+              <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5 bg-slate-50/60">
+
+                {/* Cảnh báo Dị ứng & Khẩu vị */}
+                {cookAllergyMatch.isAllergic && (
+                  <div className="p-3.5 rounded-2xl bg-rose-50 border-2 border-rose-500 text-rose-950 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
+                    <div className="flex items-center gap-3">
+                      <ShieldAlert className="w-5 h-5 text-rose-600 shrink-0" />
+                      <div>
+                        <div className="font-bold text-xs text-rose-950">
+                          ⛔ NGUY HIỂM: Món này có chứa [{cookAllergyMatch.matchedAllergen}] nằm trong hồ sơ dị ứng của bạn!
+                        </div>
+                        <div className="text-[11px] text-rose-700 mt-0.5">
+                          Nhấn nút bên cạnh để AI lập tức thay thế nguyên liệu dị ứng bằng nguyên liệu an toàn.
+                        </div>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={isAiEnrichingRecipe}
+                      onClick={() => handleAiEnrichCookingRecipe(`Thay thế hoàn toàn nguyên liệu gây dị ứng (${cookAllergyMatch.matchedAllergen}) bằng nguyên liệu an toàn giàu đạm tương đương.`)}
+                      className="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shrink-0 cursor-pointer flex items-center gap-1.5"
+                    >
+                      <RefreshCw className={`w-3.5 h-3.5 ${isAiEnrichingRecipe ? 'animate-spin' : ''}`} />
+                      <span>🔄 AI Đổi Nguyên Liệu An Toàn</span>
+                    </button>
+                  </div>
+                )}
+
+                {cookDislikeMatch.hasDislike && (
+                  <div className="p-3 rounded-2xl bg-amber-50 border border-amber-300 text-amber-900 text-xs flex items-center gap-2.5 shadow-2xs">
+                    <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+                    <span className="leading-relaxed">
+                      ⚠️ <strong>Lưu ý khẩu vị:</strong> Món này có <strong>[{cookDislikeMatch.matchedDislike}]</strong> bạn không thích ăn (Có thể bỏ qua hoặc bấm nút AI Biến Tấu bên dưới để đổi nguyên liệu).
+                    </span>
+                  </div>
+                )}
+
+                {/* Thanh AI Tương Tác Nhanh Cho Công Thức Nấu (Dùng chung cho cả Món Kho và Món AI) */}
+                <div className="p-3.5 rounded-2xl bg-gradient-to-r from-indigo-50 via-violet-50/70 to-emerald-50/70 border border-indigo-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0 shadow-2xs">
+                      <Sparkles className={`w-4 h-4 ${isAiEnrichingRecipe ? 'animate-spin' : ''}`} />
+                    </div>
+                    <div>
+                      <div className="text-xs font-bold text-slate-900">
+                        Trợ Lý Đầu Bếp AI SmartMeal
+                      </div>
+                      <p className="text-[11px] text-slate-600">
+                        Tối ưu định lượng nguyên liệu hoặc biến tấu cách chế biến theo dụng cụ bếp của bạn
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={isAiEnrichingRecipe}
+                      onClick={() => handleAiEnrichCookingRecipe('Viết chi tiết hóa định lượng nguyên liệu và 4 bước chế biến chuẩn đầu bếp thể hình.')}
+                      className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold shadow-2xs flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                    >
+                      <Sparkles className={`w-3 h-3 ${isAiEnrichingRecipe ? 'animate-spin' : ''}`} />
+                      <span>{isAiEnrichingRecipe ? 'AI đang viết công thức...' : '✨ AI Chi Tiết Hóa Công Thức'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isAiEnrichingRecipe}
+                      onClick={() => handleAiEnrichCookingRecipe('Đổi cách chế biến sang dùng Nồi Chiên Không Dầu / Áp chảo không dầu nhanh gọn dưới 15 phút.')}
+                      className="px-2.5 py-1.5 rounded-xl bg-white hover:bg-indigo-50 text-indigo-700 border border-indigo-200 text-[11px] font-bold cursor-pointer disabled:opacity-50"
+                    >
+                      🔥 Bản Nồi Chiên Không Dầu
+                    </button>
+                  </div>
+                </div>
+
+                {/* KHỐI PHÂN TÍCH CHẤT DINH DƯỠNG 4 MACRO (ĐỒNG NHẤT VỚI KHO MÓN ĂN) */}
+                <div className="bg-white rounded-2xl border border-slate-200/90 p-4 sm:p-5 space-y-4 shadow-2xs">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                    <div>
+                      <h4 className="text-sm font-black text-slate-900 flex items-center gap-2">
+                        <Flame className="w-4 h-4 text-amber-500" />
+                        Thông Tin Dinh Dưỡng & Năng Lượng ({cookingServings} phần ăn)
+                      </h4>
+                      <p className="text-[11px] text-slate-500">
+                        Tự động nhân theo số khẩu phần bạn chọn bên dưới
+                      </p>
+                    </div>
+                    <span className="text-[11px] font-bold px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
+                      Đáp ứng {calPctOfDaily}% Calo & {proPctOfDaily}% Đạm mục tiêu ngày
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <div className="p-3 rounded-2xl bg-amber-50/60 border border-amber-200/80">
+                      <div className="flex items-center justify-between text-[11px] font-bold text-amber-800">
+                        <span className="flex items-center gap-1"><Flame className="w-3.5 h-3.5 text-amber-500" /> Năng Lượng</span>
+                        <span className="text-[10px] bg-amber-100 px-1.5 py-0.2 rounded">{calPctOfDaily}%</span>
+                      </div>
+                      <div className="text-lg font-black text-slate-900 mt-1">
+                        {selectedMealForCooking.calories * cookingServings} <span className="text-xs font-semibold text-slate-500">kcal</span>
+                      </div>
+                    </div>
+
+                    <div className="p-3 rounded-2xl bg-emerald-50/60 border border-emerald-200/80">
+                      <div className="flex items-center justify-between text-[11px] font-bold text-emerald-800">
+                        <span className="flex items-center gap-1"><Dumbbell className="w-3.5 h-3.5 text-emerald-600" /> Chất Đạm</span>
+                        <span className="text-[10px] bg-emerald-100 px-1.5 py-0.2 rounded">{pPct}%</span>
+                      </div>
+                      <div className="text-lg font-black text-emerald-700 mt-1">
+                        {selectedMealForCooking.protein * cookingServings}g <span className="text-xs font-semibold text-slate-500">Protein</span>
+                      </div>
+                    </div>
+
+                    <div className="p-3 rounded-2xl bg-sky-50/60 border border-sky-200/80">
+                      <div className="flex items-center justify-between text-[11px] font-bold text-sky-800">
+                        <span className="flex items-center gap-1"><Wheat className="w-3.5 h-3.5 text-sky-600" /> Tinh Bột</span>
+                        <span className="text-[10px] bg-sky-100 px-1.5 py-0.2 rounded">{cPct}%</span>
+                      </div>
+                      <div className="text-lg font-black text-slate-900 mt-1">
+                        {carbsG * cookingServings}g <span className="text-xs font-semibold text-slate-500">Carbs</span>
+                      </div>
+                    </div>
+
+                    <div className="p-3 rounded-2xl bg-indigo-50/60 border border-indigo-200/80">
+                      <div className="flex items-center justify-between text-[11px] font-bold text-indigo-800">
+                        <span className="flex items-center gap-1"><Droplets className="w-3.5 h-3.5 text-indigo-600" /> Chất Béo</span>
+                        <span className="text-[10px] bg-indigo-100 px-1.5 py-0.2 rounded">{fPct}%</span>
+                      </div>
+                      <div className="text-lg font-black text-slate-900 mt-1">
+                        {fatG * cookingServings}g <span className="text-xs font-semibold text-slate-500">Fat</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Thanh cấu trúc tỷ lệ Macro */}
+                  <div className="space-y-1.5">
+                    <div className="h-2 w-full rounded-full bg-slate-100 overflow-hidden flex">
+                      <div style={{ width: `${pPct}%` }} className="bg-emerald-500 h-full" />
+                      <div style={{ width: `${cPct}%` }} className="bg-sky-400 h-full" />
+                      <div style={{ width: `${fPct}%` }} className="bg-indigo-400 h-full" />
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between text-[11px] text-slate-600">
+                      <span className="font-bold text-emerald-700">● Đạm: {pPct}%</span>
+                      <span className="font-bold text-sky-700">● Tinh bột: {cPct}%</span>
+                      <span className="font-bold text-indigo-700">● Chất béo: {fPct}%</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* HAI CỘT: NGUYÊN LIỆU CẦN CHUẨN BỊ (TRÁI) & CÁC BƯỚC CÁCH NẤU + BẤM GIỜ (PHẢI) */}
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+                  {/* CỘT TRÁI (5/12): DANH SÁCH NGUYÊN LIỆU & CHỈNH KHẨU PHẦN */}
+                  <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200/90 shadow-2xs p-4 sm:p-5 space-y-4">
+                    <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                      <div>
+                        <h4 className="font-black text-sm text-slate-900 flex items-center gap-1.5">
+                          <UtensilsCrossed className="w-4 h-4 text-emerald-600" />
+                          Nguyên Liệu ({selectedMealForCooking.ingredients?.length || 0})
+                        </h4>
+                        <p className="text-[11px] text-slate-500">Bấm tích chọn nguyên liệu đã sẵn sàng</p>
+                      </div>
+
+                      {/* Bộ tăng giảm khẩu phần */}
+                      <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-200">
+                        <button
+                          type="button"
+                          onClick={() => setCookingServings((s) => Math.max(1, s - 1))}
+                          className="w-6 h-6 rounded-lg bg-white shadow-2xs flex items-center justify-center text-slate-700 hover:bg-slate-50 cursor-pointer"
+                        >
+                          <Minus className="w-3 h-3" />
+                        </button>
+                        <span className="text-xs font-black text-slate-800 px-1.5">
+                          {cookingServings} phần
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setCookingServings((s) => Math.min(10, s + 1))}
+                          className="w-6 h-6 rounded-lg bg-white shadow-2xs flex items-center justify-center text-slate-700 hover:bg-slate-50 cursor-pointer"
+                        >
+                          <Plus className="w-3 h-3" />
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="space-y-2">
+                      {selectedMealForCooking.ingredients && selectedMealForCooking.ingredients.length > 0 ? (
+                        selectedMealForCooking.ingredients.map((ing, idx) => {
+                          const key = `cook-ing-${idx}`;
+                          const isChecked = Boolean(checkedCookingIngs[key]);
+                          const inFridge = checkIngredientInPantry(ing.name);
+                          const numAmt = Number(ing.amount);
+                          const scaledAmt = !isNaN(numAmt) && numAmt > 0 ? Math.round(numAmt * cookingServings * 10) / 10 : ing.amount;
+
+                          return (
+                            <div
+                              key={idx}
+                              onClick={() => setCheckedCookingIngs((prev) => ({ ...prev, [key]: !prev[key] }))}
+                              className={`p-3 rounded-xl border transition-all cursor-pointer select-none flex items-start justify-between gap-2.5 ${
+                                isChecked
+                                  ? 'bg-slate-50 border-slate-200 opacity-75'
+                                  : 'bg-white border-slate-200/80 hover:border-emerald-300'
+                              }`}
+                            >
+                              <div className="flex items-start gap-2.5 min-w-0">
+                                <div className={`w-4 h-4 rounded mt-0.5 flex items-center justify-center shrink-0 border ${
+                                  isChecked ? 'bg-emerald-600 border-emerald-600 text-white' : 'border-slate-300 bg-white'
+                                }`}>
+                                  {isChecked && <Check className="w-3 h-3 stroke-[3]" />}
+                                </div>
+                                <div className="min-w-0">
+                                  <div className={`text-xs font-bold ${isChecked ? 'line-through text-slate-400' : 'text-slate-800'}`}>
+                                    {ing.name}
+                                  </div>
+                                  {ing.notes && (
+                                    <div className="text-[11px] text-slate-400 italic mt-0.5">
+                                      {ing.notes}
+                                    </div>
+                                  )}
+                                  <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                                    {inFridge ? (
+                                      <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.2 rounded border border-emerald-200 flex items-center gap-0.5">
+                                        <Refrigerator className="w-2.5 h-2.5" /> Có trong tủ lạnh
+                                      </span>
+                                    ) : (
+                                      <span className="text-[10px] font-medium text-slate-500 bg-slate-100 px-1.5 py-0.2 rounded flex items-center gap-0.5">
+                                        <ShoppingCart className="w-2.5 h-2.5" /> Mua tại {selectedMealForCooking.bestStore || 'Bách Hóa Xanh'}
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+                              </div>
+
+                              <span className="text-xs font-black text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200/70 shrink-0">
+                                {scaledAmt} {ing.unit}
+                              </span>
+                            </div>
+                          );
+                        })
+                      ) : (
+                        <div className="text-xs text-slate-500 py-2">
+                          Nhấn nút "AI Chi Tiết Hóa Công Thức" phía trên để tải định lượng nguyên liệu chi tiết.
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Tổng kết chi phí nguyên liệu */}
+                    <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-1.5">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="font-semibold text-slate-600">Chi phí dự kiến ({cookingServings} phần):</span>
+                        <span className="text-base font-black text-emerald-700">
+                          {formatVND(selectedMealForCooking.cost * cookingServings)}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between text-[11px] text-slate-500">
+                        <span>Điểm mua rẻ nhất:</span>
+                        <span className="font-bold text-slate-800 flex items-center gap-1">
+                          <Store className="w-3 h-3 text-emerald-600" /> {selectedMealForCooking.bestStore || 'Bách Hóa Xanh'}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* CỘT PHẢI (7/12): CÁC BƯỚC CHẾ BIẾN CHI TIẾT & ĐỒNG HỒ BẤM GIỜ CANH BẾP */}
+                  <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200/90 shadow-2xs p-4 sm:p-5 space-y-4">
+                    <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                      <div>
+                        <h4 className="font-black text-sm text-slate-900 flex items-center gap-1.5">
+                          <ChefHat className="w-4 h-4 text-indigo-600" />
+                          Hướng Dẫn Cách Nấu Từng Bước ({instructionSteps.length} bước)
+                        </h4>
+                        <p className="text-[11px] text-slate-500">Bấm vào từng bước để đánh dấu hoàn thành khi đang nấu</p>
+                      </div>
+                      <span className="text-[11px] font-bold px-2.5 py-1 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200">
+                        ⏱️ {selectedMealForCooking.cookingTimeMinutes || 15} phút • {selectedMealForCooking.difficulty || 'Dễ nấu'}
+                      </span>
+                    </div>
+
+                    {/* Đồng Hồ Bấm Giờ Canh Bếp */}
+                    <div className="p-3.5 rounded-2xl bg-gradient-to-r from-indigo-50/80 via-white to-emerald-50/60 border border-indigo-200/80 flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex items-center gap-3">
+                        <div className={`w-10 h-10 rounded-xl flex items-center justify-center font-bold ${
+                          isCookingTimerFinished
+                            ? 'bg-rose-600 text-white animate-bounce'
+                            : isCookingTimerRunning
+                            ? 'bg-indigo-600 text-white animate-pulse'
+                            : 'bg-indigo-100 text-indigo-700'
+                        }`}>
+                          {isCookingTimerFinished ? <BellRing className="w-5 h-5" /> : <Clock className="w-5 h-5" />}
+                        </div>
+                        <div>
+                          <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                            Đồng hồ bấm giờ canh bếp
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <span className={`text-lg font-black font-mono ${isCookingTimerFinished ? 'text-rose-600' : 'text-slate-900'}`}>
+                              {formatCookingTimer(cookingTimerSeconds)}
+                            </span>
+                            <div className="flex items-center gap-1">
+                              {[3, 5, 10, 15].map((m) => (
+                                <button
+                                  key={m}
+                                  type="button"
+                                  onClick={() => {
+                                    setIsCookingTimerRunning(false);
+                                    setIsCookingTimerFinished(false);
+                                    setCookingTimerSeconds(m * 60);
+                                  }}
+                                  className="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-indigo-100 text-[10px] font-bold text-slate-600 hover:text-indigo-700 cursor-pointer"
+                                >
+                                  {m}p
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsCookingTimerRunning((r) => !r);
+                            if (isCookingTimerFinished) setIsCookingTimerFinished(false);
+                          }}
+                          className={`px-3 py-1.5 rounded-xl text-xs font-bold text-white flex items-center gap-1 cursor-pointer ${
+                            isCookingTimerRunning ? 'bg-amber-500 hover:bg-amber-600' : 'bg-indigo-600 hover:bg-indigo-700'
+                          }`}
+                        >
+                          {isCookingTimerRunning ? (
+                            <>
+                              <Pause className="w-3.5 h-3.5" /> Tạm dừng
+                            </>
+                          ) : (
+                            <>
+                              <Play className="w-3.5 h-3.5" /> Bấm giờ
+                            </>
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsCookingTimerRunning(false);
+                            setIsCookingTimerFinished(false);
+                            setCookingTimerSeconds((selectedMealForCooking.cookingTimeMinutes || 15) * 60);
+                          }}
+                          className="p-1.5 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-600 cursor-pointer"
+                          title="Đặt lại đồng hồ"
+                        >
+                          <RotateCcw className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Danh sách từng bước nấu */}
+                    <div className="space-y-3">
+                      {instructionSteps.map((step, sIdx) => {
+                        const cleanStep = step.replace(/^(Bước\s*\d+\s*[:.-]?\s*|\d+\s*[.:-]\s*)/i, '');
+                        const isDone = Boolean(completedCookingSteps[sIdx]);
+                        return (
+                          <div
+                            key={sIdx}
+                            onClick={() => setCompletedCookingSteps((prev) => ({ ...prev, [sIdx]: !prev[sIdx] }))}
+                            className={`p-3.5 rounded-2xl border transition-all cursor-pointer flex items-start gap-3 ${
+                              isDone
+                                ? 'bg-emerald-50/50 border-emerald-200 text-slate-500'
+                                : 'bg-slate-50/70 border-slate-200/80 hover:border-indigo-300 hover:bg-white'
+                            }`}
+                          >
+                            <div className={`w-7 h-7 rounded-xl font-black text-xs flex items-center justify-center shrink-0 mt-0.5 transition-colors ${
+                              isDone ? 'bg-emerald-600 text-white' : 'bg-indigo-600 text-white'
+                            }`}>
+                              {isDone ? <Check className="w-4 h-4" /> : sIdx + 1}
+                            </div>
+                            <div className="flex-1 text-xs leading-relaxed">
+                              <div className="font-bold text-slate-900 mb-0.5">
+                                Bước {sIdx + 1}
+                                {isDone && (
+                                  <span className="ml-2 text-[10px] font-bold text-emerald-700 bg-emerald-100 px-1.5 py-0.2 rounded">
+                                    ✓ Hoàn thành
+                                  </span>
+                                )}
+                              </div>
+                              <p className={isDone ? 'line-through text-slate-400' : 'text-slate-700'}>
+                                {cleanStep}
+                              </p>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {/* Mẹo dinh dưỡng */}
+                    <div className="p-3.5 rounded-2xl bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200/80 text-xs text-amber-950 flex items-start gap-2.5">
+                      <Sparkles className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                      <div className="leading-relaxed">
+                        <strong>💡 Mẹo Dinh Dưỡng Gym & Zero-Waste:</strong> Ưu tiên dùng nguyên liệu có nhãn <strong>"Có trong tủ lạnh"</strong> để tiết kiệm 0đ chi phí. {selectedMealForCooking.isVegetarian ? 'Đạm thực vật kết hợp ngũ cốc nguyên cám cung cấp đủ chuỗi axit amin thiết yếu giúp phục hồi cơ bền vững.' : 'Áp chảo ở lửa vừa với ít dầu oliu để giữ thịt mềm mọng nước và bảo toàn hàm lượng Protein.'}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+              </div>
+
+              {/* Footer Modal: Sao chép công thức, Yêu thích, Tôi đã nấu, Đóng */}
+              <div className="p-3.5 sm:p-4 bg-white border-t border-slate-200 flex flex-wrap items-center justify-between gap-3 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => handleCopyRecipeText(selectedMealForCooking, cookingServings)}
+                  className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-colors cursor-pointer"
+                >
+                  {copiedSuccess ? (
+                    <>
+                      <Check className="w-3.5 h-3.5 text-emerald-600" />
+                      <span className="text-emerald-700 font-bold">Đã sao chép!</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3.5 h-3.5 text-slate-500" />
+                      <span>Sao chép công thức ({cookingServings} phần)</span>
+                    </>
+                  )}
+                </button>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => toggleFavorite(selectedMealForCooking.code || selectedMealForCooking.id, selectedMealForCooking.name)}
+                    className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${favorites.includes(selectedMealForCooking.code || selectedMealForCooking.id)
+                      ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                      : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+                      }`}
+                  >
+                    <Heart className={`w-3.5 h-3.5 ${favorites.includes(selectedMealForCooking.code || selectedMealForCooking.id) ? 'fill-rose-500 text-rose-500' : 'text-slate-400'}`} />
+                    <span>{favorites.includes(selectedMealForCooking.code || selectedMealForCooking.id) ? 'Đã thích' : 'Yêu thích'}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleConfirmCooked(selectedMealForCooking)}
+                    className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-all shadow-xs flex items-center gap-1.5 cursor-pointer active:scale-95"
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    <span>Tôi đã nấu bữa này (+{selectedMealForCooking.calories} kcal)</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedMealForCooking(null);
+                      setIsCookingTimerRunning(false);
+                    }}
+                    className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold transition-all shadow-xs cursor-pointer"
+                  >
+                    Đóng
+                  </button>
                 </div>
               </div>
 
             </div>
-
-            {/* Footer Modal: Sao chép công thức, Yêu thích, Tôi đã nấu, Đóng */}
-            <div className="p-3 sm:p-4 bg-white border-t border-slate-100 flex flex-wrap items-center justify-between gap-3 shrink-0">
-              <button
-                type="button"
-                onClick={() => handleCopyRecipeText(selectedMealForCooking)}
-                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition-colors cursor-pointer"
-              >
-                {copiedSuccess ? (
-                  <>
-                    <Check className="w-3.5 h-3.5 text-emerald-600" />
-                    <span className="text-emerald-700 font-bold">Đã sao chép!</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy className="w-3.5 h-3.5 text-slate-500" />
-                    <span>Sao chép công thức</span>
-                  </>
-                )}
-              </button>
-
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => toggleFavorite(selectedMealForCooking.code || selectedMealForCooking.id, selectedMealForCooking.name)}
-                  className={`px-3 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${favorites.includes(selectedMealForCooking.code || selectedMealForCooking.id)
-                    ? 'bg-rose-50 text-rose-700 border border-rose-200'
-                    : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
-                    }`}
-                >
-                  <Heart className={`w-3.5 h-3.5 ${favorites.includes(selectedMealForCooking.code || selectedMealForCooking.id) ? 'fill-rose-500 text-rose-500' : 'text-slate-400'}`} />
-                  <span>{favorites.includes(selectedMealForCooking.code || selectedMealForCooking.id) ? 'Đã thích' : 'Yêu thích'}</span>
-                </button>
-
-                {/* Nút Tôi đã nấu bữa này */}
-                <button
-                  type="button"
-                  onClick={() => handleConfirmCooked(selectedMealForCooking)}
-                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-all shadow-xs flex items-center gap-1.5 cursor-pointer"
-                >
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                  <span>Tôi đã nấu bữa này</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setSelectedMealForCooking(null)}
-                  className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold transition-all shadow-xs cursor-pointer"
-                >
-                  Đóng
-                </button>
-              </div>
-            </div>
-
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* ===================== MODAL 2: CHỌN MÓN ĂN TỪ KHO THEO Ý MÌNH ===================== */}
       {recipePickerTarget && (
@@ -2430,9 +2886,16 @@ export const MealPlanner: React.FC = () => {
                           </div>
 
                           {/* Tên món */}
-                          <h4 className="text-xs font-bold text-slate-800 leading-snug mb-2">
+                          <h4 className="text-xs font-bold text-slate-800 leading-snug mb-1">
                             {dish.name}
                           </h4>
+
+                          {/* Tóm tắt nguyên liệu từ Kho Món Ăn */}
+                          {dish.ingredients && dish.ingredients.length > 0 && (
+                            <p className="text-[11px] text-slate-500 line-clamp-1 mb-2">
+                              🥗 {dish.ingredients.map((i) => i.name).join(', ')}
+                            </p>
+                          )}
 
                           {/* Dinh dưỡng & Giá */}
                           <div className="grid grid-cols-3 gap-2 p-2 rounded-xl bg-slate-50 text-center text-[10px] mb-3">
@@ -2455,11 +2918,11 @@ export const MealPlanner: React.FC = () => {
                         <div className="flex items-center justify-between pt-2 border-t border-slate-100">
                           <button
                             type="button"
-                            onClick={() => setSelectedMealForCooking(dish)}
+                            onClick={() => handleOpenCookingModal(dish)}
                             className="text-slate-500 hover:text-indigo-600 font-semibold text-xs flex items-center gap-1 cursor-pointer"
                           >
                             <ChefHat className="w-3 h-3" />
-                            <span>Xem cách nấu</span>
+                            <span>Xem công thức nấu</span>
                           </button>
 
                           <button

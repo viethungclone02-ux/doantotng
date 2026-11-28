@@ -491,51 +491,139 @@ Cho mỗi ngày hãy trình bày: Thứ trong tuần, Bữa Sáng/Trưa/Tối (K
     }
   },
 
-  // Yêu cầu AI đổi một bữa ăn sang món mới kèm đầy đủ nguyên liệu & hướng dẫn nấu
+  // Yêu cầu AI đổi một bữa ăn sang món mới NGẪU NHIÊN, ĐA DẠNG kèm đầy đủ nguyên liệu & hướng dẫn nấu chuẩn Kho Món Ăn
   generateSingleMealSwap: async (params: {
     mealType: 'breakfast' | 'lunch' | 'dinner';
     isVegetarian: boolean;
     goal: string;
     budgetMax: number;
     allergies: string[];
+    dislikes?: string[];
     currentMealName?: string;
+    excludedMealNames?: string[];
   }) => {
     const mealLabel = params.mealType === 'breakfast' ? 'Bữa Sáng' : params.mealType === 'lunch' ? 'Bữa Trưa' : 'Bữa Tối';
+    const currentLower = (params.currentMealName || '').toLowerCase();
+
+    // Phát hiện nhóm tinh bột / nguyên liệu chính của món hiện tại để CẤM lặp lại kiểu món cũ (VD: đang là Bánh mì thì cấm ra Bánh mì nữa)
+    const forbiddenBaseKeywords: string[] = [];
+    if (currentLower.includes('bánh mì') || currentLower.includes('bánh mỳ') || currentLower.includes('sandwich')) {
+      forbiddenBaseKeywords.push('Bánh mì', 'Bánh mỳ', 'Sandwich');
+    }
+    if (currentLower.includes('phở')) forbiddenBaseKeywords.push('Phở');
+    if (currentLower.includes('bún')) forbiddenBaseKeywords.push('Bún');
+    if (currentLower.includes('cháo')) forbiddenBaseKeywords.push('Cháo');
+    if (currentLower.includes('yến mạch') || currentLower.includes('oats')) forbiddenBaseKeywords.push('Yến mạch');
+    if (currentLower.includes('khoai lang')) forbiddenBaseKeywords.push('Khoai lang');
+    if (currentLower.includes('hủ tiếu')) forbiddenBaseKeywords.push('Hủ tiếu');
+    if (currentLower.includes('miến')) forbiddenBaseKeywords.push('Miến');
+
+    // Danh sách phong cách món ăn đa dạng theo từng buổi để ép AI random thật sự
+    const breakfastStylesVeg = [
+      { tag: 'bún', desc: 'Món Bún chay thanh đạm giàu đạm thực vật (Bún riêu chay đậu hũ nấm, Bún măng nấm đùi gà...)' },
+      { tag: 'phở', desc: 'Món Phở hoặc Hủ tiếu chay nước dùng rau củ ngọt thanh kèm tàu hũ ky & nấm' },
+      { tag: 'cháo', desc: 'Món Cháo hạt sen nấm hương hoặc السúp đậu gà rau củ ấm bụng' },
+      { tag: 'khoai lang', desc: 'Khoai lang mật / Ngô ngọt hấp kèm sữa hạt đậu nành và hạt dinh dưỡng' },
+      { tag: 'yến mạch', desc: 'Yến mạch ngâm sữa chua Hy Lạp / sữa hạt kèm trái cây tươi & hạt chia' },
+      { tag: 'xôi', desc: 'Xôi gạo lứt đậu xanh / Cơm cuộn rong biển chay nhân nấm đùi gà & đậu hũ' },
+      { tag: 'miến', desc: 'Miến dong nấu nấm đông cô, đậu hũ non và rau cải xanh' },
+      { tag: 'bánh mì', desc: 'Bánh mì nguyên cám áp chảo bơ đậu phộng hoặc kẹp nấm đùi gà nướng' },
+    ];
+
+    const breakfastStylesMeat = [
+      { tag: 'phở', desc: 'Phở gạo lứt ức gà xé hoặc Phở bò thăn nạc tái nước dùng thanh ngọt không váng mỡ' },
+      { tag: 'bún', desc: 'Bún gạo lứt cá lóc / thịt bò nạc / ức gà viên mọc nấm hương' },
+      { tag: 'cháo', desc: 'Cháo yến mạch hoặc Cháo gạo lứt nấu thịt thăn băm, trứng gà & nấm rơm' },
+      { tag: 'khoai lang', desc: 'Khoai lang mật hấp + Trứng gà lòng đào + Sữa tươi / Sữa đậu nành không đường' },
+      { tag: 'miến', desc: 'Miến dong ức gà nấm hương hoặc Hủ tiếu thịt thăn nạc thanh mát' },
+      { tag: 'cơm cuộn', desc: 'Cơm cuộn rong biển gạo lứt nhân ức gà, trứng tráng mỏng và cà rốt dưa leo' },
+      { tag: 'sữa chua', desc: 'Sữa chua Hy Lạp trộn hạt granola, chuối chín và 2 quả trứng gà luộc' },
+      { tag: 'bánh cuốn', desc: 'Bánh ướt / Bánh cuốn gạo lứt nhân thịt nạc băm mộc nhĩ kèm chả ức gà' },
+      { tag: 'bánh mì', desc: 'Bánh mì đen / nguyên cám kẹp thăn bò nướng hoặc ức gà áp chảo & trứng' },
+    ];
+
+    const lunchDinnerStylesVeg = [
+      { tag: 'cơm lứt đậu hũ', desc: 'Cơm gạo lứt + Đậu hũ non sốt nấm đông cô / nấm đùi gà + Canh rau thanh mát' },
+      { tag: 'bún trộn chay', desc: 'Bún gạo lứt trộn bò lát chay / đậu hũ chiên sả ớt & rau sống tổng hợp' },
+      { tag: 'cà ri chay', desc: 'Cà ri đậu gà khoai lang nấu sữa hạt / nước cốt dừa nhẹ ăn kèm cơm lứt' },
+      { tag: 'miến xào chay', desc: 'Miến dong hoặc Phở gạo lứt áp chảo xào nấm thập cẩm, đậu hũ & cải thìa' },
+      { tag: 'cơm trộn chay', desc: 'Cơm trộn Hàn Quốc Bibimbap chay với nấm hương, đậu hũ áp chảo, giá đỗ & cải bó xôi' },
+      { tag: 'đậu hũ kho', desc: 'Chả lụa chay / Đậu hũ kho tiêu nấm rơm đậm đà ăn kèm cơm gạo lứt & bông cải luộc' },
+      { tag: 'canh rong biển', desc: 'Canh rong biển đậu hũ non nấm kim châm + Đậu cove xào nấm đùi gà' },
+    ];
+
+    const lunchDinnerStylesMeat = [
+      { tag: 'ức gà áp chảo', desc: 'Ức gà áp chảo sốt tiêu đen / sốt chanh dây / sốt teriyaki kèm cơm gạo lứt & bông cải xanh' },
+      { tag: 'cá áp chảo', desc: 'Cá hồi hoặc Cá ba sa / Cá diêu hồng phi lê áp chảo măng tây & khoai lang mật' },
+      { tag: 'bò xào', desc: 'Thịt thăn bò nạc xào cần tây / bông cải xanh / ớt chuông kèm cơm gạo lứt' },
+      { tag: 'cơm trộn', desc: 'Cơm trộn Hàn Quốc Bibimbap bò thăn & trứng lòng đào hoặc Cơm gà nướng mật ong' },
+      { tag: 'bún trộn', desc: 'Bún gạo lứt trộn thịt bò nướng sả / ức gà nướng & rau thơm thanh mát' },
+      { tag: 'gỏi cuốn', desc: 'Gỏi cuốn bánh tráng gạo lứt nhân thịt thăn, ức gà/tôm và rau sống chấm sốt healthy' },
+      { tag: 'trứng cuộn', desc: 'Trứng gà cuộn ức gà nấm kim châm + Canh bí đỏ thịt băm thanh ngọt' },
+      { tag: 'thịt heo thăn', desc: 'Thăn heo nạc rim tiêu / áp chảo sả ớt + Canh rau ngót / canh mồng tơi & cơm lứt' },
+    ];
+
+    const stylePool = params.mealType === 'breakfast'
+      ? (params.isVegetarian ? breakfastStylesVeg : breakfastStylesMeat)
+      : (params.isVegetarian ? lunchDinnerStylesVeg : lunchDinnerStylesMeat);
+
+    const eligibleStyles = stylePool.filter((s) => !currentLower.includes(s.tag));
+    const chosenStyle = (eligibleStyles.length > 0 ? eligibleStyles : stylePool)[
+      Math.floor(Math.random() * (eligibleStyles.length > 0 ? eligibleStyles.length : stylePool.length))
+    ];
+
+    const allExcluded = Array.from(
+      new Set([params.currentMealName, ...(params.excludedMealNames || [])].filter(Boolean))
+    );
+
     const vegConstraint = params.isVegetarian
       ? '🌱 BẮT BUỘC 100% LÀ MÓN CHAY (VEGETARIAN) GIÀU ĐẠM THỰC VẬT: TUYỆT ĐỐI CẤM thịt, cá, tôm, mực, hải sản, nước mắm mặn. Nguồn đạm từ đậu hũ, nấm đùi gà/nấm hương, đậu gà, đậu cove, tempeh, yến mạch, hoặc trứng/sữa.'
-      : 'Thực đơn mặn giàu protein chất lượng cao cho gymer (ức gà, cá, thịt bò nạc, trứng...).';
+      : 'Thực đơn mặn giàu protein chất lượng cao cho gymer (ức gà, cá hồi, cá ba sa, thịt bò thăn, thịt heo thăn, trứng...).';
     const allergyConstraint = params.allergies && params.allergies.length > 0
       ? `🚫 TUYỆT ĐỐI CẤM CHẤT DỊ ỨNG SAU: ${params.allergies.join(', ')}`
       : 'Không có dị ứng đặc biệt.';
+    const dislikeConstraint = params.dislikes && params.dislikes.length > 0
+      ? `⚠️ Tránh nguyên liệu không thích: ${params.dislikes.join(', ')}`
+      : '';
+    const forbiddenBaseText = forbiddenBaseKeywords.length > 0
+      ? `🚫 CẤM LẶP LẠI NHÓM MÓN CŨ: Món cũ đã là "${params.currentMealName}", vì vậy TUYỆT ĐỐI KHÔNG ĐƯỢC gợi ý món có chữ [${forbiddenBaseKeywords.join(', ')}]!`
+      : '';
 
-    const prompt = `Bạn là Chuyên gia Dinh dưỡng Thể hình và Đầu bếp Gym của SmartMealVN.
-Hãy đổi sang 1 món ăn mới khác với món hiện tại ("${params.currentMealName || 'món cũ'}") cho ${mealLabel}.
-YÊU CẦU:
+    const prompt = `Bạn là Chuyên gia Dinh dưỡng Thể hình và Đầu bếp Gym của SmartMealVN (Random Seed: ${Date.now()}-${Math.random().toString(36).slice(2, 7)}).
+Hãy thiết kế 1 món ăn HOÀN TOÀN MỚI cho ${mealLabel} theo đúng chủ đề bắt buộc sau:
+🎯 CHỦ ĐỀ MÓN BẮT BUỘC LẦN NÀY: ${chosenStyle.desc}
+
+YÊU CẦU NGHIÊM NGẶT:
 1. ${vegConstraint}
 2. ${allergyConstraint}
-3. Mục tiêu thể hình: ${params.goal || 'Tăng cơ giảm mỡ'}
-4. Ngân sách hợp lý sinh viên/dân văn phòng: dưới ${params.budgetMax ? params.budgetMax.toLocaleString('vi-VN') + 'đ' : '45.000đ'}.
-5. Phải có ĐẦY ĐỦ danh sách nguyên liệu định lượng và CÁC BƯỚC NẤU CHI TIẾT từng bước (Bước 1, Bước 2, Bước 3...).
+${dislikeConstraint ? `3. ${dislikeConstraint}` : ''}
+4. ${forbiddenBaseText}
+5. TUYỆT ĐỐI KHÔNG TRÙNG với bất kỳ món nào trong danh sách đã xuất hiện sau: [${allExcluded.join(' | ')}].
+6. Mục tiêu thể hình: ${params.goal || 'Tăng cơ giảm mỡ'} | Ngân sách: dưới ${params.budgetMax ? Math.max(25000, Math.round(params.budgetMax)).toLocaleString('vi-VN') + 'đ' : '45.000đ'}.
+7. Phải có mô tả món ăn hấp dẫn, 4-5 nguyên liệu định lượng rõ ràng từng gram/quả/ml và 4 bước chế biến chi tiết (Bước 1, Bước 2, Bước 3, Bước 4) chuẩn giao diện Kho Món Ăn.
 
-BẮT BUỘC TRẢ VỀ DUY NHẤT 1 ĐỐI TƯỢNG JSON (KHÔNG VIẾT CHỮ GIẢI THÍCH, KHÔNG BỌC TRONG MARKDOWN):
+BẮT BUỘC TRẢ VỀ DUY NHẤT 1 ĐỐI TƯỢNG JSON (KHÔNG VIẾT CHỮ GIẢI THÍCH, KHÔNG BỌC MARKDOWN):
 {
-  "name": "Tên món ăn mới chuẩn Việt",
+  "name": "Tên món ăn mới hấp dẫn (KHÔNG trùng món cũ)",
+  "description": "Mô tả ngắn 1-2 câu về giá trị dinh dưỡng và hương vị đặc trưng của món ăn",
   "cuisineLabel": "🇻🇳 Việt Nam",
   "mealTypeLabel": "${mealLabel}",
-  "calories": 480,
-  "protein": 38,
-  "carbs": 52,
-  "fat": 12,
-  "cost": 26000,
+  "calories": 460,
+  "protein": 36,
+  "carbs": 48,
+  "fat": 11,
+  "cost": 28000,
   "cookingTimeMinutes": 15,
-  "difficulty": "Dễ",
-  "bestStore": "Bách Hóa Xanh hoặc Chợ Dân Sinh",
+  "difficulty": "Dễ nấu",
+  "bestStore": "Bách Hóa Xanh",
   "isVegetarian": ${params.isVegetarian ? 'true' : 'false'},
   "ingredients": [
-    { "name": "Tên nguyên liệu 1", "amount": "200", "unit": "g", "notes": "Sơ chế sạch" },
-    { "name": "Tên nguyên liệu 2", "amount": "1", "unit": "bìa", "notes": "Cắt lát vừa ăn" }
+    { "name": "Tên nguyên liệu chính 1", "amount": "180", "unit": "g", "notes": "Sơ chế sạch, thái vừa ăn" },
+    { "name": "Tên nguyên liệu 2", "amount": "120", "unit": "g", "notes": "Giàu chất xơ & vitamin" },
+    { "name": "Tên nguyên liệu 3", "amount": "80", "unit": "g", "notes": "Tinh bột hấp thu chậm" },
+    { "name": "Gia vị tự nhiên (dầu oliu, tiêu đen, muối hồng)", "amount": "10", "unit": "g", "notes": "Nêm thanh đạm chuẩn Gym" }
   ],
-  "instructions": "Bước 1: Sơ chế sạch sẽ các nguyên liệu...\\nBước 2: Cho nguyên liệu vào chảo áp chảo lửa vừa...\\nBước 3: Nêm nếm gia vị vừa ăn, dùng nóng kèm cơm lứt."
+  "instructions": "Bước 1: Sơ chế sạch các nguyên liệu tươi, thấm khô và ướp gia vị trong 8-10 phút.\\nBước 2: Làm nóng nồi hoặc chảo chống dính ở lửa vừa, chế biến nguyên liệu đạm chín tới để giữ độ mềm ngọt.\\nBước 3: Kết hợp rau củ và tinh bột phức hợp, nêm nếm thanh đạm ít muối.\\nBước 4: Trình bày món ăn ra đĩa/tô, rắc thêm tiêu hoặc rau thơm và thưởng thức ngay khi còn nóng."
 }`;
 
     try {
@@ -545,7 +633,7 @@ BẮT BUỘC TRẢ VỀ DUY NHẤT 1 ĐỐI TƯỢNG JSON (KHÔNG VIẾT CHỮ G
           method: 'POST',
           body: JSON.stringify({ message: prompt }),
         });
-        if (res && res.success && res.reply && !res.reply.includes('Chưa cấu hình GEMINI_API_KEY')) {
+        if (res && res.success && res.reply && !res.reply.includes('Chưa cấu hình GEMINI_API_KEY') && !res.reply.includes('⚠️ Lỗi kết nối')) {
           rawText = res.reply;
         } else {
           rawText = await callDirectGemini(prompt);
@@ -561,33 +649,107 @@ BẮT BUỘC TRẢ VỀ DUY NHẤT 1 ĐỐI TƯỢNG JSON (KHÔNG VIẾT CHỮ G
         if (start !== -1 && end !== -1) {
           const parsed = JSON.parse(cleaned.substring(start, end + 1));
           if (parsed && parsed.name) {
-            return {
-              name: parsed.name as string,
-              cuisineLabel: (parsed.cuisineLabel || '🇻🇳 Việt Nam') as string,
-              mealTypeLabel: (parsed.mealTypeLabel || mealLabel) as string,
-              calories: Number(parsed.calories || 450),
-              protein: Number(parsed.protein || 35),
-              carbs: Number(parsed.carbs || 50),
-              fat: Number(parsed.fat || 12),
-              cost: Number(parsed.cost || 25000),
-              cookingTimeMinutes: Number(parsed.cookingTimeMinutes || 15),
-              difficulty: (parsed.difficulty || 'Dễ') as string,
-              bestStore: (parsed.bestStore || (params.isVegetarian ? 'Chợ Dân Sinh' : 'Bách Hóa Xanh')) as string,
-              isVegetarian: Boolean(parsed.isVegetarian ?? params.isVegetarian),
-              allergenWarning: parsed.allergenWarning as string | undefined,
-              ingredients: Array.isArray(parsed.ingredients) && parsed.ingredients.length > 0
-                ? parsed.ingredients
-                : [
-                  { name: 'Nguyên liệu chính theo công thức', amount: 'Đủ 1 phần', unit: 'phần', notes: 'Sơ chế sạch trước khi nấu' },
-                  { name: 'Gia vị chuẩn SmartMeal (tiêu, muối hồng, dầu olive)', amount: 'vừa đủ', unit: 'nhúm', notes: 'Gia giảm theo khẩu vị' },
-                ],
-              instructions: (parsed.instructions || 'Bước 1: Sơ chế nguyên liệu sạch sẽ.\\nBước 2: Chế biến theo phương pháp Clean/Gym trong 15 phút.\\nBước 3: Thưởng thức nóng.') as string,
-            };
+            const newNameLower = String(parsed.name).toLowerCase().trim();
+            // Kiểm tra hậu kiểm: Nếu AI vẫn cố tình trả về món trùng tên hoặc dính từ khóa cấm (VD: bánh mì), từ chối để lấy món ngẫu nhiên khác hoàn toàn từ kho!
+            const isDuplicate = allExcluded.some((ex) => ex && ex.toLowerCase().trim() === newNameLower);
+            const violatedForbiddenBase = forbiddenBaseKeywords.some((kw) => newNameLower.includes(kw.toLowerCase()));
+
+            if (!isDuplicate && !violatedForbiddenBase) {
+              return {
+                name: parsed.name as string,
+                description: (parsed.description || `Công thức ${mealLabel} do SmartMeal AI thiết kế riêng, cân bằng ${parsed.calories || 450} kcal và ${parsed.protein || 35}g Protein.`) as string,
+                cuisineLabel: (parsed.cuisineLabel || '🇻🇳 Việt Nam') as string,
+                mealTypeLabel: (parsed.mealTypeLabel || mealLabel) as string,
+                calories: Number(parsed.calories || 450),
+                protein: Number(parsed.protein || 35),
+                carbs: Number(parsed.carbs || 50),
+                fat: Number(parsed.fat || 12),
+                cost: Number(parsed.cost || 26000),
+                cookingTimeMinutes: Number(parsed.cookingTimeMinutes || 15),
+                difficulty: (parsed.difficulty || 'Dễ nấu') as string,
+                bestStore: (parsed.bestStore || (params.isVegetarian ? 'Chợ Dân Sinh' : 'Bách Hóa Xanh')) as string,
+                isVegetarian: Boolean(parsed.isVegetarian ?? params.isVegetarian),
+                allergenWarning: parsed.allergenWarning as string | undefined,
+                ingredients: Array.isArray(parsed.ingredients) && parsed.ingredients.length > 0
+                  ? parsed.ingredients
+                  : [
+                    { name: 'Nguyên liệu chính theo công thức', amount: '180', unit: 'g', notes: 'Sơ chế sạch trước khi nấu' },
+                    { name: 'Rau củ tươi theo mùa', amount: '120', unit: 'g', notes: 'Bổ sung chất xơ' },
+                    { name: 'Gia vị chuẩn SmartMeal (tiêu, muối hồng, dầu olive)', amount: '10', unit: 'g', notes: 'Gia giảm theo khẩu vị' },
+                  ],
+                instructions: (parsed.instructions || 'Bước 1: Sơ chế nguyên liệu sạch sẽ.\nBước 2: Chế biến theo phương pháp Clean/Gym trong 15 phút.\nBước 3: Thưởng thức nóng.') as string,
+              };
+            }
           }
         }
       }
     } catch (err) {
       console.warn('AI single meal swap generation encountered error, will use curated pool:', err);
+    }
+    return null;
+  },
+
+  // Yêu cầu AI chi tiết hóa hoặc biến tấu công thức nấu ăn cho 1 món bất kỳ ngay trong Modal Nấu
+  generateDetailedRecipeForDish: async (params: {
+    dishName: string;
+    mealTypeLabel?: string;
+    isVegetarian?: boolean;
+    calories?: number;
+    protein?: number;
+    allergies?: string[];
+    customNote?: string;
+  }) => {
+    const allergyText = params.allergies && params.allergies.length > 0
+      ? `🚫 TUYỆT ĐỐI KHÔNG DÙNG NGUYÊN LIỆU DỊ ỨNG: ${params.allergies.join(', ')}.`
+      : '';
+    const prompt = `Bạn là Đầu bếp Dinh dưỡng Thể hình SmartMealVN.
+Hãy viết CÔNG THỨC NẤU ĂN CHI TIẾT chuẩn định lượng cho món: "${params.dishName}" (${params.mealTypeLabel || 'Bữa ăn'}, ${params.isVegetarian ? 'Món Chay' : 'Món Mặn'}, ~${params.calories || 480} kcal, ${params.protein || 36}g Protein).
+${allergyText}
+${params.customNote ? `Yêu cầu điều chỉnh thêm: ${params.customNote}` : ''}
+
+BẮT BUỘC TRẢ VỀ DUY NHẤT 1 JSON OBJECT (KHÔNG MARKDOWN, KHÔNG GIẢI THÍCH):
+{
+  "description": "Mô tả hấp dẫn 1-2 câu về hương vị và lợi ích dinh dưỡng thể hình của món ăn",
+  "cookingTimeMinutes": 18,
+  "difficulty": "Dễ nấu",
+  "bestStore": "${params.isVegetarian ? 'Chợ Dân Sinh' : 'Bách Hóa Xanh'}",
+  "carbs": 50,
+  "fat": 12,
+  "ingredients": [
+    { "name": "Nguyên liệu 1", "amount": "180", "unit": "g", "notes": "Hướng dẫn sơ chế nhanh" },
+    { "name": "Nguyên liệu 2", "amount": "120", "unit": "g", "notes": "Hướng dẫn sơ chế nhanh" },
+    { "name": "Nguyên liệu 3", "amount": "80", "unit": "g", "notes": "Tinh bột / Rau củ đi kèm" },
+    { "name": "Gia vị chuẩn Eat Clean", "amount": "10", "unit": "g", "notes": "Nêm thanh đạm giữ vị ngọt tự nhiên" }
+  ],
+  "instructions": "Bước 1: Sơ chế và ướp nguyên liệu chi tiết...\\nBước 2: Kỹ thuật canh lửa và chế biến...\\nBước 3: Kết hợp các thành phần và nêm nếm...\\nBước 4: Trình bày ra đĩa và mẹo thưởng thức đạt hiệu quả dinh dưỡng cao nhất."
+}`;
+
+    try {
+      let rawText = '';
+      try {
+        const res = await fetchApi<{ success: boolean; reply: string }>('/ai/chat', {
+          method: 'POST',
+          body: JSON.stringify({ message: prompt }),
+        });
+        if (res && res.success && res.reply && !res.reply.includes('Chưa cấu hình GEMINI_API_KEY') && !res.reply.includes('⚠️ Lỗi kết nối')) {
+          rawText = res.reply;
+        } else {
+          rawText = await callDirectGemini(prompt);
+        }
+      } catch {
+        rawText = await callDirectGemini(prompt);
+      }
+
+      if (rawText) {
+        const cleaned = rawText.replace(/```json/gi, '').replace(/```/g, '').trim();
+        const start = cleaned.indexOf('{');
+        const end = cleaned.lastIndexOf('}');
+        if (start !== -1 && end !== -1) {
+          return JSON.parse(cleaned.substring(start, end + 1));
+        }
+      }
+    } catch (e) {
+      console.warn('generateDetailedRecipeForDish error:', e);
     }
     return null;
   },

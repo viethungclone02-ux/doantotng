@@ -90,175 +90,10 @@ const DIFFICULTY_LABELS: Record<string, string> = {
   'Khó': 'Cầu kỳ',
 };
 
-// Kho công thức dự phòng phong phú khi chưa kết nối API
-const FALLBACK_USER_RECIPES: UserRecipeItem[] = [
-  {
-    id: '1',
-    code: 'REC001',
-    name: 'Ức Gà Áp Chảo Sốt Tiêu Đen & Cơm Gạo Lứt',
-    description: 'Món ăn chuẩn Gym kinh điển: ức gà mềm mọng không khô, giàu đạm nạc kết hợp tinh bột hấp thu chậm từ gạo lứt và chất xơ từ bông cải xanh.',
-    cuisine: 'Vietnam',
-    cuisineLabel: '🇻🇳 Việt Nam',
-    mealType: 'Lunch',
-    mealTypeLabel: 'Bữa Trưa',
-    calories: 480,
-    protein: 42,
-    carbs: 52,
-    fat: 9,
-    cost: 38000,
-    bestStore: 'Bách Hóa Xanh',
-    isVegetarian: false,
-    cookingTimeMinutes: 20,
-    difficulty: 'Dễ nấu',
-    instructions:
-      'Bước 1: Ức gà rửa sạch với nước muối loãng, thấm khô rồi khứa nhẹ bề mặt. Ướp với 1 thìa nước tương, tiêu đen xay, tỏi băm và 1 thìa dầu oliu trong 10 phút.\nBước 2: Bông cải xanh cắt miếng vừa ăn, chần qua nước sôi có chút muối trong 2 phút rồi vớt ra ngâm nước mát để giữ độ giòn xanh.\nBước 3: Làm nóng chảo chống dính ở lửa vừa, áp chảo ức gà mỗi mặt 4-5 phút đến khi vàng xém cạnh và chín mềm bên trong.\nBước 4: Thái lát ức gà, xếp lên đĩa cùng cơm gạo lứt nóng và bông cải xanh, rưới thêm sốt tiêu đen và thưởng thức.',
-    ingredients: [
-      { name: 'Ức gà phi lê tươi CP', amount: 200, unit: 'g', notes: 'Lọc bỏ mỡ thừa, khứa nhẹ' },
-      { name: 'Gạo lứt huyết rồng', amount: 80, unit: 'g', notes: 'Nấu chín mềm' },
-      { name: 'Bông cải xanh (Súp lơ)', amount: 120, unit: 'g', notes: 'Cắt miếng vừa ăn' },
-      { name: 'Dầu oliu nguyên chất', amount: 5, unit: 'ml', notes: 'Áp chảo chống dính' },
-      { name: 'Tiêu đen xay & Tỏi băm', amount: 10, unit: 'g', notes: 'Làm sốt ướp thơm' },
-    ],
-  },
-  {
-    id: '2',
-    code: 'REC002',
-    name: 'Cá Hồi Áp Chảo Măng Tây & Khoai Lang Mật',
-    description: 'Nguồn Omega-3 và Protein tinh khiết từ cá hồi Na Uy kết hợp khoai lang mật nướng thơm bùi, giúp phục hồi cơ bắp và tốt cho tim mạch.',
-    cuisine: 'Western',
-    cuisineLabel: '🇺🇸 Âu - Mỹ',
-    mealType: 'Dinner',
-    mealTypeLabel: 'Bữa Tối',
-    calories: 510,
-    protein: 36,
-    carbs: 44,
-    fat: 18,
-    cost: 68000,
-    bestStore: 'WinMart+',
-    isVegetarian: false,
-    cookingTimeMinutes: 18,
-    difficulty: 'Dễ nấu',
-    instructions:
-      'Bước 1: Cá hồi thấm khô bằng giấy ăn, rắc chút muối hồng và tiêu đen lên hai mặt. Khoai lang mật rửa sạch, cắt khoanh dày 1.5cm rồi hấp chín.\nBước 2: Măng tây bỏ phần gốc già, rửa sạch để ráo.\nBước 3: Áp chảo phần da cá hồi xuống trước ở lửa vừa trong 4 phút cho da giòn rụm, sau đó lật mặt áp thêm 3 phút cho cá chín hồng bên trong.\nBước 4: Dùng chính chảo đó đảo nhanh măng tây với 1 tép tỏi đập dập trong 2 phút. Bày cá hồi, khoai lang và măng tây ra đĩa, vắt thêm chút cốt chanh vàng.',
-    ingredients: [
-      { name: 'Cá hồi phi lê tươi', amount: 160, unit: 'g', notes: 'Giữ nguyên da để áp chảo giòn' },
-      { name: 'Khoai lang mật Đà Lạt', amount: 150, unit: 'g', notes: 'Hấp hoặc nướng' },
-      { name: 'Măng tây xanh non', amount: 100, unit: 'g', notes: 'Cắt bỏ gốc già' },
-      { name: 'Chanh vàng & Muối hồng', amount: 15, unit: 'g', notes: 'Khử tanh, tăng vị thanh' },
-    ],
-  },
-  {
-    id: '3',
-    code: 'REC003',
-    name: 'Đậu Hũ Non Sốt Nấm Đông Cô & Cải Thìa (Thuần Chay)',
-    description: 'Món chay thanh đạm nhưng giàu đạm thực vật từ đậu hũ non và nấm đông cô tươi, ít calo, cực kỳ nhẹ bụng cho bữa tối hoặc ngày ăn chay.',
-    cuisine: 'Vietnam',
-    cuisineLabel: '🇻🇳 Việt Nam',
-    mealType: 'Dinner',
-    mealTypeLabel: 'Bữa Tối',
-    calories: 320,
-    protein: 22,
-    carbs: 34,
-    fat: 10,
-    cost: 28000,
-    bestStore: 'Chợ Dân Sinh',
-    isVegetarian: true,
-    cookingTimeMinutes: 15,
-    difficulty: 'Dễ nấu',
-    instructions:
-      'Bước 1: Đậu hũ non cắt khối vuông vừa ăn. Nấm đông cô tươi ngâm rửa sạch, khứa chữ thập trên mũ nấm. Cải thìa chẻ đôi, rửa sạch.\nBước 2: Chần cải thìa trong nước sôi 1 phút rồi xếp viền quanh đĩa.\nBước 3: Phi thơm hành boa-rô với 1 thìa dầu thực vật, cho nấm đông cô vào xào săn cùng 1.5 thìa dầu hào chay và nước tương.\nBước 4: Thả nhẹ đậu hũ non vào om nhỏ lửa 4 phút cho thấm vị, pha 1 thìa bột năng với nước lọc rưới vào tạo độ sánh bóng rồi trút lên đĩa cải thìa.',
-    ingredients: [
-      { name: 'Đậu hũ non hộp', amount: 250, unit: 'g', notes: 'Cắt khối vuông nhẹ tay' },
-      { name: 'Nấm đông cô tươi', amount: 100, unit: 'g', notes: 'Cắt bỏ chân nấm' },
-      { name: 'Cải thìa tươi xanh', amount: 150, unit: 'g', notes: 'Chần sơ giữ màu xanh' },
-      { name: 'Dầu hào chay & Nước tương', amount: 20, unit: 'ml', notes: 'Nêm vừa ăn' },
-    ],
-  },
-  {
-    id: '4',
-    code: 'REC004',
-    name: 'Gỏi Cuốn Tôm Thịt Sốt Bơ Đậu Phộng Healthy',
-    description: 'Món cuốn thanh mát đặc trưng Việt Nam được biến tấu với bánh tráng gạo lứt, nhiều rau xanh, tôm tươi và thịt nạc giàu protein.',
-    cuisine: 'Vietnam',
-    cuisineLabel: '🇻🇳 Việt Nam',
-    mealType: 'Lunch',
-    mealTypeLabel: 'Bữa Trưa',
-    calories: 410,
-    protein: 34,
-    carbs: 46,
-    fat: 11,
-    cost: 42000,
-    bestStore: 'Chợ Dân Sinh',
-    isVegetarian: false,
-    allergenWarning: 'Tôm, Đậu phộng',
-    cookingTimeMinutes: 20,
-    difficulty: 'Dễ nấu',
-    instructions:
-      'Bước 1: Rau xà lách, rau thơm ngâm rửa sạch, vẩy ráo nước. Hẹ lá rửa sạch cắt khúc.\nBước 2: Đun sôi nước với lát gừng, luộc chín tôm sú và thịt heo nạc trong 8 phút, vớt ra ngâm nước đá lạnh để tôm giòn đỏ đẹp.\nBước 3: Tôm bóc vỏ chẻ đôi, thịt thái lát mỏng. Pha sốt chấm: 2 thìa bơ đậu phộng + 1 thìa tương đen + nước ấm khuấy sánh mịn.\nBước 4: Làm mềm bánh tráng gạo lứt, xếp rau sống, bún tươi, thịt và tôm vào cuộn chặt tay. Chấm cùng sốt bơ đậu phộng.',
-    ingredients: [
-      { name: 'Tôm sú tươi', amount: 120, unit: 'g', notes: 'Luộc chín bóc vỏ' },
-      { name: 'Thịt heo thăn nạc', amount: 80, unit: 'g', notes: 'Luộc chín thái mỏng' },
-      { name: 'Bánh tráng gạo lứt', amount: 6, unit: 'lát', notes: 'Thấm nhẹ nước ấm' },
-      { name: 'Bún tươi & Rau sống tổng hợp', amount: 180, unit: 'g', notes: 'Xà lách, húng quế, hẹ lá' },
-      { name: 'Bơ đậu phộng nguyên chất', amount: 25, unit: 'g', notes: 'Pha sốt chấm' },
-    ],
-  },
-  {
-    id: '5',
-    code: 'REC005',
-    name: 'Yến Mạch Ngâm Sữa Chua Hy Lạp & Trái Cây (Overnight Oats)',
-    description: 'Bữa sáng chuẩn Healthy không cần nấu nướng: giàu chất xơ hòa tan Beta-Glucan, lợi khuẩn Probiotics và đạm từ sữa chua Hy Lạp.',
-    cuisine: 'Western',
-    cuisineLabel: '🇺🇸 Âu - Mỹ',
-    mealType: 'Breakfast',
-    mealTypeLabel: 'Bữa Sáng',
-    calories: 360,
-    protein: 24,
-    carbs: 48,
-    fat: 8,
-    cost: 32000,
-    bestStore: 'Bách Hóa Xanh',
-    isVegetarian: true,
-    cookingTimeMinutes: 5,
-    difficulty: 'Dễ nấu',
-    instructions:
-      'Bước 1: Cho yến mạch cán dẹt và hạt chia vào hũ thủy tinh, rót sữa tươi không đường hoặc sữa hạt vào khuấy đều.\nBước 2: Thêm sữa chua Hy Lạp đặc lên trên, trộn nhẹ tay để tạo độ kem sánh mịn.\nBước 3: Đậy kín nắp để ngăn mát tủ lạnh ít nhất 2 giờ (hoặc để qua đêm). Khi ăn cắt chuối chín, dâu tây hoặc việt quất lên mặt và thưởng thức lạnh.',
-    ingredients: [
-      { name: 'Yến mạch cán dẹt (Rolled Oats)', amount: 60, unit: 'g', notes: 'Chọn loại cán dẹt nguyên cám' },
-      { name: 'Sữa chua Hy Lạp không đường', amount: 120, unit: 'g', notes: 'Giàu đạm gấp đôi sữa chua thường' },
-      { name: 'Chuối chín & Quả mọng', amount: 100, unit: 'g', notes: 'Cắt lát trang trí tạo ngọt tự nhiên' },
-      { name: 'Hạt chia & Hạnh nhân lát', amount: 15, unit: 'g', notes: 'Bổ sung Omega-3' },
-    ],
-  },
-  {
-    id: '6',
-    code: 'REC006',
-    name: 'Cơm Trộn Hàn Quốc Bibimbap Bò Thăn & Trứng Lòng Đào',
-    description: 'Sự cân bằng hoàn hảo giữa 5 sắc màu rau củ, thịt bò thăn nạc giàu sắt và kẽm cùng trứng ốp la lòng đào béo ngậy.',
-    cuisine: 'Korea',
-    cuisineLabel: '🇰🇷 Hàn Quốc',
-    mealType: 'Lunch',
-    mealTypeLabel: 'Bữa Trưa',
-    calories: 520,
-    protein: 38,
-    carbs: 58,
-    fat: 14,
-    cost: 49000,
-    bestStore: 'WinMart+',
-    isVegetarian: false,
-    cookingTimeMinutes: 25,
-    difficulty: 'Trung bình',
-    instructions:
-      'Bước 1: Thịt bò thăn thái mỏng, ướp với 1 thìa nước tương, dầu mè, tỏi băm trong 10 phút rồi xào nhanh trên lửa lớn 2 phút.\nBước 2: Cà rốt, bí ngòi thái sợi, giá đỗ và cải bó xôi chần chín tới rồi trộn nhẹ với chút muối và dầu mè.\nBước 3: Ốp la 1 quả trứng gà trên chảo chống dính để giữ lòng đào béo mịn.\nBước 4: Cho cơm gạo lứt vào tô, xếp đều các loại rau củ và thịt bò xung quanh, đặt trứng lòng đào ở giữa, thêm 1 thìa tương ớt Gochujang giảm đường rồi trộn đều.',
-    ingredients: [
-      { name: 'Thịt bò thăn nội', amount: 140, unit: 'g', notes: 'Thái lát mỏng, xào lửa lớn' },
-      { name: 'Trứng gà tươi', amount: 1, unit: 'quả', notes: 'Ốp la lòng đào' },
-      { name: 'Cơm gạo lứt dẻo', amount: 120, unit: 'g', notes: 'Cơm nóng' },
-      { name: 'Cải bó xôi, Cà rốt, Giá đỗ, Nấm', amount: 160, unit: 'g', notes: 'Chần sơ từng loại' },
-      { name: 'Tương ớt Hàn Quốc Gochujang', amount: 15, unit: 'g', notes: 'Pha thêm chút nước lọc và dầu mè' },
-    ],
-  },
-];
+import { UNIFIED_RECIPES } from '../../data/unifiedRecipes';
+
+// Kho công thức dinh dưỡng chuẩn 100% dữ liệu thật đồng bộ toàn hệ thống
+export const FALLBACK_USER_RECIPES: UserRecipeItem[] = UNIFIED_RECIPES as unknown as UserRecipeItem[];
 
 export const RecipeDetailView: React.FC = () => {
   const { userProfile, currentUser, pantrySummary, todayNutrition, markMealCooked, formatVND } = useApp();
@@ -299,7 +134,7 @@ export const RecipeDetailView: React.FC = () => {
     try {
       const saved = localStorage.getItem(favStorageKey);
       if (saved) return JSON.parse(saved);
-    } catch {}
+    } catch { }
     return [];
   });
 
@@ -327,7 +162,7 @@ export const RecipeDetailView: React.FC = () => {
       const next = exists ? prev.filter((item) => item !== codeOrId) : [...prev, codeOrId];
       try {
         localStorage.setItem(favStorageKey, JSON.stringify(next));
-      } catch {}
+      } catch { }
       showToast(exists ? `Đã bỏ "${name}" khỏi Sổ tay yêu thích` : `❤️ Đã lưu "${name}" vào Sổ tay món yêu thích!`);
       return next;
     });
@@ -405,7 +240,7 @@ export const RecipeDetailView: React.FC = () => {
                   notes: r.notes || r.Notes || '',
                 }));
               }
-            } catch {}
+            } catch { }
           }
 
           if (parsedIngredients.length === 0) {
@@ -442,7 +277,74 @@ export const RecipeDetailView: React.FC = () => {
           };
         });
 
-        setRecipes(mapped);
+        // Gộp thêm các món do AI tạo trong Thực Đơn Dinh Dưỡng để đồng bộ 2 chiều với Kho Món Ăn
+        let aiCreated: UserRecipeItem[] = [];
+        try {
+          const aiSaved = localStorage.getItem(getUserStorageKey(currentUser?.userId, 'ai_created_recipes'));
+          if (aiSaved) {
+            const parsed = JSON.parse(aiSaved);
+            if (Array.isArray(parsed)) {
+              aiCreated = parsed.map((m: any, idx: number) => ({
+                id: String(m.id || `ai-wh-${idx}`),
+                code: m.code || `AI_${idx + 1}`,
+                name: m.name,
+                description: m.description || `Công thức do SmartMeal AI sáng tạo riêng cho bạn (${m.calories} kcal, ${m.protein}g Đạm).`,
+                cuisine: 'Vietnam',
+                cuisineLabel: m.cuisineLabel || '🇻🇳 Việt Nam',
+                mealType: m.mealTypeLabel === 'Bữa Sáng' ? 'Breakfast' : m.mealTypeLabel === 'Bữa Tối' ? 'Dinner' : 'Lunch',
+                mealTypeLabel: m.mealTypeLabel || 'Bữa Trưa',
+                calories: Number(m.calories || 450),
+                protein: Number(m.protein || 35),
+                carbs: Number(m.carbs || 50),
+                fat: Number(m.fat || 12),
+                cost: Number(m.cost || 28000),
+                bestStore: m.bestStore || 'Bách Hóa Xanh',
+                isVegetarian: Boolean(m.isVegetarian),
+                cookingTimeMinutes: Number(m.cookingTimeMinutes || 15),
+                difficulty: m.difficulty || 'Dễ nấu',
+                instructions: m.instructions || 'Bước 1: Sơ chế nguyên liệu sạch sẽ.\nBước 2: Chế biến chín tới.\nBước 3: Dùng nóng.',
+                ingredients: Array.isArray(m.ingredients) ? m.ingredients : [],
+              }));
+            }
+          }
+        } catch { }
+
+        const combinedMap = new Map<string, UserRecipeItem>();
+        // 1. Nạp toàn bộ kho công thức chuẩn đầy đủ nguyên liệu & hướng dẫn nấu
+        FALLBACK_USER_RECIPES.forEach((r) => {
+          combinedMap.set(r.name.toLowerCase().trim(), r);
+        });
+
+        // 2. Hợp nhất dữ liệu thật từ Backend DB nếu có
+        mapped.forEach((r) => {
+          const k = r.name.toLowerCase().trim();
+          const existing = combinedMap.get(k);
+          if (existing) {
+            combinedMap.set(k, {
+              ...existing,
+              id: r.id,
+              code: r.code || existing.code,
+              cost: r.cost || existing.cost,
+              calories: r.calories || existing.calories,
+              protein: r.protein || existing.protein,
+              carbs: r.carbs || existing.carbs,
+              fat: r.fat || existing.fat,
+              bestStore: r.bestStore || existing.bestStore,
+              ingredients: (r.ingredients && r.ingredients.length > 2) ? r.ingredients : existing.ingredients,
+              instructions: (r.instructions && r.instructions.length > 30) ? r.instructions : existing.instructions,
+            });
+          } else {
+            combinedMap.set(k, r);
+          }
+        });
+
+        // 3. Hợp nhất món do AI sáng tạo riêng cho user
+        aiCreated.forEach((r) => {
+          const k = r.name.toLowerCase().trim();
+          if (!combinedMap.has(k)) combinedMap.set(k, r);
+        });
+
+        setRecipes(Array.from(combinedMap.values()));
         setIsSyncedDB(true);
       } else {
         setRecipes(FALLBACK_USER_RECIPES);
@@ -765,11 +667,10 @@ export const RecipeDetailView: React.FC = () => {
                 setHideAllergens((prev) => !prev);
                 setCurrentPage(1);
               }}
-              className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-all flex items-center gap-1.5 cursor-pointer ${
-                hideAllergens
-                  ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
-                  : 'bg-emerald-50/70 hover:bg-emerald-100/70 text-emerald-800 border-emerald-200'
-              }`}
+              className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-all flex items-center gap-1.5 cursor-pointer ${hideAllergens
+                ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
+                : 'bg-emerald-50/70 hover:bg-emerald-100/70 text-emerald-800 border-emerald-200'
+                }`}
             >
               <ShieldCheck className="w-4 h-4" />
               <span>{hideAllergens ? 'Đang ẩn món dị ứng' : 'Ẩn món chứa dị ứng'}</span>
@@ -794,11 +695,10 @@ export const RecipeDetailView: React.FC = () => {
               setActiveQuickFilter('ALL');
               setCurrentPage(1);
             }}
-            className={`p-3.5 rounded-2xl border transition-all cursor-pointer ${
-              activeQuickFilter === 'ALL'
-                ? 'bg-emerald-50/70 border-emerald-300 shadow-2xs'
-                : 'bg-slate-50/70 border-slate-200/80 hover:bg-slate-100/60'
-            }`}
+            className={`p-3.5 rounded-2xl border transition-all cursor-pointer ${activeQuickFilter === 'ALL'
+              ? 'bg-emerald-50/70 border-emerald-300 shadow-2xs'
+              : 'bg-slate-50/70 border-slate-200/80 hover:bg-slate-100/60'
+              }`}
           >
             <div className="text-[11px] font-bold text-slate-500 flex items-center gap-1.5">
               <Utensils className="w-3.5 h-3.5 text-emerald-600" />
@@ -828,11 +728,10 @@ export const RecipeDetailView: React.FC = () => {
               setActiveQuickFilter(activeQuickFilter === 'HIGH_PROTEIN' ? 'ALL' : 'HIGH_PROTEIN');
               setCurrentPage(1);
             }}
-            className={`p-3.5 rounded-2xl border transition-all cursor-pointer ${
-              activeQuickFilter === 'HIGH_PROTEIN'
-                ? 'bg-indigo-50 border-indigo-300 shadow-2xs'
-                : 'bg-slate-50/70 border-slate-200/80 hover:bg-indigo-50/40'
-            }`}
+            className={`p-3.5 rounded-2xl border transition-all cursor-pointer ${activeQuickFilter === 'HIGH_PROTEIN'
+              ? 'bg-indigo-50 border-indigo-300 shadow-2xs'
+              : 'bg-slate-50/70 border-slate-200/80 hover:bg-indigo-50/40'
+              }`}
           >
             <div className="text-[11px] font-bold text-indigo-700 flex items-center gap-1.5">
               <Dumbbell className="w-3.5 h-3.5 text-indigo-600" />
@@ -847,11 +746,10 @@ export const RecipeDetailView: React.FC = () => {
               setActiveQuickFilter(activeQuickFilter === 'FAV' ? 'ALL' : 'FAV');
               setCurrentPage(1);
             }}
-            className={`p-3.5 rounded-2xl border transition-all cursor-pointer ${
-              activeQuickFilter === 'FAV'
-                ? 'bg-rose-50 border-rose-300 shadow-2xs'
-                : 'bg-slate-50/70 border-slate-200/80 hover:bg-rose-50/40'
-            }`}
+            className={`p-3.5 rounded-2xl border transition-all cursor-pointer ${activeQuickFilter === 'FAV'
+              ? 'bg-rose-50 border-rose-300 shadow-2xs'
+              : 'bg-slate-50/70 border-slate-200/80 hover:bg-rose-50/40'
+              }`}
           >
             <div className="text-[11px] font-bold text-rose-700 flex items-center gap-1.5">
               <Heart className="w-3.5 h-3.5 text-rose-500 fill-rose-500" />
@@ -941,11 +839,10 @@ export const RecipeDetailView: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setViewMode('GRID')}
-                className={`p-1.5 rounded-lg transition-all cursor-pointer ${
-                  viewMode === 'GRID'
-                    ? 'bg-white text-emerald-700 shadow-2xs font-bold'
-                    : 'text-slate-500 hover:text-slate-800'
-                }`}
+                className={`p-1.5 rounded-lg transition-all cursor-pointer ${viewMode === 'GRID'
+                  ? 'bg-white text-emerald-700 shadow-2xs font-bold'
+                  : 'text-slate-500 hover:text-slate-800'
+                  }`}
                 title="Xem dạng Thẻ món ăn trực quan"
               >
                 <LayoutGrid className="w-4 h-4" />
@@ -953,11 +850,10 @@ export const RecipeDetailView: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setViewMode('TABLE')}
-                className={`p-1.5 rounded-lg transition-all cursor-pointer ${
-                  viewMode === 'TABLE'
-                    ? 'bg-white text-emerald-700 shadow-2xs font-bold'
-                    : 'text-slate-500 hover:text-slate-800'
-                }`}
+                className={`p-1.5 rounded-lg transition-all cursor-pointer ${viewMode === 'TABLE'
+                  ? 'bg-white text-emerald-700 shadow-2xs font-bold'
+                  : 'text-slate-500 hover:text-slate-800'
+                  }`}
                 title="Xem dạng Bảng so sánh dinh dưỡng"
               >
                 <List className="w-4 h-4" />
@@ -983,11 +879,10 @@ export const RecipeDetailView: React.FC = () => {
                   setActiveMealType(meal.id);
                   setCurrentPage(1);
                 }}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                  activeMealType === meal.id
-                    ? 'bg-slate-900 text-white shadow-xs'
-                    : 'bg-slate-100 hover:bg-slate-200/80 text-slate-600'
-                }`}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${activeMealType === meal.id
+                  ? 'bg-slate-900 text-white shadow-xs'
+                  : 'bg-slate-100 hover:bg-slate-200/80 text-slate-600'
+                  }`}
               >
                 {meal.label}
               </button>
@@ -1010,11 +905,10 @@ export const RecipeDetailView: React.FC = () => {
                   setActiveQuickFilter(chip.id as any);
                   setCurrentPage(1);
                 }}
-                className={`px-3 py-1.5 rounded-xl text-[11px] font-bold border transition-all cursor-pointer ${
-                  activeQuickFilter === chip.id
-                    ? 'bg-emerald-50 border-emerald-400 text-emerald-800 shadow-2xs'
-                    : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
-                }`}
+                className={`px-3 py-1.5 rounded-xl text-[11px] font-bold border transition-all cursor-pointer ${activeQuickFilter === chip.id
+                  ? 'bg-emerald-50 border-emerald-400 text-emerald-800 shadow-2xs'
+                  : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                  }`}
               >
                 {chip.label}
               </button>
@@ -1067,11 +961,10 @@ export const RecipeDetailView: React.FC = () => {
               <div
                 key={recipe.id}
                 onClick={() => openRecipeDetail(recipe)}
-                className={`bg-white rounded-3xl border transition-all duration-200 flex flex-col justify-between overflow-hidden group cursor-pointer hover:shadow-lg hover:-translate-y-0.5 ${
-                  allergyCheck.isAllergic
-                    ? 'border-rose-300 bg-rose-50/10'
-                    : 'border-slate-200/90 hover:border-emerald-300'
-                }`}
+                className={`bg-white rounded-3xl border transition-all duration-200 flex flex-col justify-between overflow-hidden group cursor-pointer hover:shadow-lg hover:-translate-y-0.5 ${allergyCheck.isAllergic
+                  ? 'border-rose-300 bg-rose-50/10'
+                  : 'border-slate-200/90 hover:border-emerald-300'
+                  }`}
               >
                 {/* Phần đầu thẻ */}
                 <div className="p-5 space-y-3.5">
@@ -1082,13 +975,12 @@ export const RecipeDetailView: React.FC = () => {
                         {recipe.cuisineLabel}
                       </span>
                       <span
-                        className={`text-[10px] font-bold px-2.5 py-0.5 rounded-lg border ${
-                          recipe.mealType === 'Breakfast'
-                            ? 'bg-amber-50 text-amber-800 border-amber-200'
-                            : recipe.mealType === 'Lunch'
+                        className={`text-[10px] font-bold px-2.5 py-0.5 rounded-lg border ${recipe.mealType === 'Breakfast'
+                          ? 'bg-amber-50 text-amber-800 border-amber-200'
+                          : recipe.mealType === 'Lunch'
                             ? 'bg-sky-50 text-sky-800 border-sky-200'
                             : 'bg-indigo-50 text-indigo-800 border-indigo-200'
-                        }`}
+                          }`}
                       >
                         {recipe.mealTypeLabel}
                       </span>
@@ -1102,11 +994,10 @@ export const RecipeDetailView: React.FC = () => {
                     <button
                       type="button"
                       onClick={(e) => toggleFavorite(recipe.code || recipe.id, recipe.name, e)}
-                      className={`p-2 rounded-xl border transition-all cursor-pointer ${
-                        isFav
-                          ? 'bg-rose-50 border-rose-200 text-rose-500'
-                          : 'bg-slate-50 border-slate-200/80 text-slate-400 hover:text-rose-500 hover:bg-rose-50/50'
-                      }`}
+                      className={`p-2 rounded-xl border transition-all cursor-pointer ${isFav
+                        ? 'bg-rose-50 border-rose-200 text-rose-500'
+                        : 'bg-slate-50 border-slate-200/80 text-slate-400 hover:text-rose-500 hover:bg-rose-50/50'
+                        }`}
                       title={isFav ? 'Bỏ khỏi Sổ tay yêu thích' : 'Lưu vào Sổ tay yêu thích'}
                     >
                       <Heart className={`w-4 h-4 ${isFav ? 'fill-rose-500 text-rose-500' : ''}`} />
@@ -1414,11 +1305,10 @@ export const RecipeDetailView: React.FC = () => {
                 key={page}
                 type="button"
                 onClick={() => setCurrentPage(page)}
-                className={`w-7 h-7 rounded-lg font-bold text-xs transition-all cursor-pointer ${
-                  page === safeCurrentPage
-                    ? 'bg-emerald-600 text-white shadow-2xs'
-                    : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'
-                }`}
+                className={`w-7 h-7 rounded-lg font-bold text-xs transition-all cursor-pointer ${page === safeCurrentPage
+                  ? 'bg-emerald-600 text-white shadow-2xs'
+                  : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'
+                  }`}
               >
                 {page}
               </button>
@@ -1502,9 +1392,8 @@ export const RecipeDetailView: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => toggleFavorite(displayRecipe.code || displayRecipe.id, displayRecipe.name)}
-                      className={`p-2.5 rounded-xl transition-all cursor-pointer ${
-                        isFav ? 'bg-rose-500 text-white shadow-sm' : 'bg-white/15 hover:bg-white/25 text-white'
-                      }`}
+                      className={`p-2.5 rounded-xl transition-all cursor-pointer ${isFav ? 'bg-rose-500 text-white shadow-sm' : 'bg-white/15 hover:bg-white/25 text-white'
+                        }`}
                       title={isFav ? 'Bỏ yêu thích' : 'Lưu vào yêu thích'}
                     >
                       <Heart className={`w-4 h-4 ${isFav ? 'fill-white' : ''}`} />
@@ -1757,33 +1646,30 @@ export const RecipeDetailView: React.FC = () => {
                               onClick={() =>
                                 setCheckedIngredients((prev) => ({ ...prev, [key]: !prev[key] }))
                               }
-                              className={`p-3 rounded-xl border transition-all cursor-pointer select-none flex items-start justify-between gap-2.5 ${
-                                isAllergicIng
-                                  ? 'bg-rose-50 border-rose-300'
-                                  : isChecked
+                              className={`p-3 rounded-xl border transition-all cursor-pointer select-none flex items-start justify-between gap-2.5 ${isAllergicIng
+                                ? 'bg-rose-50 border-rose-300'
+                                : isChecked
                                   ? 'bg-slate-50 border-slate-200 opacity-75'
                                   : 'bg-white border-slate-200/80 hover:border-emerald-300'
-                              }`}
+                                }`}
                             >
                               <div className="flex items-start gap-2.5 min-w-0">
                                 <div
-                                  className={`w-4 h-4 rounded mt-0.5 flex items-center justify-center shrink-0 border ${
-                                    isChecked
-                                      ? 'bg-emerald-600 border-emerald-600 text-white'
-                                      : 'border-slate-300 bg-white'
-                                  }`}
+                                  className={`w-4 h-4 rounded mt-0.5 flex items-center justify-center shrink-0 border ${isChecked
+                                    ? 'bg-emerald-600 border-emerald-600 text-white'
+                                    : 'border-slate-300 bg-white'
+                                    }`}
                                 >
                                   {isChecked && <Check className="w-3 h-3 stroke-[3]" />}
                                 </div>
                                 <div className="min-w-0">
                                   <div
-                                    className={`text-xs font-bold ${
-                                      isAllergicIng
-                                        ? 'text-rose-900'
-                                        : isChecked
+                                    className={`text-xs font-bold ${isAllergicIng
+                                      ? 'text-rose-900'
+                                      : isChecked
                                         ? 'line-through text-slate-400'
                                         : 'text-slate-800'
-                                    }`}
+                                      }`}
                                   >
                                     {ing.name}
                                   </div>
@@ -1859,13 +1745,12 @@ export const RecipeDetailView: React.FC = () => {
                       <div className="p-3.5 rounded-2xl bg-gradient-to-r from-indigo-50/80 via-white to-emerald-50/60 border border-indigo-200/80 flex flex-wrap items-center justify-between gap-3">
                         <div className="flex items-center gap-3">
                           <div
-                            className={`w-10 h-10 rounded-xl flex items-center justify-center font-bold ${
-                              isTimerFinished
-                                ? 'bg-rose-600 text-white animate-bounce'
-                                : isTimerRunning
+                            className={`w-10 h-10 rounded-xl flex items-center justify-center font-bold ${isTimerFinished
+                              ? 'bg-rose-600 text-white animate-bounce'
+                              : isTimerRunning
                                 ? 'bg-indigo-600 text-white animate-pulse'
                                 : 'bg-indigo-100 text-indigo-700'
-                            }`}
+                              }`}
                           >
                             {isTimerFinished ? <BellRing className="w-5 h-5" /> : <Clock className="w-5 h-5" />}
                           </div>
@@ -1875,9 +1760,8 @@ export const RecipeDetailView: React.FC = () => {
                             </div>
                             <div className="flex items-center gap-2">
                               <span
-                                className={`text-lg font-black font-mono ${
-                                  isTimerFinished ? 'text-rose-600' : 'text-slate-900'
-                                }`}
+                                className={`text-lg font-black font-mono ${isTimerFinished ? 'text-rose-600' : 'text-slate-900'
+                                  }`}
                               >
                                 {formatTimer(timerSeconds)}
                               </span>
@@ -1908,9 +1792,8 @@ export const RecipeDetailView: React.FC = () => {
                               setIsTimerRunning((r) => !r);
                               if (isTimerFinished) setIsTimerFinished(false);
                             }}
-                            className={`px-3 py-1.5 rounded-xl text-xs font-bold text-white flex items-center gap-1 cursor-pointer ${
-                              isTimerRunning ? 'bg-amber-500 hover:bg-amber-600' : 'bg-indigo-600 hover:bg-indigo-700'
-                            }`}
+                            className={`px-3 py-1.5 rounded-xl text-xs font-bold text-white flex items-center gap-1 cursor-pointer ${isTimerRunning ? 'bg-amber-500 hover:bg-amber-600' : 'bg-indigo-600 hover:bg-indigo-700'
+                              }`}
                           >
                             {isTimerRunning ? (
                               <>
@@ -1949,18 +1832,16 @@ export const RecipeDetailView: React.FC = () => {
                               onClick={() =>
                                 setCompletedSteps((prev) => ({ ...prev, [sIdx]: !prev[sIdx] }))
                               }
-                              className={`p-3.5 rounded-2xl border transition-all cursor-pointer flex items-start gap-3 ${
-                                isStepDone
-                                  ? 'bg-emerald-50/50 border-emerald-200 text-slate-500'
-                                  : 'bg-slate-50/70 border-slate-200/80 hover:border-indigo-300 hover:bg-white'
-                              }`}
+                              className={`p-3.5 rounded-2xl border transition-all cursor-pointer flex items-start gap-3 ${isStepDone
+                                ? 'bg-emerald-50/50 border-emerald-200 text-slate-500'
+                                : 'bg-slate-50/70 border-slate-200/80 hover:border-indigo-300 hover:bg-white'
+                                }`}
                             >
                               <div
-                                className={`w-7 h-7 rounded-xl font-black text-xs flex items-center justify-center shrink-0 mt-0.5 transition-colors ${
-                                  isStepDone
-                                    ? 'bg-emerald-600 text-white'
-                                    : 'bg-indigo-600 text-white'
-                                }`}
+                                className={`w-7 h-7 rounded-xl font-black text-xs flex items-center justify-center shrink-0 mt-0.5 transition-colors ${isStepDone
+                                  ? 'bg-emerald-600 text-white'
+                                  : 'bg-indigo-600 text-white'
+                                  }`}
                               >
                                 {isStepDone ? <Check className="w-4 h-4" /> : sIdx + 1}
                               </div>
@@ -2008,11 +1889,10 @@ export const RecipeDetailView: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => toggleFavorite(displayRecipe.code || displayRecipe.id, displayRecipe.name)}
-                      className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 border transition-all cursor-pointer ${
-                        isFav
-                          ? 'bg-rose-50 border-rose-200 text-rose-700'
-                          : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
-                      }`}
+                      className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 border transition-all cursor-pointer ${isFav
+                        ? 'bg-rose-50 border-rose-200 text-rose-700'
+                        : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                        }`}
                     >
                       <Heart className={`w-3.5 h-3.5 ${isFav ? 'fill-rose-500 text-rose-500' : ''}`} />
                       <span>{isFav ? 'Đã lưu yêu thích' : 'Lưu yêu thích'}</span>
