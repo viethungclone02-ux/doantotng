@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { useApp } from '../../context/AppContext';
+import { useApp, getUserStorageKey } from '../../context/AppContext';
 import { StandardDataTable, ColumnDef } from '../common/StandardDataTable';
 import {
   Utensils,
@@ -66,7 +66,7 @@ export interface RecipeRow {
 }
 
 export const RecipeManagementTable: React.FC = () => {
-  const { userProfile } = useApp();
+  const { userProfile, currentUser } = useApp();
   const formatVND = (num: number) => new Intl.NumberFormat('vi-VN').format(num) + 'đ';
 
   const [recipes, setRecipes] = useState<RecipeRow[]>([]);
@@ -76,14 +76,36 @@ export const RecipeManagementTable: React.FC = () => {
   const [substitutedRecipe, setSubstitutedRecipe] = useState<RecipeRow | null>(null);
   const [copiedSuccess, setCopiedSuccess] = useState<boolean>(false);
 
-  // 1. Quản lý Món Ăn Yêu Thích (Favorites)
+  // 1. Quản lý Món Ăn Yêu Thích (Favorites - Cô lập theo UserID)
+  const favStorageKey = getUserStorageKey(currentUser?.userId, 'favorite_recipes');
   const [favorites, setFavorites] = useState<string[]>(() => {
     try {
-      const saved = localStorage.getItem('smartmeal_favorite_recipes');
+      const saved = localStorage.getItem(favStorageKey);
       if (saved) return JSON.parse(saved);
     } catch {}
-    return ['REC001', 'REC003', 'REC006']; // Mặc định một số món ưa thích
+    return [];
   });
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(favStorageKey);
+      setFavorites(saved ? JSON.parse(saved) : []);
+    } catch {
+      setFavorites([]);
+    }
+  }, [favStorageKey]);
+
+  const toggleFavorite = (recipeCodeOrId: string, recipeName: string) => {
+    setFavorites((prev) => {
+      const exists = prev.includes(recipeCodeOrId);
+      const updated = exists ? prev.filter((id) => id !== recipeCodeOrId) : [...prev, recipeCodeOrId];
+      try {
+        localStorage.setItem(favStorageKey, JSON.stringify(updated));
+      } catch {}
+      showToast(exists ? `Đã bỏ yêu thích "${recipeName}"` : `❤️ Đã thêm "${recipeName}" vào Món Yêu Thích!`, 'heart');
+      return updated;
+    });
+  };
 
   // 2. Quản lý Chọn Nhiều Dòng (Multi-selection & Bulk Actions)
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -233,26 +255,6 @@ export const RecipeManagementTable: React.FC = () => {
     } finally {
       setIsSubmitting(false);
     }
-  };
-
-  // Hàm chuyển đổi trạng thái Yêu Thích
-  const toggleFavorite = (recipeCodeOrId: string, recipeName: string) => {
-    setFavorites((prev) => {
-      const exists = prev.includes(recipeCodeOrId);
-      const updated = exists
-        ? prev.filter((id) => id !== recipeCodeOrId)
-        : [...prev, recipeCodeOrId];
-      
-      try {
-        localStorage.setItem('smartmeal_favorite_recipes', JSON.stringify(updated));
-      } catch {}
-
-      showToast(
-        exists ? `Đã bỏ yêu thích "${recipeName}"` : `❤️ Đã thêm "${recipeName}" vào Món Yêu Thích!`,
-        'heart'
-      );
-      return updated;
-    });
   };
 
   // Tải dữ liệu từ Backend API (Stored Procedure: sp_Get_Recipes_Paged)

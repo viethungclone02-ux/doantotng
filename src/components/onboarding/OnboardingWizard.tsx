@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useId, useMemo } from 'react';
-import { useApp } from '../../context/AppContext';
+import { useApp, getUserStorageKey } from '../../context/AppContext';
 import {
   Dumbbell,
   Flame,
@@ -70,12 +70,14 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
   onComplete,
   onCancel
 }) => {
-  const { userProfile, budget, isSaving, clearAllDataToDefaults, updateFoodRestrictions } = useApp();
+  const { userProfile, budget, isSaving, clearAllDataToDefaults, updateFoodRestrictions, currentUser } = useApp();
+  const stepKey = getUserStorageKey(currentUser?.userId, 'onboarding_step');
+  const formKey = getUserStorageKey(currentUser?.userId, 'onboarding_form_data');
 
   // Khôi phục bước đang điền nếu người dùng từng F5 giữa chừng
   const [currentStep, setCurrentStep] = useState<number>(() => {
     try {
-      const savedStep = localStorage.getItem('smartmeal_onboarding_step');
+      const savedStep = localStorage.getItem(stepKey);
       if (savedStep) {
         const stepNum = parseInt(savedStep, 10);
         if (stepNum >= 1 && stepNum <= 4) return stepNum;
@@ -87,20 +89,20 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
   // Tự động ghi nhớ bước hiện tại
   useEffect(() => {
     try {
-      localStorage.setItem('smartmeal_onboarding_step', currentStep.toString());
+      localStorage.setItem(stepKey, currentStep.toString());
     } catch { }
-  }, [currentStep]);
+  }, [currentStep, stepKey]);
 
   // Form State: Khởi tạo ưu tiên từ smartmeal_onboarding_form_data (LocalStorage)
   // để khi refresh F5 hoặc Reset Onboarding, dữ liệu người dùng đã nhập không bị xóa mất!
   const [formData, setFormData] = useState<OnboardingData>(() => {
     try {
-      const savedFormData = localStorage.getItem('smartmeal_onboarding_form_data');
+      const savedFormData = localStorage.getItem(formKey);
       if (savedFormData) {
         const parsed = JSON.parse(savedFormData);
         if (parsed && typeof parsed === 'object') {
           return {
-            fullName: parsed.fullName ?? (userProfile?.name || 'Nguyễn Văn Minh'),
+            fullName: parsed.fullName ?? (currentUser?.fullName || (userProfile?.name !== 'Người dùng' ? userProfile?.name : '') || ''),
             gender: parsed.gender ?? (userProfile?.gender === 'Nữ' ? 'nu' : 'nam'),
             age: parsed.age ?? (userProfile?.age || 22),
             height: parsed.height ?? (userProfile?.heightCm || 172),
@@ -128,7 +130,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
     }
 
     return {
-      fullName: userProfile?.name || 'Nguyễn Văn Minh',
+      fullName: currentUser?.fullName || (userProfile?.name !== 'Người dùng' ? userProfile?.name : '') || '',
       gender: userProfile?.gender === 'Nữ' ? 'nu' : 'nam',
       age: userProfile?.age || 22,
       height: userProfile?.heightCm || 172,
@@ -154,9 +156,9 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
   // Tự động lưu mọi thay đổi form vào localStorage để không bao giờ bị mất khi F5
   useEffect(() => {
     try {
-      localStorage.setItem('smartmeal_onboarding_form_data', JSON.stringify(formData));
+      localStorage.setItem(formKey, JSON.stringify(formData));
     } catch { }
-  }, [formData]);
+  }, [formData, formKey]);
 
   // Quản lý Dị ứng & Khẩu vị chuẩn hóa đồng bộ Single Source of Truth
   const [restrictions, setRestrictions] = useState<FoodRestrictionItem[]>(() => {
@@ -180,12 +182,12 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
     updateFoodRestrictions(updated);
   };
 
-  // Hàm khôi phục lại mẫu mặc định trắng/demo nếu người dùng muốn làm lại từ đầu hoàn toàn
+  // Hàm khôi phục lại mẫu mặc định nếu người dùng muốn làm lại từ đầu
   const handleRestoreDefaults = () => {
-    if (window.confirm('Bạn có chắc chắn muốn xóa dữ liệu đã nhập và khôi phục về hồ sơ mẫu ban đầu?')) {
+    if (window.confirm('Bạn có chắc chắn muốn xóa dữ liệu đã nhập và khôi phục về hồ sơ mặc định?')) {
       clearAllDataToDefaults();
       setFormData({
-        fullName: 'Nguyễn Văn Minh',
+        fullName: currentUser?.fullName || (userProfile?.name !== 'Người dùng' ? userProfile?.name : '') || '',
         gender: 'nam',
         age: 22,
         height: 172,
@@ -317,7 +319,8 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
       setCurrentStep(currentStep + 1);
     } else {
       try {
-        localStorage.removeItem('smartmeal_onboarding_step');
+        localStorage.removeItem(stepKey);
+        localStorage.removeItem(formKey);
       } catch { }
       onComplete?.({
         ...formData,

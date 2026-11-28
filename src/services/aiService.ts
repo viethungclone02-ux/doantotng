@@ -321,16 +321,11 @@ export const callDirectGemini = async (
   const pantryList = normalizePantryItems(context?.pantryItems);
 
   const systemPrompt = buildSmartMealSystemPrompt({
-    userName: context?.userName || 'Nguyễn Văn Minh',
-    goal: context?.targetGoal || 'Tăng Cơ (2.200 kcal/ngày)',
-    budgetRemaining: context?.remainingBudget ?? 820000,
-    allergies: context?.allergies || ['Tôm', 'Đậu phộng'],
-    pantryItems: pantryList.length > 0 ? pantryList : [
-      { name: 'Ức gà phi lê', quantity: '200g', isNearExpiry: true },
-      { name: 'Đậu hũ non', quantity: '150g', isNearExpiry: true },
-      { name: 'Sữa tươi', quantity: '200ml', isNearExpiry: false },
-      { name: 'Rau cải ngọt', quantity: '150g', isNearExpiry: false },
-    ],
+    userName: context?.userName || 'Bạn',
+    goal: context?.targetGoal || 'Cân Bằng Dinh Dưỡng Khỏe Mạnh',
+    budgetRemaining: context?.remainingBudget ?? 0,
+    allergies: context?.allergies || [],
+    pantryItems: pantryList.length > 0 ? pantryList : [],
     fullWebContext: context?.fullWebContext,
   });
 

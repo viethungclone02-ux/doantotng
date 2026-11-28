@@ -14,7 +14,7 @@ import {
   Tag,
   ArrowRight
 } from 'lucide-react';
-import { useApp } from '../../context/AppContext';
+import { useApp, getUserStorageKey } from '../../context/AppContext';
 import { budgetService } from '../../services/budgetService';
 
 interface ManualExpenseModalProps {
@@ -37,7 +37,8 @@ export const ManualExpenseModal: React.FC<ManualExpenseModalProps> = ({
   onClose,
   onSuccess,
 }) => {
-  const { recordReceiptExpense, formatVND } = useApp();
+  const { recordReceiptExpense, formatVND, currentUser } = useApp();
+  const pantryStorageKey = getUserStorageKey(currentUser?.userId, 'virtual_pantry_items');
 
   const [notes, setNotes] = useState('');
   const [storeSelect, setStoreSelect] = useState('Chợ Dân Sinh');
@@ -175,10 +176,10 @@ export const ManualExpenseModal: React.FC<ManualExpenseModalProps> = ({
       // 2. Ghi nhận trừ tiền ngân sách trong AppContext
       recordReceiptExpense(parsedAmount);
 
-      // 3. Nếu có thực phẩm thêm vào Tủ Lạnh Ảo, cập nhật trực tiếp vào smartmeal_virtual_pantry_items
+      // 3. Nếu có thực phẩm thêm vào Tủ Lạnh Ảo, cập nhật trực tiếp vào pantryStorageKey
       if (validFoods.length > 0) {
         try {
-          const savedItems = localStorage.getItem('smartmeal_virtual_pantry_items');
+          const savedItems = localStorage.getItem(pantryStorageKey);
           const existing = savedItems ? JSON.parse(savedItems) : [];
           const newPantryRows = validFoods.map((f, idx) => {
             const comp = f.compartment === 'Freezer' ? 'ngan_dong' : f.compartment === 'DryPantry' ? 'do_kho' : 'ngan_mat';
@@ -197,7 +198,7 @@ export const ManualExpenseModal: React.FC<ManualExpenseModalProps> = ({
             };
           });
           const merged = [...newPantryRows, ...existing];
-          localStorage.setItem('smartmeal_virtual_pantry_items', JSON.stringify(merged));
+          localStorage.setItem(pantryStorageKey, JSON.stringify(merged));
         } catch {}
       }
 
@@ -224,7 +225,7 @@ export const ManualExpenseModal: React.FC<ManualExpenseModalProps> = ({
       recordReceiptExpense(parsedAmount);
       if (validFoods.length > 0) {
         try {
-          const savedItems = localStorage.getItem('smartmeal_virtual_pantry_items');
+          const savedItems = localStorage.getItem(pantryStorageKey);
           const existing = savedItems ? JSON.parse(savedItems) : [];
           const newPantryRows = validFoods.map((f, idx) => {
             const comp = f.compartment === 'Freezer' ? 'ngan_dong' : f.compartment === 'DryPantry' ? 'do_kho' : 'ngan_mat';
@@ -242,7 +243,7 @@ export const ManualExpenseModal: React.FC<ManualExpenseModalProps> = ({
               warningNote: days <= 1 ? 'Cận date: Còn 1 ngày' : days <= 3 ? `Cận date: Còn ${days} ngày` : undefined,
             };
           });
-          localStorage.setItem('smartmeal_virtual_pantry_items', JSON.stringify([...newPantryRows, ...existing]));
+          localStorage.setItem(pantryStorageKey, JSON.stringify([...newPantryRows, ...existing]));
         } catch {}
       }
       window.dispatchEvent(new CustomEvent('smartmeal_receipt_synced'));

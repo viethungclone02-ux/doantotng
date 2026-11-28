@@ -705,7 +705,7 @@ const MASTER_RECIPE_CATALOG: MealDetail[] = [
 ];
 
 export const MealPlanner: React.FC = () => {
-  const { userProfile, budget, markMealCooked, todayNutrition } = useApp();
+  const { userProfile, budget, markMealCooked, todayNutrition, currentUser } = useApp();
   const formatVND = (num: number) => new Intl.NumberFormat('vi-VN').format(num) + 'đ';
 
   // 1. Quản lý tuần động theo thời gian thực (0: Tuần hiện tại, -1: Tuần trước, 1: Tuần sau) - Ghi nhớ qua LocalStorage
@@ -723,21 +723,31 @@ export const MealPlanner: React.FC = () => {
     } catch { }
   }, [weekOffset]);
 
-  // 2. Danh sách Món Ăn Yêu Thích (Favorites)
+  // 2. Danh sách Món Ăn Yêu Thích (Favorites - Cô lập theo UserID, mới tạo = 0)
+  const favStorageKey = getUserStorageKey(currentUser?.userId, 'favorite_recipes');
   const [favorites, setFavorites] = useState<string[]>(() => {
     try {
-      const saved = localStorage.getItem('smartmeal_favorite_recipes');
+      const saved = localStorage.getItem(favStorageKey);
       if (saved) return JSON.parse(saved);
     } catch { }
-    return ['REC001', 'REC002', 'REC003', 'REC_V01'];
+    return [];
   });
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(favStorageKey);
+      setFavorites(saved ? JSON.parse(saved) : []);
+    } catch {
+      setFavorites([]);
+    }
+  }, [favStorageKey]);
 
   const toggleFavorite = (recipeCodeOrId: string, recipeName: string) => {
     setFavorites((prev) => {
       const exists = prev.includes(recipeCodeOrId);
       const updated = exists ? prev.filter((id) => id !== recipeCodeOrId) : [...prev, recipeCodeOrId];
       try {
-        localStorage.setItem('smartmeal_favorite_recipes', JSON.stringify(updated));
+        localStorage.setItem(favStorageKey, JSON.stringify(updated));
       } catch { }
       showToast(exists ? `Đã bỏ thích món "${recipeName}"` : `❤️ Đã thêm "${recipeName}" vào Món Yêu Thích!`);
       return updated;
@@ -861,7 +871,6 @@ export const MealPlanner: React.FC = () => {
     return { currentWeekDays: dynamicDays, currentWeekLabel: label };
   }, [weekOffset]);
 
-  const { currentUser } = useApp();
   const mealPlanStorageKey = getUserStorageKey(currentUser?.userId, 'meal_plan');
 
   const [days, setDays] = useState<DayPlan[]>(() => {

@@ -174,9 +174,9 @@ const defaultRestrictions: FoodRestrictionItem[] = [
   { customKeyword: 'Mắm tôm', displayName: 'Mắm tôm', restrictionType: 'DISLIKE', severityLevel: 'Medium' },
 ];
 
-// Giá trị khởi tạo mặc định chuẩn Gym cho Nguyễn Văn Minh
+// Giá trị khởi tạo mặc định chuẩn cho người dùng
 const defaultUserProfile: UserProfileState = {
-  name: 'Nguyễn Văn Minh',
+  name: 'Người dùng',
   gender: 'Nam',
   age: 22,
   heightCm: 172,
@@ -714,7 +714,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
             ? 'weekly'
             : 'nhi_trai';
 
-      const finalName = data.fullName?.trim() || userProfile.name || 'Nguyễn Văn Minh';
+      const finalName = data.fullName?.trim() || (userProfile.name !== 'Người dùng' ? userProfile.name : '') || currentUser?.fullName || 'Người dùng';
 
       const finalProfile: UserProfileState = {
         name: finalName,
