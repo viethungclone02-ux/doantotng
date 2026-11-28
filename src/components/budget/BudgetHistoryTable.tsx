@@ -15,7 +15,7 @@ import {
   Layers,
   Edit3
 } from 'lucide-react';
-import { useApp } from '../../context/AppContext';
+import { useApp, getUserStorageKey } from '../../context/AppContext';
 import { budgetService } from '../../services/budgetService';
 import { ReceiptScannerModal } from '../scanner/ReceiptScannerModal';
 import { ManualExpenseModal } from './ManualExpenseModal';
@@ -33,8 +33,18 @@ interface TransactionRow {
 
 export const BudgetHistoryTable: React.FC = () => {
   const { budget, formatVND, currentUser } = useApp();
+  const txStorageKey = getUserStorageKey(currentUser?.userId, 'expense_transactions');
 
-  const [transactions, setTransactions] = useState<TransactionRow[]>([]);
+  const [transactions, setTransactions] = useState<TransactionRow[]>(() => {
+    try {
+      const saved = localStorage.getItem(txStorageKey);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {}
+    return [];
+  });
   const [isLiveDb, setIsLiveDb] = useState<boolean>(false);
 
   // Trạng thái mở Modal
@@ -70,15 +80,31 @@ export const BudgetHistoryTable: React.FC = () => {
           };
         });
         setTransactions(mapped);
+        try {
+          localStorage.setItem(txStorageKey, JSON.stringify(mapped));
+        } catch {}
         setIsLiveDb(true);
-      } else if (currentUser?.userId !== 1) {
-        setTransactions([]);
+      } else {
+        try {
+          const saved = localStorage.getItem(txStorageKey);
+          if (saved) {
+            setTransactions(JSON.parse(saved));
+          } else if (currentUser?.userId !== 1) {
+            setTransactions([]);
+          }
+        } catch {
+          if (currentUser?.userId !== 1) setTransactions([]);
+        }
         setIsLiveDb(true);
       }
     } catch (e) {
-      console.warn('Chưa kết nối Backend Budget, dùng dữ liệu mẫu:', e);
-      if (currentUser?.userId !== 1) {
-        setTransactions([]);
+      console.warn('Chưa kết nối Backend Budget, dùng dữ liệu đã lưu:', e);
+      try {
+        const saved = localStorage.getItem(txStorageKey);
+        if (saved) setTransactions(JSON.parse(saved));
+        else if (currentUser?.userId !== 1) setTransactions([]);
+      } catch {
+        if (currentUser?.userId !== 1) setTransactions([]);
       }
     }
   };
@@ -93,7 +119,13 @@ export const BudgetHistoryTable: React.FC = () => {
 
   // Xử lý khi nhập tay khoản chi thành công
   const handleManualSuccess = (newTx: TransactionRow) => {
-    setTransactions((prev) => [newTx, ...prev]);
+    setTransactions((prev) => {
+      const updated = [newTx, ...prev];
+      try {
+        localStorage.setItem(txStorageKey, JSON.stringify(updated));
+      } catch {}
+      return updated;
+    });
     showToast(`🎉 Đã ghi nhận khoản chi nhập tay "${newTx.name}" (-${formatVND(newTx.cost)})!`);
   };
 

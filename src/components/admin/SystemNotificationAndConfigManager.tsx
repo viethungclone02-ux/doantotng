@@ -20,8 +20,26 @@ import {
 
 export const SystemNotificationAndConfigManager: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'notifications' | 'configs'>('notifications');
-  const [notifications, setNotifications] = useState<SystemNotificationItem[]>([]);
-  const [configs, setConfigs] = useState<SystemConfigItem[]>([]);
+  const [notifications, setNotifications] = useState<SystemNotificationItem[]>(() => {
+    try {
+      const saved = localStorage.getItem('smartmeal_admin_notifications');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {}
+    return [];
+  });
+  const [configs, setConfigs] = useState<SystemConfigItem[]>(() => {
+    try {
+      const saved = localStorage.getItem('smartmeal_admin_configs');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {}
+    return [];
+  });
   const [configEdits, setConfigEdits] = useState<Record<string, string>>({});
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -44,15 +62,56 @@ export const SystemNotificationAndConfigManager: React.FC = () => {
     setIsLoading(true);
     try {
       const res = await adminService.getNotificationsAndConfigs();
-      setNotifications(res.notifications || []);
-      setConfigs(res.configs || []);
-      const editMap: Record<string, string> = {};
-      (res.configs || []).forEach((c) => {
-        editMap[c.ConfigKey] = c.ConfigValue;
-      });
-      setConfigEdits(editMap);
+      if (res.notifications && res.notifications.length > 0) {
+        setNotifications(res.notifications);
+        try {
+          localStorage.setItem('smartmeal_admin_notifications', JSON.stringify(res.notifications));
+        } catch {}
+      } else {
+        try {
+          const cached = localStorage.getItem('smartmeal_admin_notifications');
+          if (cached) setNotifications(JSON.parse(cached));
+        } catch {}
+      }
+
+      if (res.configs && res.configs.length > 0) {
+        setConfigs(res.configs);
+        try {
+          localStorage.setItem('smartmeal_admin_configs', JSON.stringify(res.configs));
+        } catch {}
+        const editMap: Record<string, string> = {};
+        res.configs.forEach((c) => {
+          editMap[c.ConfigKey] = c.ConfigValue;
+        });
+        setConfigEdits(editMap);
+      } else {
+        try {
+          const cached = localStorage.getItem('smartmeal_admin_configs');
+          if (cached) {
+            const parsed = JSON.parse(cached);
+            setConfigs(parsed);
+            const editMap: Record<string, string> = {};
+            parsed.forEach((c: any) => {
+              editMap[c.ConfigKey] = c.ConfigValue;
+            });
+            setConfigEdits(editMap);
+          }
+        } catch {}
+      }
     } catch (e) {
       console.error(e);
+      try {
+        const cachedNotifs = localStorage.getItem('smartmeal_admin_notifications');
+        if (cachedNotifs) setNotifications(JSON.parse(cachedNotifs));
+        const cachedCfgs = localStorage.getItem('smartmeal_admin_configs');
+        if (cachedCfgs) {
+          const parsed = JSON.parse(cachedCfgs);
+          setConfigs(parsed);
+          const editMap: Record<string, string> = {};
+          parsed.forEach((c: any) => { editMap[c.ConfigKey] = c.ConfigValue; });
+          setConfigEdits(editMap);
+        }
+      } catch {}
     } finally {
       setIsLoading(false);
     }

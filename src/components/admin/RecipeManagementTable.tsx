@@ -243,6 +243,36 @@ export const RecipeManagementTable: React.FC = () => {
 
       if (res && res.success) {
         showToast(`✅ Đã thêm món "${createForm.recipeName}" vào Kho Món Ăn thành công!`, 'copy');
+        
+        // Lưu món mới vào bộ nhớ cục bộ để khi F5 luôn bảo toàn dữ liệu
+        try {
+          const savedCustom = localStorage.getItem('smartmeal_admin_custom_recipes');
+          const customList: RecipeRow[] = savedCustom ? JSON.parse(savedCustom) : [];
+          const newRow: RecipeRow = {
+            id: String(res.data?.recipeId || `custom-${Date.now()}`),
+            code: res.data?.recipeCode || `REC${Math.floor(100 + Math.random() * 900)}`,
+            name: createForm.recipeName.trim(),
+            cuisine: createForm.cuisine,
+            cuisineLabel: createForm.cuisine === 'Vietnam' ? '🇻🇳 Việt Nam' : createForm.cuisine === 'Japan' ? '🇯🇵 Nhật Bản' : createForm.cuisine === 'Korea' ? '🇰🇷 Hàn Quốc' : '🌍 Quốc Tế',
+            mealType: createForm.mealType,
+            mealTypeLabel: createForm.mealType === 'breakfast' ? 'Bữa Sáng' : createForm.mealType === 'lunch' ? 'Bữa Trưa' : createForm.mealType === 'dinner' ? 'Bữa Tối' : 'Bữa Phụ',
+            calories: Number(createForm.totalCalories) || 0,
+            protein: Number(createForm.totalProteinG) || 0,
+            carbs: Number(createForm.totalCarbsG) || 0,
+            fat: Number(createForm.totalFatG) || 0,
+            cost: Number(createForm.estimatedCostVND) || 0,
+            bestStore: createForm.isVegetarian ? 'Chợ Dân Sinh' : 'WinMart+',
+            isVegetarian: createForm.isVegetarian,
+            cookingTimeMinutes: Number(createForm.cookingTimeMinutes) || 20,
+            difficulty: createForm.difficulty,
+            instructions: createForm.cookingInstructions.trim(),
+            ingredients: validIngredients,
+          };
+          const updatedCustom = [newRow, ...customList];
+          localStorage.setItem('smartmeal_admin_custom_recipes', JSON.stringify(updatedCustom));
+          setRecipes((prev) => [newRow, ...prev.filter((r) => r.id !== newRow.id)]);
+        } catch {}
+
         setIsCreateModalOpen(false);
         setCreateForm(initialCreateForm);
         await loadRecipesFromBackend();
@@ -317,11 +347,28 @@ export const RecipeManagementTable: React.FC = () => {
             ingredients: parsedIngredients,
           };
         });
-        setRecipes(mappedRows);
+        // Hợp nhất các món do Admin tạo thêm
+        let customAdditions: RecipeRow[] = [];
+        try {
+          const savedCustom = localStorage.getItem('smartmeal_admin_custom_recipes');
+          if (savedCustom) customAdditions = JSON.parse(savedCustom);
+        } catch {}
+
+        const existingIds = new Set(mappedRows.map((r) => r.id));
+        const combined = [...customAdditions.filter((c) => !existingIds.has(c.id)), ...mappedRows];
+
+        setRecipes(combined);
+        try {
+          localStorage.setItem('smartmeal_admin_recipes_cache', JSON.stringify(combined));
+        } catch {}
         setIsLiveBackend(true);
       }
     } catch (err) {
-      console.log('Không thể kết nối Backend API, tự động dùng kho món đa quốc gia phong phú:', err);
+      console.log('Không thể kết nối Backend API, tự động dùng kho món đã lưu:', err);
+      try {
+        const cached = localStorage.getItem('smartmeal_admin_recipes_cache');
+        if (cached) setRecipes(JSON.parse(cached));
+      } catch {}
       setIsLiveBackend(false);
     } finally {
       setIsLoading(false);

@@ -99,11 +99,9 @@ export const VirtualPantry: React.FC = () => {
 
   // Tự động lưu thực phẩm vào LocalStorage theo UserID khi có biến động
   useEffect(() => {
-    if (items.length > 0) {
-      try {
-        localStorage.setItem(pantryStorageKey, JSON.stringify(items));
-      } catch { }
-    }
+    try {
+      localStorage.setItem(pantryStorageKey, JSON.stringify(items));
+    } catch { }
   }, [items, pantryStorageKey]);
 
   // Đồng bộ số đếm badge "Cận date" ở Sidebar khớp 100% với số nguyên liệu sắp hết hạn của User

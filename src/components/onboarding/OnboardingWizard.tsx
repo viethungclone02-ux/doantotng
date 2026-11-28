@@ -747,8 +747,8 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                         type="button"
                         onClick={() => setFormData({ ...formData, weeklyBudget: preset.val })}
                         className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${formData.weeklyBudget === preset.val
-                            ? 'bg-emerald-600 text-white shadow-xs'
-                            : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100'
+                          ? 'bg-emerald-600 text-white shadow-xs'
+                          : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100'
                           }`}
                       >
                         {preset.label}

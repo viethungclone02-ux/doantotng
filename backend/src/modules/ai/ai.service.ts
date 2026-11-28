@@ -341,24 +341,25 @@ export class AiService {
     const userId = dynamicContext?.userId;
     const fresh = userId ? await this.getFreshRestrictions(userId) : { allergies: [], dislikes: [] };
 
-    const mergedAllergies = Array.from(new Set([
-      ...(dynamicContext?.allergies || []),
-      ...(dynamicContext?.fullWebContext?.profile?.allergies || []),
-      ...fresh.allergies,
-    ])).filter(Boolean);
+    // Ưu tiên 100% dữ liệu thời gian thực từ web (dynamicContext) do người dùng đang thao tác
+    const activeAllergies = (dynamicContext?.allergies !== undefined && dynamicContext.allergies !== null)
+      ? dynamicContext.allergies
+      : (dynamicContext?.fullWebContext?.profile?.allergies !== undefined && dynamicContext.fullWebContext.profile.allergies !== null)
+        ? dynamicContext.fullWebContext.profile.allergies
+        : fresh.allergies;
 
-    const mergedDislikes = Array.from(new Set([
-      ...(dynamicContext?.dislikes || []),
-      ...(dynamicContext?.fullWebContext?.profile?.dislikes || []),
-      ...fresh.dislikes,
-    ])).filter(Boolean);
+    const activeDislikes = (dynamicContext?.dislikes !== undefined && dynamicContext.dislikes !== null)
+      ? dynamicContext.dislikes
+      : (dynamicContext?.fullWebContext?.profile?.dislikes !== undefined && dynamicContext.fullWebContext.profile.dislikes !== null)
+        ? dynamicContext.fullWebContext.profile.dislikes
+        : fresh.dislikes;
 
     return buildSmartMealSystemPrompt({
       userName: dynamicContext?.userName || dynamicContext?.fullWebContext?.profile?.name || 'Bạn',
       goal: dynamicContext?.targetGoal || dynamicContext?.fullWebContext?.profile?.nutritionGoalLabel || 'Dinh Dưỡng Khoa Học & Tiết Kiệm',
       budgetRemaining: dynamicContext?.remainingBudget ?? dynamicContext?.fullWebContext?.budget?.remainingWeek ?? 0,
-      allergies: mergedAllergies,
-      dislikes: mergedDislikes,
+      allergies: activeAllergies,
+      dislikes: activeDislikes,
       pantryItems: pantryList.length > 0 ? pantryList : [],
       fullWebContext: dynamicContext?.fullWebContext,
     });

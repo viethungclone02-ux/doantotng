@@ -431,25 +431,27 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         setUserProfile((prev) => {
           const actNum = typeof p.activityLevel === 'number'
             ? p.activityLevel
-            : p.activityLevel === 'low' ? 1.2 : p.activityLevel === 'moderate' ? 1.375 : p.activityLevel === 'active' ? 1.55 : 1.375;
-          const genderNormalized: 'Nam' | 'Nữ' = p.gender === 'Nữ' || p.gender === 'nu' ? 'Nữ' : 'Nam';
+            : p.activityLevel === 'low' ? 1.2 : p.activityLevel === 'moderate' ? 1.375 : p.activityLevel === 'active' ? 1.55 : prev.activityLevel;
+          const genderNormalized: 'Nam' | 'Nữ' = p.gender === 'Nữ' || p.gender === 'nu' ? 'Nữ' : p.gender === 'Nam' ? 'Nam' : prev.gender;
           const goalNormalized: 'cutting' | 'maintenance' | 'bulking' =
-            p.goal === 'cutting' ? 'cutting' : p.goal === 'bulking' ? 'bulking' : 'maintenance';
+            p.goal === 'cutting' ? 'cutting' : p.goal === 'bulking' ? 'bulking' : p.goal === 'maintenance' ? 'maintenance' : prev.nutritionGoal;
 
           const updated: UserProfileState = {
             ...prev,
-            name: p.name || user.fullName,
-            gender: genderNormalized,
+            name: p.name || prev.name || user.fullName,
+            gender: p.gender ? genderNormalized : prev.gender,
             age: p.age ?? prev.age,
             heightCm: p.heightCm ?? prev.heightCm,
             currentWeightKg: p.weightKg ?? prev.currentWeightKg,
             targetWeightKg: p.weightKg ?? prev.targetWeightKg,
-            activityLevel: actNum,
-            nutritionGoal: goalNormalized,
-            targetCalories: p.targetCalories || prev.targetCalories,
-            allergies: p.allergies || prev.allergies,
-            dislikes: p.dislikes || prev.dislikes,
-            foodRestrictions: p.foodRestrictions || prev.foodRestrictions,
+            activityLevel: p.activityLevel ? actNum : prev.activityLevel,
+            nutritionGoal: p.goal ? goalNormalized : prev.nutritionGoal,
+            targetCalories: p.targetCalories ?? prev.targetCalories,
+            allergies: (p.allergies && p.allergies.length > 0) ? p.allergies : prev.allergies,
+            dislikes: (p.dislikes && p.dislikes.length > 0) ? p.dislikes : prev.dislikes,
+            foodRestrictions: (p.foodRestrictions && p.foodRestrictions.length > 0) ? p.foodRestrictions : prev.foodRestrictions,
+            lunarVegetarian: prev.lunarVegetarian,
+            macros: prev.macros,
           };
           try {
             localStorage.setItem(userKey, JSON.stringify(updated));
@@ -747,6 +749,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       try {
         localStorage.setItem(getUserStorageKey(currentUser?.userId, 'user'), JSON.stringify(finalProfile));
       } catch { }
+      window.dispatchEvent(new CustomEvent('smartmeal_user_data_updated', { detail: finalProfile }));
+      window.dispatchEvent(new CustomEvent('smartmeal_user_data_updated', { detail: finalProfile }));
 
       // 3. Cập nhật Ngân sách
       const dailyCap = Math.round(data.weeklyBudget / 7);
@@ -838,6 +842,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       try {
         localStorage.setItem(getUserStorageKey(currentUser?.userId, 'user'), JSON.stringify(finalProfile));
       } catch { }
+      window.dispatchEvent(new CustomEvent('smartmeal_user_data_updated', { detail: finalProfile }));
 
       // 2. Cập nhật Ngân sách
       if (newSettings.weeklyBudget !== undefined || newSettings.dailyCap !== undefined) {

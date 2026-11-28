@@ -262,27 +262,82 @@ export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({ isOpen, onCl
     }
   }, [messages, chatHistoryKey]);
 
+  // Hàm sinh tin nhắn chào mừng đọc dữ liệu thời gian thực mới nhất 100% của website
+  const buildWelcomeMessage = (
+    prof: typeof userProfile,
+    nut: typeof todayNutrition,
+    bgt: typeof budget,
+    pan: typeof pantrySummary
+  ): DisplayMessage => {
+    const remainingCalories = Math.max(0, prof.targetCalories - nut.consumedCalories);
+    const remainingProtein = Math.max(0, prof.macros.proteinG - nut.consumedProtein);
+    const pantryText = pan.nearExpireItems && pan.nearExpireItems.length > 0
+      ? pan.nearExpireItems.join('*, *')
+      : 'Tủ lạnh đầy đủ & an toàn';
+
+    return {
+      id: `welcome-${currentUser?.userId || 'guest'}`,
+      sender: 'ai',
+      text: `Xin chào ${prof.name}! Tôi là **SmartMeal AI** 🤖\n\nTôi vừa đọc và đồng bộ toàn bộ dữ liệu thời gian thực mới nhất từ website của bạn:\n• **Mục tiêu thể chất:** ${prof.nutritionGoalLabel} (${prof.targetCalories.toLocaleString('vi-VN')} kcal/ngày, ${prof.macros.proteinG}g Đạm)\n• **Tiến độ hôm nay:** Đã nạp **${nut.consumedCalories} kcal** & **${nut.consumedProtein}g Protein** (Còn thiếu ${remainingProtein}g Đạm, ${remainingCalories} kcal)\n• **Ví đi chợ còn lại:** **${formatVND(bgt.remainingWeek)}** (Hạn mức ngày: ${formatVND(bgt.dailyCap)})\n• **Cảnh báo dị ứng (Khóa cứng 100%):** Đang kích hoạt chặn *${prof.allergies.join(', ') || 'Không có'}*\n• **Tủ lạnh hiện có (Ưu tiên Zero-Waste):** *${pantryText}*\n• **Lịch hôm nay:** ${solarDateStr} (Tức ${lunar.lunarDateStr})${lunar.isVegetarianDay ? `\n🌱 *Hôm nay là ${lunar.vegetarianReason} — Bạn có muốn ưu tiên món chay giàu đạm thực vật không?*` : ''}\n\nChào bạn ${prof.name.split(' ').slice(-1)[0]}! Bạn muốn tôi giải đáp câu hỏi nào về thực đơn, tủ lạnh, tiến độ đạm hôm nay hay chi tiêu ví?`,
+      time: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }),
+    };
+  };
+
   // Đồng bộ lại lịch sử hoặc reset tin nhắn chào mừng khi đổi tài khoản User
   useEffect(() => {
     try {
       const saved = localStorage.getItem(chatHistoryKey);
+      const welcome = buildWelcomeMessage(userProfile, todayNutrition, budget, pantrySummary);
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          setMessages(parsed);
+          // Luôn cập nhật lại tin nhắn chào mừng đầu tiên với số liệu mới nhất
+          const filtered = parsed.filter((m: any) => !m.id.startsWith('welcome-') && m.id !== 'welcome-msg');
+          setMessages([welcome, ...filtered]);
           return;
         }
       }
-      const welcome: DisplayMessage = {
-        id: `welcome-${currentUser?.userId || 'guest'}`,
-        sender: 'ai',
-        text: `Xin chào ${userProfile.name}! Tôi là **SmartMeal AI** 🤖\n\nTôi đã đồng bộ toàn bộ dữ liệu thời gian thực của bạn trên toàn bộ ứng dụng:\n• **Mục tiêu Gym:** ${userProfile.nutritionGoalLabel} (${userProfile.targetCalories.toLocaleString('vi-VN')} kcal/ngày, ${userProfile.macros.proteinG}g Đạm)\n• **Tiến độ hôm nay:** Đã nạp **${todayNutrition.consumedCalories} kcal** & **${todayNutrition.consumedProtein}g Protein** (Còn thiếu ${Math.max(0, userProfile.macros.proteinG - todayNutrition.consumedProtein)}g Đạm)\n• **Ví đi chợ còn lại:** **${formatVND(budget.remainingWeek)}** (Hạn mức ngày: ${formatVND(budget.dailyCap)})\n• **Cảnh báo dị ứng (Tuyệt đối không dùng):** Đang kích hoạt chặn *${userProfile.allergies.join(', ') || 'Không có'}*\n• **Tủ lạnh hiện có (Ưu tiên Zero-Waste):** *${pantrySummary.nearExpireItems.join('*, *')}*\n• **Lịch hôm nay:** ${solarDateStr} (Tức ${lunar.lunarDateStr})${lunar.isVegetarianDay ? `\n🌱 *Hôm nay là ${lunar.vegetarianReason} — Bạn có muốn ưu tiên món chay giàu đạm thực vật không?*` : ''}\n\nChào bạn ${userProfile.name.split(' ').slice(-1)[0]}! Bạn muốn tôi giải đáp câu hỏi nào về thực đơn, tủ lạnh, tiến độ đạm hôm nay hay chi tiêu ví?`,
-        time: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }),
-      };
       setMessages([welcome]);
       localStorage.setItem(chatHistoryKey, JSON.stringify([welcome]));
     } catch {}
   }, [chatHistoryKey, currentUser?.userId]);
+
+  // Lắng nghe các sự kiện cập nhật dữ liệu từ người dùng để cập nhật ngữ cảnh AI tức thì
+  useEffect(() => {
+    const handleSync = () => {
+      setMessages((prev) => {
+        const welcome = buildWelcomeMessage(userProfile, todayNutrition, budget, pantrySummary);
+        const withoutWelcome = prev.filter((m) => !m.id.startsWith('welcome-') && m.id !== 'welcome-msg');
+        const updated = [welcome, ...withoutWelcome];
+        try {
+          localStorage.setItem(chatHistoryKey, JSON.stringify(updated));
+        } catch {}
+        return updated;
+      });
+    };
+
+    window.addEventListener('smartmeal_user_data_updated', handleSync);
+    window.addEventListener('smartmeal_pantry_updated', handleSync);
+    window.addEventListener('smartmeal_receipt_synced', handleSync);
+    window.addEventListener('smartmeal_mealplan_updated', handleSync);
+    return () => {
+      window.removeEventListener('smartmeal_user_data_updated', handleSync);
+      window.removeEventListener('smartmeal_pantry_updated', handleSync);
+      window.removeEventListener('smartmeal_receipt_synced', handleSync);
+      window.removeEventListener('smartmeal_mealplan_updated', handleSync);
+    };
+  }, [userProfile, todayNutrition, budget, pantrySummary, solarDateStr, lunar, chatHistoryKey]);
+
+  // Khi người dùng mở Modal AI, cập nhật lại số liệu tươi mới nhất vào tin nhắn chào mừng
+  useEffect(() => {
+    if (isOpen) {
+      setMessages((prev) => {
+        const welcome = buildWelcomeMessage(userProfile, todayNutrition, budget, pantrySummary);
+        const withoutWelcome = prev.filter((m) => !m.id.startsWith('welcome-') && m.id !== 'welcome-msg');
+        return [welcome, ...withoutWelcome];
+      });
+    }
+  }, [isOpen]);
 
   const quickPrompts = [
     'Hôm nay tôi đã ăn đủ đạm chưa? Còn thiếu bao nhiêu?',
@@ -308,17 +363,10 @@ export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({ isOpen, onCl
   };
 
   const handleClearHistory = () => {
-    const resetMsg: DisplayMessage[] = [
-      {
-        id: 'msg-reset',
-        sender: 'ai',
-        text: `Cuộc trò chuyện đã được làm mới cho tài khoản ${userProfile.name}. Tôi sẵn sàng lắng nghe câu hỏi tiếp theo từ bạn!`,
-        time: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }),
-      },
-    ];
-    setMessages(resetMsg);
+    const welcome = buildWelcomeMessage(userProfile, todayNutrition, budget, pantrySummary);
+    setMessages([welcome]);
     try {
-      localStorage.setItem(chatHistoryKey, JSON.stringify(resetMsg));
+      localStorage.setItem(chatHistoryKey, JSON.stringify([welcome]));
     } catch {}
   };
 
@@ -340,9 +388,9 @@ export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({ isOpen, onCl
     setIsLoading(true);
 
     try {
-      // Chuẩn bị lịch sử trò chuyện cho Gemini
+      // Chuẩn bị lịch sử trò chuyện cho Gemini (Chỉ lấy các lượt chat thực tế của người dùng và AI, TUYỆT ĐỐI LOẠI BỎ tin nhắn chào mừng/reset cũ để tránh Gemini bị neo vào số liệu cũ)
       const history: AiChatMessage[] = messages
-        .filter((m) => m.id !== 'welcome-msg')
+        .filter((m) => !m.id.startsWith('welcome-') && m.id !== 'welcome-msg' && m.id !== 'msg-reset')
         .slice(-6)
         .map((m) => ({
           role: m.sender === 'user' ? 'user' : 'model',
@@ -584,6 +632,23 @@ export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({ isOpen, onCl
           </div>
 
           <div className="flex items-center gap-1">
+            {/* Nút Làm mới & Đồng bộ ngữ cảnh website */}
+            <button
+              onClick={() => {
+                const welcome = buildWelcomeMessage(userProfile, todayNutrition, budget, pantrySummary);
+                const withoutWelcome = messages.filter((m) => !m.id.startsWith('welcome-') && m.id !== 'welcome-msg');
+                const updated = [welcome, ...withoutWelcome];
+                setMessages(updated);
+                try {
+                  localStorage.setItem(chatHistoryKey, JSON.stringify(updated));
+                } catch {}
+              }}
+              className="p-2 rounded-xl hover:bg-white/10 text-white/80 hover:text-white transition-colors cursor-pointer"
+              title="Đọc lại dữ liệu thời gian thực mới nhất từ website"
+            >
+              <RefreshCw className="w-4 h-4" />
+            </button>
+
             {/* Nút Phóng to / Thu nhỏ Modal */}
             <button
               onClick={() => setIsMaximized((prev) => !prev)}

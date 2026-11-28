@@ -61,7 +61,16 @@ const FALLBACK_AI_CONFIGS: AiConfigItem[] = [
 ];
 
 export const AiGovernanceCenter: React.FC = () => {
-  const [configs, setConfigs] = useState<AiConfigItem[]>(FALLBACK_AI_CONFIGS);
+  const [configs, setConfigs] = useState<AiConfigItem[]>(() => {
+    try {
+      const saved = localStorage.getItem('smartmeal_admin_ai_configs');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {}
+    return FALLBACK_AI_CONFIGS;
+  });
   const [logs, setLogs] = useState<AiUsageLogItem[]>([]);
   const [stats, setStats] = useState({
     totalCalls: 4,
@@ -70,7 +79,16 @@ export const AiGovernanceCenter: React.FC = () => {
     safetySwaps: 1,
   });
   const [selectedCode, setSelectedCode] = useState<string>('CHAT_ASSISTANT');
-  const [editingConfig, setEditingConfig] = useState<AiConfigItem>(FALLBACK_AI_CONFIGS[0]);
+  const [editingConfig, setEditingConfig] = useState<AiConfigItem>(() => {
+    try {
+      const saved = localStorage.getItem('smartmeal_admin_ai_configs');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed[0];
+      }
+    } catch {}
+    return FALLBACK_AI_CONFIGS[0];
+  });
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isSaving, setIsSaving] = useState<boolean>(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -86,6 +104,9 @@ export const AiGovernanceCenter: React.FC = () => {
       const res = await adminService.getAiGovernanceData();
       if (res.configs && res.configs.length > 0) {
         setConfigs(res.configs);
+        try {
+          localStorage.setItem('smartmeal_admin_ai_configs', JSON.stringify(res.configs));
+        } catch {}
         const found = res.configs.find((c) => c.FeatureCode === selectedCode) || res.configs[0];
         setEditingConfig(found);
       }
@@ -120,6 +141,15 @@ export const AiGovernanceCenter: React.FC = () => {
         systemPromptTemplate: editingConfig.SystemPromptTemplate,
         isEnabled: Boolean(editingConfig.IsEnabled),
       });
+
+      const updatedConfigs = configs.map((c) =>
+        c.FeatureCode === editingConfig.FeatureCode ? { ...c, ...editingConfig } : c
+      );
+      setConfigs(updatedConfigs);
+      try {
+        localStorage.setItem('smartmeal_admin_ai_configs', JSON.stringify(updatedConfigs));
+      } catch {}
+
       showToast(res.message || 'Đã lưu cấu hình AI & System Prompt vào SQL Server!');
       await loadData();
     } catch (err: any) {

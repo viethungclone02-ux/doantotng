@@ -43,7 +43,16 @@ export const UserManagementTable: React.FC = () => {
   const currentAdminId = currentUser?.userId || (currentUser as any)?.id;
 
   // Dữ liệu người dùng & Loading
-  const [users, setUsers] = useState<AdminUserItem[]>([]);
+  const [users, setUsers] = useState<AdminUserItem[]>(() => {
+    try {
+      const saved = localStorage.getItem('smartmeal_admin_users_cache');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {}
+    return [];
+  });
   const [isLoading, setIsLoading] = useState(true);
 
   // 4 Tiêu chí điều khiển chuẩn: Tìm kiếm, Lọc, Sắp xếp, Phân trang
@@ -126,11 +135,28 @@ export const UserManagementTable: React.FC = () => {
         pageSize,
       });
 
-      setUsers(res.data || []);
-      setTotalCount(res.pagination?.totalCount || 0);
+      if (res.data && res.data.length > 0) {
+        setUsers(res.data);
+        try {
+          localStorage.setItem('smartmeal_admin_users_cache', JSON.stringify(res.data));
+        } catch {}
+      } else {
+        try {
+          const cached = localStorage.getItem('smartmeal_admin_users_cache');
+          if (cached) setUsers(JSON.parse(cached));
+          else setUsers([]);
+        } catch {
+          setUsers([]);
+        }
+      }
+      setTotalCount(res.pagination?.totalCount || res.data?.length || 0);
       setTotalPages(res.pagination?.totalPages || 1);
     } catch (err) {
       console.error('Lỗi khi nạp danh sách người dùng:', err);
+      try {
+        const cached = localStorage.getItem('smartmeal_admin_users_cache');
+        if (cached) setUsers(JSON.parse(cached));
+      } catch {}
     } finally {
       setIsLoading(false);
     }

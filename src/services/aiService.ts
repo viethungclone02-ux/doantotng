@@ -145,7 +145,7 @@ export function buildSmartMealSystemPrompt(params: {
   const defaultTimeStr = now.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
 
   // 1. Thời gian & Lịch âm dương
-  const timeInfo = fw?.timeContext 
+  const timeInfo = fw?.timeContext
     ? `${fw.timeContext.solarDateStr} (Bây giờ: ${fw.timeContext.currentTime}) - Âm lịch: ${fw.timeContext.lunarDateStr}${fw.timeContext.isVegetarianDay ? ` [NGÀY ĂN CHAY: ${fw.timeContext.vegetarianReason || 'Ngày chay Âm lịch'}]` : ''}`
     : `${defaultDateStr} (${defaultTimeStr})`;
 
@@ -565,9 +565,9 @@ BẮT BUỘC TRẢ VỀ DUY NHẤT 1 ĐỐI TƯỢNG JSON (KHÔNG VIẾT CHỮ G
               ingredients: Array.isArray(parsed.ingredients) && parsed.ingredients.length > 0
                 ? parsed.ingredients
                 : [
-                    { name: 'Nguyên liệu chính theo công thức', amount: 'Đủ 1 phần', unit: 'phần', notes: 'Sơ chế sạch trước khi nấu' },
-                    { name: 'Gia vị chuẩn SmartMeal (tiêu, muối hồng, dầu olive)', amount: 'vừa đủ', unit: 'nhúm', notes: 'Gia giảm theo khẩu vị' },
-                  ],
+                  { name: 'Nguyên liệu chính theo công thức', amount: 'Đủ 1 phần', unit: 'phần', notes: 'Sơ chế sạch trước khi nấu' },
+                  { name: 'Gia vị chuẩn SmartMeal (tiêu, muối hồng, dầu olive)', amount: 'vừa đủ', unit: 'nhúm', notes: 'Gia giảm theo khẩu vị' },
+                ],
               instructions: (parsed.instructions || 'Bước 1: Sơ chế nguyên liệu sạch sẽ.\\nBước 2: Chế biến theo phương pháp Clean/Gym trong 15 phút.\\nBước 3: Thưởng thức nóng.') as string,
             };
           }
