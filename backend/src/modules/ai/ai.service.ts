@@ -309,11 +309,11 @@ export class AiService {
   /**
    * Bước 1: Lấy danh sách Dị ứng & Khẩu vị mới nhất từ SQL Server để tiêm vào System Prompt
    */
-  private async getFreshRestrictions(userId: number = 1): Promise<{ allergies: string[]; dislikes: string[] }> {
-    if (!this.dataSource) {
+  private async getFreshRestrictions(userId?: number): Promise<{ allergies: string[]; dislikes: string[] }> {
+    if (!this.dataSource || !userId) {
       return {
-        allergies: ['Tôm / Cua (Hải sản có vỏ)', 'Đậu phộng (Lạc)'],
-        dislikes: ['Hành lá', 'Khổ qua', 'Mắm tôm'],
+        allergies: [],
+        dislikes: [],
       };
     }
 
@@ -329,8 +329,8 @@ export class AiService {
       return { allergies, dislikes };
     } catch {
       return {
-        allergies: ['Tôm / Cua (Hải sản có vỏ)', 'Đậu phộng (Lạc)'],
-        dislikes: ['Hành lá', 'Khổ qua', 'Mắm tôm'],
+        allergies: [],
+        dislikes: [],
       };
     }
   }
@@ -338,8 +338,8 @@ export class AiService {
   // System Prompt chuẩn xác
   private async getSystemInstruction(dynamicContext?: AiContext): Promise<string> {
     const pantryList = normalizePantryItems(dynamicContext?.pantryItems);
-    const userId = dynamicContext?.userId || 1;
-    const fresh = await this.getFreshRestrictions(userId);
+    const userId = dynamicContext?.userId;
+    const fresh = userId ? await this.getFreshRestrictions(userId) : { allergies: [], dislikes: [] };
 
     const mergedAllergies = Array.from(new Set([
       ...(dynamicContext?.allergies || []),
@@ -354,17 +354,12 @@ export class AiService {
     ])).filter(Boolean);
 
     return buildSmartMealSystemPrompt({
-      userName: dynamicContext?.userName || 'Nguyễn Văn Minh',
-      goal: dynamicContext?.targetGoal || 'Tăng Cơ (2.200 kcal/ngày)',
-      budgetRemaining: dynamicContext?.remainingBudget ?? 820000,
+      userName: dynamicContext?.userName || dynamicContext?.fullWebContext?.profile?.name || 'Bạn',
+      goal: dynamicContext?.targetGoal || dynamicContext?.fullWebContext?.profile?.nutritionGoalLabel || 'Dinh Dưỡng Khoa Học & Tiết Kiệm',
+      budgetRemaining: dynamicContext?.remainingBudget ?? dynamicContext?.fullWebContext?.budget?.remainingWeek ?? 0,
       allergies: mergedAllergies,
       dislikes: mergedDislikes,
-      pantryItems: pantryList.length > 0 ? pantryList : [
-        { name: 'Ức gà phi lê', quantity: '200g', isNearExpiry: true },
-        { name: 'Đậu hũ non', quantity: '150g', isNearExpiry: true },
-        { name: 'Sữa tươi', quantity: '200ml', isNearExpiry: false },
-        { name: 'Rau cải ngọt', quantity: '150g', isNearExpiry: false },
-      ],
+      pantryItems: pantryList.length > 0 ? pantryList : [],
       fullWebContext: dynamicContext?.fullWebContext,
     });
   }
@@ -555,8 +550,8 @@ export class AiService {
       customPrompt?: string;
     },
   ): Promise<string> {
-    const userId = options?.userId || 1;
-    const fresh = await this.getFreshRestrictions(userId);
+    const userId = options?.userId;
+    const fresh = userId ? await this.getFreshRestrictions(userId) : { allergies: [], dislikes: [] };
     const mergedAllergies = Array.from(new Set([...(options?.allergies || []), ...fresh.allergies])).filter(Boolean);
     const mergedDislikes = Array.from(new Set([...(options?.dislikes || []), ...fresh.dislikes])).filter(Boolean);
     const allergyText = mergedAllergies.length > 0 ? mergedAllergies.join(', ') : 'Không có';
@@ -612,8 +607,8 @@ YÊU CẦU ĐỊNH DẠNG TRẢ VỀ:
       clean: 'Ăn sạch Eat Clean giữ dáng (2.000 kcal, cân bằng macros)',
     };
 
-    const userId = options?.userId || 1;
-    const fresh = await this.getFreshRestrictions(userId);
+    const userId = options?.userId;
+    const fresh = userId ? await this.getFreshRestrictions(userId) : { allergies: [], dislikes: [] };
     const mergedAllergies = Array.from(new Set([...(options?.allergies || []), ...fresh.allergies])).filter(Boolean);
     const mergedDislikes = Array.from(new Set([...(options?.dislikes || []), ...fresh.dislikes])).filter(Boolean);
     const allergyText = mergedAllergies.length > 0 ? mergedAllergies.join(', ') : 'Không có';

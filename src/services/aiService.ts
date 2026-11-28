@@ -104,10 +104,12 @@ export interface FullWebContext {
 }
 
 export interface AiContextPayload {
+  userId?: number;
   userName?: string;
   targetGoal?: string;
   remainingBudget?: number;
   allergies?: string[];
+  dislikes?: string[];
   pantryItems?: (string | PantryItemContext)[];
   isVegetarianDay?: boolean;
   vegetarianReason?: string;

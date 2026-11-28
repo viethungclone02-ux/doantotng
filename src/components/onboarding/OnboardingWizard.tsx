@@ -80,7 +80,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
         const stepNum = parseInt(savedStep, 10);
         if (stepNum >= 1 && stepNum <= 4) return stepNum;
       }
-    } catch {}
+    } catch { }
     return 1;
   });
 
@@ -88,7 +88,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
   useEffect(() => {
     try {
       localStorage.setItem('smartmeal_onboarding_step', currentStep.toString());
-    } catch {}
+    } catch { }
   }, [currentStep]);
 
   // Form State: Khởi tạo ưu tiên từ smartmeal_onboarding_form_data (LocalStorage)
@@ -155,7 +155,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
   useEffect(() => {
     try {
       localStorage.setItem('smartmeal_onboarding_form_data', JSON.stringify(formData));
-    } catch {}
+    } catch { }
   }, [formData]);
 
   // Quản lý Dị ứng & Khẩu vị chuẩn hóa đồng bộ Single Source of Truth
@@ -318,7 +318,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
     } else {
       try {
         localStorage.removeItem('smartmeal_onboarding_step');
-      } catch {}
+      } catch { }
       onComplete?.({
         ...formData,
         foodRestrictions: restrictions,
@@ -390,10 +390,10 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                   <div className="flex items-center gap-2 mb-1.5">
                     <div
                       className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold transition-all ${isPassed
-                          ? 'bg-emerald-600 text-white shadow-xs'
-                          : isCurrent
-                            ? 'bg-emerald-500 text-white ring-4 ring-emerald-100'
-                            : 'bg-slate-200 text-slate-600'
+                        ? 'bg-emerald-600 text-white shadow-xs'
+                        : isCurrent
+                          ? 'bg-emerald-500 text-white ring-4 ring-emerald-100'
+                          : 'bg-slate-200 text-slate-600'
                         }`}
                     >
                       {isPassed ? <Check className="w-4 h-4 stroke-[2.5]" /> : s.number}
@@ -461,8 +461,8 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                         type="button"
                         onClick={() => setFormData({ ...formData, gender: 'nam' })}
                         className={`py-2 text-xs font-bold rounded-xl border transition-all ${formData.gender === 'nam'
-                            ? 'bg-emerald-50 border-emerald-500 text-emerald-700 shadow-xs'
-                            : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                          ? 'bg-emerald-50 border-emerald-500 text-emerald-700 shadow-xs'
+                          : 'border-slate-200 text-slate-600 hover:bg-slate-50'
                           }`}
                       >
                         Nam
@@ -471,8 +471,8 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                         type="button"
                         onClick={() => setFormData({ ...formData, gender: 'nu' })}
                         className={`py-2 text-xs font-bold rounded-xl border transition-all ${formData.gender === 'nu'
-                            ? 'bg-emerald-50 border-emerald-500 text-emerald-700 shadow-xs'
-                            : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                          ? 'bg-emerald-50 border-emerald-500 text-emerald-700 shadow-xs'
+                          : 'border-slate-200 text-slate-600 hover:bg-slate-50'
                           }`}
                       >
                         Nữ
@@ -547,8 +547,8 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                       type="button"
                       onClick={() => setFormData({ ...formData, goal: 'cutting' })}
                       className={`p-3.5 rounded-xl border text-left transition-all relative ${formData.goal === 'cutting'
-                          ? 'border-emerald-500 bg-emerald-50/70 ring-2 ring-emerald-500/20 shadow-xs'
-                          : 'border-slate-200 hover:border-slate-300 bg-white'
+                        ? 'border-emerald-500 bg-emerald-50/70 ring-2 ring-emerald-500/20 shadow-xs'
+                        : 'border-slate-200 hover:border-slate-300 bg-white'
                         }`}
                     >
                       <div className="w-8 h-8 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center mb-2">
@@ -563,8 +563,8 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                       type="button"
                       onClick={() => setFormData({ ...formData, goal: 'bulking' })}
                       className={`p-3.5 rounded-xl border text-left transition-all relative ${formData.goal === 'bulking'
-                          ? 'border-emerald-500 bg-emerald-50/70 ring-2 ring-emerald-500/20 shadow-xs'
-                          : 'border-slate-200 hover:border-slate-300 bg-white'
+                        ? 'border-emerald-500 bg-emerald-50/70 ring-2 ring-emerald-500/20 shadow-xs'
+                        : 'border-slate-200 hover:border-slate-300 bg-white'
                         }`}
                     >
                       <div className="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center mb-2">
@@ -579,8 +579,8 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                       type="button"
                       onClick={() => setFormData({ ...formData, goal: 'eat_clean' })}
                       className={`p-3.5 rounded-xl border text-left transition-all relative ${formData.goal === 'eat_clean'
-                          ? 'border-emerald-500 bg-emerald-50/70 ring-2 ring-emerald-500/20 shadow-xs'
-                          : 'border-slate-200 hover:border-slate-300 bg-white'
+                        ? 'border-emerald-500 bg-emerald-50/70 ring-2 ring-emerald-500/20 shadow-xs'
+                        : 'border-slate-200 hover:border-slate-300 bg-white'
                         }`}
                     >
                       <div className="w-8 h-8 rounded-lg bg-teal-100 text-teal-700 flex items-center justify-center mb-2">
@@ -698,46 +698,76 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                 </p>
               </div>
 
-              {/* Slider Ngân sách tuần */}
-              <div className="p-6 rounded-2xl bg-slate-50 border border-slate-200/80">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
-                  <label htmlFor="weekly-budget-slider" className="text-sm font-bold text-slate-800">
-                    Ngân sách ăn uống mỗi tuần (VNĐ)
-                  </label>
+              {/* Nhập trực tiếp Ngân sách tuần có định dạng dấu chấm ngàn */}
+              <div className="p-6 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <label htmlFor="weekly-budget-input" className="text-sm font-bold text-slate-800 block">
+                      Trần ngân sách ăn uống mỗi tuần (VNĐ)
+                    </label>
+                    <p className="text-xs text-slate-500">
+                      Nhập số tiền thực tế bạn muốn chi cho thực phẩm mỗi tuần
+                    </p>
+                  </div>
                   <div className="flex items-center gap-2">
-                    <input
-                      id="weekly-budget-input"
-                      type="number"
-                      step={50000}
-                      value={formData.weeklyBudget}
-                      onChange={(e) => setFormData({ ...formData, weeklyBudget: Number(e.target.value) })}
-                      aria-label="Ngân sách ăn uống mỗi tuần (VNĐ)"
-                      className="w-36 px-3 py-1.5 text-sm font-black text-emerald-700 bg-white border border-slate-300 rounded-xl text-right focus:border-emerald-500 focus:outline-none"
-                    />
-                    <span className="text-xs font-semibold text-slate-500">/ tuần</span>
+                    <div className="relative">
+                      <input
+                        id="weekly-budget-input"
+                        type="text"
+                        value={new Intl.NumberFormat('vi-VN').format(formData.weeklyBudget || 0)}
+                        onChange={(e) => {
+                          const raw = e.target.value.replace(/\D/g, '');
+                          const num = Math.min(20000000, Math.max(0, Number(raw) || 0));
+                          setFormData({ ...formData, weeklyBudget: num });
+                        }}
+                        aria-label="Ngân sách ăn uống mỗi tuần (VNĐ)"
+                        className="w-44 px-3.5 py-2 text-base font-black text-emerald-700 bg-white border border-slate-300 rounded-xl text-right focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 focus:outline-none"
+                      />
+                    </div>
+                    <span className="text-xs font-bold text-slate-600">VNĐ/tuần</span>
                   </div>
                 </div>
 
-                {/* Range Slider */}
-                <input
-                  id="weekly-budget-slider"
-                  type="range"
-                  min={350000}
-                  max={2500000}
-                  step={50000}
-                  value={formData.weeklyBudget}
-                  onChange={(e) => setFormData({ ...formData, weeklyBudget: Number(e.target.value) })}
-                  aria-label="Thanh trượt điều chỉnh ngân sách ăn uống mỗi tuần"
-                  className="w-full accent-emerald-600 cursor-pointer h-2 bg-slate-200 rounded-lg"
-                />
-
-                <div className="flex justify-between text-[11px] text-slate-500 font-semibold mt-2">
-                  <span>350.000đ (Tiết kiệm tối đa)</span>
-                  <span className="text-emerald-700 font-bold">
-                    ~ {formatVND(Math.round(formData.weeklyBudget / 7))} / ngày
-                  </span>
-                  <span>2.500.000đ (Thoải mái)</span>
+                {/* Các nút chọn nhanh mức ngân sách phổ biến */}
+                <div>
+                  <div className="text-[11px] font-bold text-slate-500 mb-1.5">Gợi ý ngân sách nhanh:</div>
+                  <div className="flex flex-wrap gap-2">
+                    {[
+                      { val: 400000, label: '400.000đ (Tiết kiệm)' },
+                      { val: 700000, label: '700.000đ (Tiêu chuẩn)' },
+                      { val: 1000000, label: '1.000.000đ (Gymer)' },
+                      { val: 1500000, label: '1.500.000đ (Thoải mái)' },
+                      { val: 2000000, label: '2.000.000đ (Gia đình)' },
+                    ].map((preset) => (
+                      <button
+                        key={preset.val}
+                        type="button"
+                        onClick={() => setFormData({ ...formData, weeklyBudget: preset.val })}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${formData.weeklyBudget === preset.val
+                            ? 'bg-emerald-600 text-white shadow-xs'
+                            : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100'
+                          }`}
+                      >
+                        {preset.label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
+
+                {/* Thống kê quy đổi theo ngày */}
+                <div className="p-3 rounded-xl bg-emerald-50/80 border border-emerald-200 flex items-center justify-between text-xs">
+                  <span className="text-emerald-900 font-semibold">Ước tính hạn mức trung bình mỗi ngày:</span>
+                  <span className="font-black text-emerald-800 text-sm">
+                    ~ {formatVND(Math.round((formData.weeklyBudget || 0) / 7))} / ngày
+                  </span>
+                </div>
+
+                {/* Validation cảnh báo nếu số tiền quá thấp */}
+                {formData.weeklyBudget > 0 && formData.weeklyBudget < 200000 && (
+                  <div className="text-xs font-bold text-rose-600 flex items-center gap-1.5">
+                    <span>⚠️ Ngân sách tối thiểu nên từ 200.000đ/tuần (~28.000đ/ngày) để đảm bảo đủ calo cơ bản.</span>
+                  </div>
+                )}
               </div>
 
               {/* Tích chọn số bữa tự nấu */}
@@ -768,16 +798,16 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                           })
                         }
                         className={`p-3.5 rounded-xl border text-left transition-all ${isChecked
-                            ? 'bg-emerald-50 border-emerald-500 text-emerald-800 ring-1 ring-emerald-500/20'
-                            : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                          ? 'bg-emerald-50 border-emerald-500 text-emerald-800 ring-1 ring-emerald-500/20'
+                          : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
                           }`}
                       >
                         <div className="flex items-center justify-between mb-2">
                           <Icon className={`w-4 h-4 ${isChecked ? 'text-emerald-600' : 'text-slate-500'}`} />
                           <div
                             className={`w-4 h-4 rounded flex items-center justify-center border ${isChecked
-                                ? 'bg-emerald-600 border-emerald-600 text-white'
-                                : 'border-slate-300'
+                              ? 'bg-emerald-600 border-emerald-600 text-white'
+                              : 'border-slate-300'
                               }`}
                           >
                             {isChecked && <Check className="w-3 h-3 stroke-[3]" />}
@@ -910,8 +940,8 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                         type="button"
                         onClick={() => setFormData({ ...formData, vegSchedule: pkg.id as any })}
                         className={`p-4 rounded-xl border text-left transition-all ${isSelected
-                            ? 'bg-emerald-50/80 border-emerald-500 ring-1 ring-emerald-500/20'
-                            : 'bg-white border-slate-200 hover:border-slate-300'
+                          ? 'bg-emerald-50/80 border-emerald-500 ring-1 ring-emerald-500/20'
+                          : 'bg-white border-slate-200 hover:border-slate-300'
                           }`}
                       >
                         <div className="flex items-center justify-between mb-1">
@@ -942,8 +972,8 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                     type="button"
                     onClick={() => setFormData({ ...formData, gymVegType: 'ovo_lacto' })}
                     className={`p-3 rounded-xl border text-left transition-all ${formData.gymVegType === 'ovo_lacto'
-                        ? 'border-emerald-500 bg-emerald-50/70 ring-1 ring-emerald-500/20'
-                        : 'border-slate-200 hover:bg-slate-50'
+                      ? 'border-emerald-500 bg-emerald-50/70 ring-1 ring-emerald-500/20'
+                      : 'border-slate-200 hover:bg-slate-50'
                       }`}
                   >
                     <div className="flex items-center justify-between mb-1">
@@ -961,8 +991,8 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                     type="button"
                     onClick={() => setFormData({ ...formData, gymVegType: 'vegan' })}
                     className={`p-3 rounded-xl border text-left transition-all ${formData.gymVegType === 'vegan'
-                        ? 'border-emerald-500 bg-emerald-50/70 ring-1 ring-emerald-500/20'
-                        : 'border-slate-200 hover:bg-slate-50'
+                      ? 'border-emerald-500 bg-emerald-50/70 ring-1 ring-emerald-500/20'
+                      : 'border-slate-200 hover:bg-slate-50'
                       }`}
                   >
                     <p className="text-xs font-bold text-slate-800 mb-1">Thuần Thực Vật (Vegan)</p>

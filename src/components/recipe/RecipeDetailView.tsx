@@ -293,14 +293,14 @@ export const RecipeDetailView: React.FC = () => {
   const [isTimerRunning, setIsTimerRunning] = useState<boolean>(false);
   const [isTimerFinished, setIsTimerFinished] = useState<boolean>(false);
 
-  // Lưu món yêu thích theo UserID
+  // Lưu món yêu thích theo UserID (Tài khoản mới mặc định là 0 món yêu thích)
   const favStorageKey = getUserStorageKey(currentUser?.userId, 'favorite_recipes');
   const [favorites, setFavorites] = useState<string[]>(() => {
     try {
       const saved = localStorage.getItem(favStorageKey);
       if (saved) return JSON.parse(saved);
     } catch {}
-    return ['REC001', 'REC002'];
+    return [];
   });
 
   // Toast phản hồi
@@ -310,12 +310,14 @@ export const RecipeDetailView: React.FC = () => {
     setTimeout(() => setToastMessage(null), 3500);
   };
 
-  // Đồng bộ lại danh sách yêu thích khi đổi User
+  // Đồng bộ lại danh sách yêu thích khi đổi User (Reset sạch theo từng tài khoản)
   useEffect(() => {
     try {
       const saved = localStorage.getItem(favStorageKey);
-      if (saved) setFavorites(JSON.parse(saved));
-    } catch {}
+      setFavorites(saved ? JSON.parse(saved) : []);
+    } catch {
+      setFavorites([]);
+    }
   }, [favStorageKey]);
 
   const toggleFavorite = (codeOrId: string, name: string, e?: React.MouseEvent) => {
@@ -523,7 +525,7 @@ export const RecipeDetailView: React.FC = () => {
     return { isAllergic: false, matchedAllergen: '' };
   };
 
-  // Kiểm tra khẩu vị không thích (Dislike)
+  // Kiểm tra khẩu vị không thích (Dislike) - Tìm toàn bộ nguyên liệu dính phải
   const checkUserDislike = (recipe: UserRecipeItem) => {
     const restrictions = userProfile?.foodRestrictions || [];
     const dislikes = userProfile?.dislikes || [];
@@ -531,7 +533,7 @@ export const RecipeDetailView: React.FC = () => {
 
     restrictions.forEach((r) => {
       if (r.restrictionType === 'DISLIKE') {
-        if (r.customKeyword) keywords.push(r.customKeyword);
+        if (r.customKeyword && !keywords.includes(r.customKeyword)) keywords.push(r.customKeyword);
         if (r.displayName && !keywords.includes(r.displayName)) keywords.push(r.displayName);
       }
     });
@@ -539,15 +541,20 @@ export const RecipeDetailView: React.FC = () => {
       if (!keywords.includes(d)) keywords.push(d);
     });
 
-    if (keywords.length === 0) return { hasDislike: false, matchedDislike: '' };
+    if (keywords.length === 0) return { hasDislike: false, matchedDislike: '', matchedDislikes: [] };
 
     const fullText = `${recipe.name} ${recipe.ingredients.map((i) => i.name).join(' ')} ${recipe.instructions}`.toLowerCase();
+    const matched: string[] = [];
     for (const dis of keywords) {
       if (fullText.includes(dis.toLowerCase())) {
-        return { hasDislike: true, matchedDislike: dis };
+        matched.push(dis);
       }
     }
-    return { hasDislike: false, matchedDislike: '' };
+    return {
+      hasDislike: matched.length > 0,
+      matchedDislike: matched.join(', '),
+      matchedDislikes: matched,
+    };
   };
 
   // Kiểm tra 1 nguyên liệu cụ thể có phải chất gây dị ứng không
@@ -1120,12 +1127,12 @@ export const RecipeDetailView: React.FC = () => {
                   {allergyCheck.isAllergic ? (
                     <div className="px-3 py-2 rounded-xl bg-rose-50 border border-rose-300 text-rose-800 text-[11px] font-bold flex items-center gap-1.5">
                       <ShieldAlert className="w-4 h-4 text-rose-600 shrink-0" />
-                      <span>⛔ Chứa [{allergyCheck.matchedAllergen}] trùng dị ứng của bạn (Có hỗ trợ đổi nguyên liệu)</span>
+                      <span>⛔ Chặn dị ứng: Có [{allergyCheck.matchedAllergen}] trùng dị ứng của bạn</span>
                     </div>
                   ) : dislikeCheck.hasDislike ? (
-                    <div className="px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-800 text-[11px] font-semibold flex items-center gap-1.5">
+                    <div className="px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-[11px] font-bold flex items-center gap-1.5">
                       <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                      <span>Lưu ý khẩu vị: Có [{dislikeCheck.matchedDislike}]</span>
+                      <span>⚠️ Cảnh báo: Có {dislikeCheck.matchedDislike}</span>
                     </div>
                   ) : null}
 
@@ -1268,6 +1275,7 @@ export const RecipeDetailView: React.FC = () => {
                 {paginatedRecipes.map((recipe) => {
                   const isFav = favorites.includes(recipe.code || recipe.id);
                   const allergyCheck = checkUserAllergy(recipe);
+                  const dislikeCheck = checkUserDislike(recipe);
 
                   return (
                     <tr
@@ -1295,6 +1303,11 @@ export const RecipeDetailView: React.FC = () => {
                               {allergyCheck.isAllergic && (
                                 <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-rose-100 text-rose-800 border border-rose-200">
                                   ⛔ Dị ứng: {allergyCheck.matchedAllergen}
+                                </span>
+                              )}
+                              {dislikeCheck.hasDislike && (
+                                <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-amber-100 text-amber-900 border border-amber-300">
+                                  ⚠️ Cảnh báo: Có {dislikeCheck.matchedDislike}
                                 </span>
                               )}
                             </div>

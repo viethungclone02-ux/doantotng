@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { useApp } from '../../context/AppContext';
+import { useApp, getUserStorageKey } from '../../context/AppContext';
 import { 
   Sparkles, 
   X, 
@@ -46,13 +46,19 @@ interface DisplayMessage {
 }
 
 export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({ isOpen, onClose }) => {
-  const { userProfile, budget, pantrySummary, todayNutrition, formatVND } = useApp();
+  const { userProfile, budget, pantrySummary, todayNutrition, formatVND, currentUser } = useApp();
   const { solarDateStr, lunar } = useRealtimeClock();
   const [inputMessage, setInputMessage] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [isMaximized, setIsMaximized] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  // Key lưu trữ cô lập tuyệt đối theo UserID
+  const chatHistoryKey = getUserStorageKey(currentUser?.userId, 'ai_chat_history');
+  const pantryStorageKey = getUserStorageKey(currentUser?.userId, 'virtual_pantry_items');
+  const mealPlanStorageKey = getUserStorageKey(currentUser?.userId, 'current_meal_plan');
+  const favStorageKey = getUserStorageKey(currentUser?.userId, 'favorite_recipes');
 
   // Hàm trích xuất toàn bộ dữ liệu thời gian thực của website SmartMealVN
   const gatherFullWebContext = (): FullWebContext => {
@@ -82,7 +88,7 @@ export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({ isOpen, onCl
     // 3. Tủ lạnh 3 ngăn & Cận date
     let rawPantryItems: any[] = [];
     try {
-      const saved = localStorage.getItem('smartmeal_virtual_pantry_items');
+      const saved = localStorage.getItem(pantryStorageKey);
       if (saved) rawPantryItems = JSON.parse(saved);
     } catch {}
 
@@ -130,7 +136,7 @@ export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({ isOpen, onCl
     // 4. Lịch thực đơn 7 ngày & Bữa ăn hôm nay
     let rawMealPlan: any[] = [];
     try {
-      const saved = localStorage.getItem('smartmeal_current_meal_plan');
+      const saved = localStorage.getItem(mealPlanStorageKey);
       if (saved) rawMealPlan = JSON.parse(saved);
     } catch {}
 
@@ -212,7 +218,7 @@ export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({ isOpen, onCl
     // 6. Món yêu thích
     let favoriteRecipes: string[] = [];
     try {
-      const savedFavs = localStorage.getItem('smartmeal_favorite_recipes');
+      const savedFavs = localStorage.getItem(favStorageKey);
       if (savedFavs) favoriteRecipes = JSON.parse(savedFavs);
     } catch {}
 
@@ -238,7 +244,7 @@ export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({ isOpen, onCl
 
   const [messages, setMessages] = useState<DisplayMessage[]>(() => {
     try {
-      const saved = localStorage.getItem('smartmeal_ai_chat_history');
+      const saved = localStorage.getItem(chatHistoryKey);
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.length > 0) return parsed;
@@ -247,30 +253,36 @@ export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({ isOpen, onCl
     return [];
   });
 
-  // Tự động lưu lịch sử hội thoại với AI vào LocalStorage
+  // Tự động lưu lịch sử hội thoại với AI vào LocalStorage theo chatHistoryKey cô lập
   useEffect(() => {
     if (messages.length > 0) {
       try {
-        localStorage.setItem('smartmeal_ai_chat_history', JSON.stringify(messages));
+        localStorage.setItem(chatHistoryKey, JSON.stringify(messages));
       } catch {}
     }
-  }, [messages]);
+  }, [messages, chatHistoryKey]);
 
-  // Tự động khởi tạo tin nhắn chào mừng liên kết chỉ số thời gian thực nếu chưa có tin nhắn nào
+  // Đồng bộ lại lịch sử hoặc reset tin nhắn chào mừng khi đổi tài khoản User
   useEffect(() => {
-    if (messages.length === 0) {
+    try {
+      const saved = localStorage.getItem(chatHistoryKey);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setMessages(parsed);
+          return;
+        }
+      }
       const welcome: DisplayMessage = {
-        id: 'welcome-msg',
+        id: `welcome-${currentUser?.userId || 'guest'}`,
         sender: 'ai',
         text: `Xin chào ${userProfile.name}! Tôi là **SmartMeal AI** 🤖\n\nTôi đã đồng bộ toàn bộ dữ liệu thời gian thực của bạn trên toàn bộ ứng dụng:\n• **Mục tiêu Gym:** ${userProfile.nutritionGoalLabel} (${userProfile.targetCalories.toLocaleString('vi-VN')} kcal/ngày, ${userProfile.macros.proteinG}g Đạm)\n• **Tiến độ hôm nay:** Đã nạp **${todayNutrition.consumedCalories} kcal** & **${todayNutrition.consumedProtein}g Protein** (Còn thiếu ${Math.max(0, userProfile.macros.proteinG - todayNutrition.consumedProtein)}g Đạm)\n• **Ví đi chợ còn lại:** **${formatVND(budget.remainingWeek)}** (Hạn mức ngày: ${formatVND(budget.dailyCap)})\n• **Cảnh báo dị ứng (Tuyệt đối không dùng):** Đang kích hoạt chặn *${userProfile.allergies.join(', ') || 'Không có'}*\n• **Tủ lạnh hiện có (Ưu tiên Zero-Waste):** *${pantrySummary.nearExpireItems.join('*, *')}*\n• **Lịch hôm nay:** ${solarDateStr} (Tức ${lunar.lunarDateStr})${lunar.isVegetarianDay ? `\n🌱 *Hôm nay là ${lunar.vegetarianReason} — Bạn có muốn ưu tiên món chay giàu đạm thực vật không?*` : ''}\n\nChào bạn ${userProfile.name.split(' ').slice(-1)[0]}! Bạn muốn tôi giải đáp câu hỏi nào về thực đơn, tủ lạnh, tiến độ đạm hôm nay hay chi tiêu ví?`,
         time: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }),
       };
       setMessages([welcome]);
-      try {
-        localStorage.setItem('smartmeal_ai_chat_history', JSON.stringify([welcome]));
-      } catch {}
-    }
-  }, [userProfile, budget, pantrySummary, todayNutrition]);
+      localStorage.setItem(chatHistoryKey, JSON.stringify([welcome]));
+    } catch {}
+  }, [chatHistoryKey, currentUser?.userId]);
 
   const quickPrompts = [
     'Hôm nay tôi đã ăn đủ đạm chưa? Còn thiếu bao nhiêu?',
@@ -300,13 +312,13 @@ export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({ isOpen, onCl
       {
         id: 'msg-reset',
         sender: 'ai',
-        text: 'Cuộc trò chuyện đã được làm mới. Tôi sẵn sàng lắng nghe câu hỏi tiếp theo từ bạn!',
+        text: `Cuộc trò chuyện đã được làm mới cho tài khoản ${userProfile.name}. Tôi sẵn sàng lắng nghe câu hỏi tiếp theo từ bạn!`,
         time: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }),
       },
     ];
     setMessages(resetMsg);
     try {
-      localStorage.setItem('smartmeal_ai_chat_history', JSON.stringify(resetMsg));
+      localStorage.setItem(chatHistoryKey, JSON.stringify(resetMsg));
     } catch {}
   };
 
@@ -359,10 +371,12 @@ export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({ isOpen, onCl
       const response = await aiService.chat(
         text,
         {
+          userId: currentUser?.userId,
           userName: userProfile.name,
           targetGoal: `${userProfile.nutritionGoalLabel} (${userProfile.targetCalories.toLocaleString('vi-VN')} kcal/ngày, ${userProfile.macros.proteinG}g Đạm)`,
           remainingBudget: budget.remainingWeek,
           allergies: userProfile.allergies,
+          dislikes: userProfile.dislikes,
           pantryItems: pantryForAi,
           isVegetarianDay: lunar.isVegetarianDay,
           vegetarianReason: lunar.vegetarianReason,

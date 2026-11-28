@@ -139,18 +139,47 @@ export class AuthService {
     const passwordHash = this.hashPassword(password);
 
     try {
-      // Gọi Parameterized Query an toàn tuyệt đối, chống SQL Injection
-      const result = await this.dataSource.query(
-        `EXEC sp_RegisterUser 
-          @Email = @0, 
-          @PasswordHash = @1, 
-          @FullName = @2, 
-          @PhoneNumber = @3, 
-          @IpAddress = @4`,
-        [email.trim().toLowerCase(), passwordHash, fullName.trim(), phoneNumber || null, ipAddress]
-      );
+      // 1. Thử gọi qua Stored Procedure sp_RegisterUser có Transaction Rollback
+      let user: any = null;
+      try {
+        const result = await this.dataSource.query(
+          `EXEC sp_RegisterUser 
+            @Email = @0, 
+            @PasswordHash = @1, 
+            @FullName = @2, 
+            @PhoneNumber = @3, 
+            @IpAddress = @4`,
+          [email.trim().toLowerCase(), passwordHash, fullName.trim(), phoneNumber || null, ipAddress]
+        );
+        user = Array.isArray(result) && result.length > 0 ? result[0] : null;
+      } catch (spErr: any) {
+        // Nếu DB chưa có sẵn SP sp_RegisterUser, fallback an toàn sang Parameterized SQL
+        if (spErr.message && (spErr.message.includes('sp_RegisterUser') || spErr.message.includes('Could not find stored procedure'))) {
+          const existing = await this.dataSource.query(`SELECT UserId FROM Users WHERE Email = @0`, [email.trim().toLowerCase()]);
+          if (existing && existing.length > 0) {
+            throw new BadRequestException('Email này đã được sử dụng. Vui lòng đăng nhập hoặc dùng email khác.');
+          }
+          const insertRes = await this.dataSource.query(
+            `INSERT INTO Users (Email, PasswordHash, FullName, PhoneNumber, Role, Status, IsDeleted, CreatedAt)
+             OUTPUT INSERTED.UserId, INSERTED.Email, INSERTED.FullName, INSERTED.Role, INSERTED.Status
+             VALUES (@0, @1, @2, @3, 'User', 'Active', 0, GETDATE())`,
+            [email.trim().toLowerCase(), passwordHash, fullName.trim(), phoneNumber || null]
+          );
+          user = insertRes[0];
+          // Khởi tạo profile mặc định
+          await this.dataSource.query(
+            `IF NOT EXISTS (SELECT 1 FROM User_Profiles WHERE UserId = @0)
+             BEGIN
+               INSERT INTO User_Profiles (UserId, HeightCm, CurrentWeightKg, TargetWeightKg, Age, Gender, ActivityLevel, NutritionGoal, WeeklyBudget, DailyCap)
+               VALUES (@0, 170, 65, 65, 25, N'Nam', 1.55, 'maintenance', 700000, 100000);
+             END`,
+            [user.UserId]
+          );
+        } else {
+          throw spErr;
+        }
+      }
 
-      const user = Array.isArray(result) && result.length > 0 ? result[0] : null;
       if (!user) {
         throw new InternalServerErrorException('Đăng ký không thành công. Vui lòng thử lại.');
       }
@@ -198,7 +227,7 @@ export class AuthService {
     // 1. Kiểm tra Rate Limiting chống Brute-force
     this.checkRateLimit(rateLimitKey);
 
-    // 2. Lấy thông tin tài khoản qua Stored Procedure sp_LoginUser
+    // 2. Lấy thông tin tài khoản qua Stored Procedure sp_LoginUser (kèm fallback nếu SP chưa được nạp vào DB)
     let userRecord: any = null;
     try {
       const rows = await this.dataSource.query(
@@ -208,8 +237,20 @@ export class AuthService {
       if (Array.isArray(rows) && rows.length > 0) {
         userRecord = rows[0];
       }
-    } catch (err: any) {
-      throw new InternalServerErrorException('Lỗi kết nối cơ sở dữ liệu khi kiểm tra tài khoản.');
+    } catch (spErr: any) {
+      try {
+        const fallbackRows = await this.dataSource.query(
+          `SELECT UserId, Email, PasswordHash, FullName, PhoneNumber, Role, Status, HasCompletedOnboarding 
+           FROM Users 
+           WHERE Email = @0 AND IsDeleted = 0`,
+          [cleanEmail]
+        );
+        if (Array.isArray(fallbackRows) && fallbackRows.length > 0) {
+          userRecord = fallbackRows[0];
+        }
+      } catch (dbErr: any) {
+        throw new InternalServerErrorException('Lỗi kết nối cơ sở dữ liệu khi kiểm tra tài khoản.');
+      }
     }
 
     // Nếu không tìm thấy Email trong hệ thống

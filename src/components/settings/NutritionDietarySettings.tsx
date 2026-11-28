@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { useApp } from '../../context/AppContext';
+import { useApp, getUserStorageKey } from '../../context/AppContext';
 import {
   Dumbbell,
   Flame,
@@ -48,7 +48,7 @@ interface WeightHistoryRow {
 }
 
 export const NutritionDietarySettings: React.FC = () => {
-  const { userProfile, budget, updateNutritionSettings, updateFoodRestrictions } = useApp();
+  const { userProfile, budget, currentUser, updateNutritionSettings, updateFoodRestrictions } = useApp();
   const formatVND = (num: number) => new Intl.NumberFormat('vi-VN').format(num) + 'đ';
 
   // =========================================================================
@@ -283,6 +283,32 @@ export const NutritionDietarySettings: React.FC = () => {
         await updateFoodRestrictions(restrictions);
       }
 
+      // Lưu bản ghi lịch sử mới khi user cập nhật cân nặng/mục tiêu (Cô lập theo UserID)
+      const newHistoryEntry: WeightHistoryRow = {
+        id: `wh-${Date.now()}`,
+        dateStr: new Date().toLocaleDateString('vi-VN'),
+        weightKg: currentWeightKg,
+        goal: nutritionGoal,
+        goalLabel:
+          nutritionGoal === 'cutting'
+            ? 'Giảm mỡ giữ cơ (Cutting)'
+            : nutritionGoal === 'bulking'
+            ? 'Tăng cơ nạc (Lean Bulking)'
+            : 'Duy trì vóc dáng (Maintenance)',
+        tdeeKcal: tdee,
+        targetKcal: dailyTargetKcal,
+        targetProteinG: proteinGrams,
+        weeklyBudgetVND: weeklyBudgetCap,
+        notes: `Cập nhật ngày ${new Date().toLocaleDateString('vi-VN')} - Tỷ lệ ${proteinPct}P / ${carbsPct}C / ${fatPct}F`,
+      };
+      setWeightHistoryData((prev) => {
+        const updated = [newHistoryEntry, ...prev.filter((item) => item.dateStr !== newHistoryEntry.dateStr)];
+        try {
+          localStorage.setItem(weightStorageKey, JSON.stringify(updated));
+        } catch {}
+        return updated;
+      });
+
       setSaveSuccess(true);
       setTimeout(() => setSaveSuccess(false), 4000);
     } catch (err) {
@@ -293,142 +319,63 @@ export const NutritionDietarySettings: React.FC = () => {
   };
 
   // =========================================================================
-  // DỮ LIỆU BẢNG LỊCH SỬ CÂN NẶNG & THAY ĐỔI MỤC TIÊU (FULL WIDTH DƯỚI CÙNG)
+  // DỮ LIỆU BẢNG LỊCH SỬ CÂN NẶNG & THAY ĐỔI MỤC TIÊU (LƯU & CÔ LẬP THEO USERID)
   // =========================================================================
-  const weightHistoryData: WeightHistoryRow[] = [
-    {
-      id: 'wh-01',
-      dateStr: '15/11/2026',
-      weightKg: 68.0,
-      goal: 'bulking',
-      goalLabel: 'Tăng cơ nạc (Lean Bulking)',
-      tdeeKcal: 2350,
-      targetKcal: 2200,
-      targetProteinG: 160,
-      weeklyBudgetVND: 820000,
-      notes: 'Tăng lượng đạm chuẩn bị chu kỳ siết nhẹ, loại bỏ tôm đậu phộng',
-    },
-    {
-      id: 'wh-02',
-      dateStr: '08/11/2026',
-      weightKg: 67.5,
-      goal: 'bulking',
-      goalLabel: 'Tăng cơ nạc (Lean Bulking)',
-      tdeeKcal: 2300,
-      targetKcal: 2250,
-      targetProteinG: 155,
-      weeklyBudgetVND: 800000,
-      notes: 'Thêm bữa phụ trước tập tạ (bánh mì nguyên cám + chuối)',
-    },
-    {
-      id: 'wh-03',
-      dateStr: '01/11/2026',
-      weightKg: 67.0,
-      goal: 'maintenance',
-      goalLabel: 'Duy trì vóc dáng (Maintenance)',
-      tdeeKcal: 2250,
-      targetKcal: 2250,
-      targetProteinG: 150,
-      weeklyBudgetVND: 750000,
-      notes: 'Tuần deload nghỉ ngơi, giữ mức calo cân bằng',
-    },
-    {
-      id: 'wh-04',
-      dateStr: '25/10/2026',
-      weightKg: 66.8,
-      goal: 'cutting',
-      goalLabel: 'Giảm mỡ giữ cơ (Cutting)',
-      tdeeKcal: 2100,
-      targetKcal: 1700,
-      targetProteinG: 150,
-      weeklyBudgetVND: 700000,
-      notes: 'Cắt giảm 400 kcal dầu mỡ, ăn nhiều rau xanh và ức gà hấp',
-    },
-    {
-      id: 'wh-05',
-      dateStr: '18/10/2026',
-      weightKg: 67.2,
-      goal: 'cutting',
-      goalLabel: 'Giảm mỡ giữ cơ (Cutting)',
-      tdeeKcal: 2150,
-      targetKcal: 1750,
-      targetProteinG: 145,
-      weeklyBudgetVND: 700000,
-      notes: 'Bắt đầu chu kỳ siết mỡ bụng, chạy bộ nhẹ 20 phút sau buổi tạ',
-    },
-    {
-      id: 'wh-06',
-      dateStr: '11/10/2026',
-      weightKg: 67.8,
-      goal: 'maintenance',
-      goalLabel: 'Duy trì vóc dáng (Maintenance)',
-      tdeeKcal: 2200,
-      targetKcal: 2200,
-      targetProteinG: 140,
-      weeklyBudgetVND: 720000,
-      notes: 'Giữ cân ổn định sau giải thể thao, đi chợ WinMart & Chợ Dân Sinh',
-    },
-    {
-      id: 'wh-07',
-      dateStr: '04/10/2026',
-      weightKg: 68.2,
-      goal: 'bulking',
-      goalLabel: 'Tăng cơ nạc (Lean Bulking)',
-      tdeeKcal: 2400,
-      targetKcal: 2350,
-      targetProteinG: 160,
-      weeklyBudgetVND: 850000,
-      notes: 'Tập nặng 5 buổi/tuần, tăng bổ sung yến mạch và thịt bò bắp',
-    },
-    {
-      id: 'wh-08',
-      dateStr: '27/09/2026',
-      weightKg: 67.9,
-      goal: 'bulking',
-      goalLabel: 'Tăng cơ nạc (Lean Bulking)',
-      tdeeKcal: 2380,
-      targetKcal: 2300,
-      targetProteinG: 155,
-      weeklyBudgetVND: 830000,
-      notes: 'Meal prep nấu gộp 3 ngày/lần để tiết kiệm tiền điện và gia vị',
-    },
-    {
-      id: 'wh-09',
-      dateStr: '20/09/2026',
-      weightKg: 67.4,
-      goal: 'maintenance',
-      goalLabel: 'Duy trì vóc dáng (Maintenance)',
-      tdeeKcal: 2250,
-      targetKcal: 2250,
-      targetProteinG: 145,
-      weeklyBudgetVND: 750000,
-      notes: 'Cân bằng dinh dưỡng cho tuần thi giữa kỳ',
-    },
-    {
-      id: 'wh-10',
-      dateStr: '13/09/2026',
-      weightKg: 67.1,
-      goal: 'cutting',
-      goalLabel: 'Giảm mỡ giữ cơ (Cutting)',
-      tdeeKcal: 2150,
-      targetKcal: 1750,
-      targetProteinG: 140,
-      weeklyBudgetVND: 680000,
-      notes: 'Ăn thanh đạm ngày Rằm Âm lịch với đậu hũ non và nấm đùi gà',
-    },
-    {
-      id: 'wh-11',
-      dateStr: '06/09/2026',
-      weightKg: 67.6,
-      goal: 'maintenance',
-      goalLabel: 'Duy trì vóc dáng (Maintenance)',
-      tdeeKcal: 2200,
-      targetKcal: 2200,
-      targetProteinG: 140,
-      weeklyBudgetVND: 700000,
-      notes: 'Khởi tạo hồ sơ SmartMealVN ban đầu',
-    },
-  ];
+  const weightStorageKey = getUserStorageKey(currentUser?.userId, 'weight_history');
+  const [weightHistoryData, setWeightHistoryData] = useState<WeightHistoryRow[]>(() => {
+    try {
+      const saved = localStorage.getItem(weightStorageKey);
+      if (saved) return JSON.parse(saved);
+    } catch {}
+    return [
+      {
+        id: `wh-${Date.now()}`,
+        dateStr: new Date().toLocaleDateString('vi-VN'),
+        weightKg: userProfile.currentWeightKg || 65,
+        goal: userProfile.nutritionGoal || 'maintenance',
+        goalLabel:
+          userProfile.nutritionGoal === 'cutting'
+            ? 'Giảm mỡ giữ cơ (Cutting)'
+            : userProfile.nutritionGoal === 'bulking'
+            ? 'Tăng cơ nạc (Lean Bulking)'
+            : 'Duy trì vóc dáng (Maintenance)',
+        tdeeKcal: userProfile.tdee || 2100,
+        targetKcal: userProfile.targetCalories || 2100,
+        targetProteinG: userProfile.macros?.proteinG || 120,
+        weeklyBudgetVND: budget.weeklyBudget || 700000,
+        notes: 'Thiết lập ban đầu khi kích hoạt hồ sơ thể chất SmartMeal VN',
+      },
+    ];
+  });
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(weightStorageKey);
+      if (saved) {
+        setWeightHistoryData(JSON.parse(saved));
+      } else {
+        const initialRecord: WeightHistoryRow = {
+          id: `wh-${Date.now()}`,
+          dateStr: new Date().toLocaleDateString('vi-VN'),
+          weightKg: userProfile.currentWeightKg || 65,
+          goal: userProfile.nutritionGoal || 'maintenance',
+          goalLabel:
+            userProfile.nutritionGoal === 'cutting'
+              ? 'Giảm mỡ giữ cơ (Cutting)'
+              : userProfile.nutritionGoal === 'bulking'
+              ? 'Tăng cơ nạc (Lean Bulking)'
+              : 'Duy trì vóc dáng (Maintenance)',
+          tdeeKcal: userProfile.tdee || 2100,
+          targetKcal: userProfile.targetCalories || 2100,
+          targetProteinG: userProfile.macros?.proteinG || 120,
+          weeklyBudgetVND: budget.weeklyBudget || 700000,
+          notes: 'Thiết lập ban đầu khi kích hoạt hồ sơ thể chất SmartMeal VN',
+        };
+        setWeightHistoryData([initialRecord]);
+        localStorage.setItem(weightStorageKey, JSON.stringify([initialRecord]));
+      }
+    } catch {}
+  }, [weightStorageKey, userProfile.currentWeightKg, userProfile.nutritionGoal]);
 
   // Định nghĩa cột cho Bảng Lịch Sử
   const historyColumns: ColumnDef<WeightHistoryRow>[] = [
@@ -889,6 +836,32 @@ export const NutritionDietarySettings: React.FC = () => {
               </div>
 
             </div>
+
+            {/* Cảnh báo an toàn y tế và giới hạn dinh dưỡng khoa học */}
+            {gender === 'female' && dailyTargetKcal < 1200 && (
+              <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-300 text-rose-900 text-xs flex items-center gap-2.5">
+                <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+                <span>
+                  <strong>🚨 Cảnh báo y tế:</strong> Mức năng lượng {dailyTargetKcal} kcal/ngày dưới ngưỡng an toàn tối thiểu cho nữ giới (1,200 kcal/ngày). Cắt giảm sâu hơn mức này dễ gây mệt mỏi, suy giảm chuyển hóa nền và mất cơ.
+                </span>
+              </div>
+            )}
+            {gender === 'male' && dailyTargetKcal < 1500 && (
+              <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-300 text-rose-900 text-xs flex items-center gap-2.5">
+                <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+                <span>
+                  <strong>🚨 Cảnh báo y tế:</strong> Mức năng lượng {dailyTargetKcal} kcal/ngày dưới ngưỡng an toàn tối thiểu cho nam giới (1,500 kcal/ngày). Hãy điều chỉnh để đảm bảo sức khỏe luyện tập.
+                </span>
+              </div>
+            )}
+            {(proteinPct < 15 || fatPct < 15) && (
+              <div className="p-3 rounded-2xl bg-amber-50 border border-amber-300 text-amber-900 text-xs flex items-center gap-2">
+                <Info className="w-4 h-4 text-amber-600 shrink-0" />
+                <span>
+                  <strong>⚠️ Lưu ý tỷ lệ Macro:</strong> Cơ thể cần tối thiểu 15% Protein và 15% Chất béo thiết yếu để duy trì tái tạo mô cơ và nội tiết.
+                </span>
+              </div>
+            )}
 
             {/* Tỷ lệ chia Calo cho các bữa trong ngày */}
             <div className="pt-3 border-t border-slate-100">
