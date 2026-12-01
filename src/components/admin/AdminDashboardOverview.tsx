@@ -69,6 +69,9 @@ export const AdminDashboardOverview: React.FC<AdminDashboardOverviewProps> = ({
     return new Intl.NumberFormat('vi-VN').format(amount) + 'đ';
   };
 
+  const isDbOnline = sysStatus?.database.connected === true && sysStatus?.database.status === 'ONLINE';
+  const isServerOnline = sysStatus?.server.status === 'ONLINE';
+
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
       {/* 1. HERO BANNER CHÀO MỪNG QUẢN TRỊ VIÊN */}
@@ -81,20 +84,26 @@ export const AdminDashboardOverview: React.FC<AdminDashboardOverviewProps> = ({
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-500/20 border border-rose-500/40 text-rose-300 text-xs font-black uppercase tracking-wider">
                 <ShieldCheck className="w-3.5 h-3.5 text-rose-400" />
-                Giai Đoạn 1: RBAC Core Shell Active
+                Trung Tâm Điều Hành Hệ Thống (RBAC)
               </span>
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-[11px] font-bold">
-                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                MS SQL Server 2019 Online
+              <span
+                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
+                  isDbOnline
+                    ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300'
+                    : 'bg-rose-500/20 border-rose-500/40 text-rose-300'
+                }`}
+              >
+                <span className={`w-2 h-2 rounded-full ${isDbOnline ? 'bg-emerald-400 animate-pulse' : 'bg-rose-500'}`}></span>
+                {isLoading ? 'Đang kiểm tra SQL...' : isDbOnline ? 'MS SQL Server 2019 Online' : 'MS SQL Server Offline'}
               </span>
             </div>
 
             <h1 className="text-xl sm:text-2xl lg:text-3xl font-black tracking-tight text-white">
-              Trung Tâm Điều Hành SmartMeal VN
+              Bảng Điều Khiển Quản Trị SmartMeal VN
             </h1>
 
             <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-              Xin chào, <span className="font-bold text-emerald-400">{currentUser?.fullName || 'Quản Trị Viên'}</span>! Hệ thống phân quyền RBAC 2 tầng (NestJS RolesGuard + MS SQL Server Role) đang hoạt động ổn định. Dưới đây là các chỉ số vận hành thời gian thực.
+              Xin chào, <span className="font-bold text-emerald-400">{currentUser?.fullName || 'Quản Trị Viên'}</span>! Toàn bộ số liệu dưới đây được truy vấn trực tiếp từ MS SQL Server 2019 theo thời gian thực. Mọi thay đổi của bạn sẽ đồng bộ tức thì sang giao diện người dùng.
             </p>
           </div>
 
@@ -225,167 +234,54 @@ export const AdminDashboardOverview: React.FC<AdminDashboardOverviewProps> = ({
         </div>
       </div>
 
-      {/* 3. LỘ TRÌNH 4 GIAI ĐOẠN ĐỒ ÁN TỐT NGHIỆP */}
-      <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-4">
-          <div>
-            <h2 className="text-base font-black text-slate-900 flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-emerald-600" />
-              Lộ Trình Phát Triển 4 Giai Đoạn (Admin Portal Architecture)
-            </h2>
-            <p className="text-xs text-slate-500">
-              Kế hoạch xây dựng phân hệ Quản trị viên chuẩn chỉnh cho đồ án tốt nghiệp năm 2026.
-            </p>
-          </div>
-          <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-bold border border-emerald-200 shrink-0">
-            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-            6 Phân Hệ Hoàn Chỉnh 100%
-          </span>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 pt-1">
-          {/* Giai đoạn 1 */}
-          <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-300 space-y-2 relative">
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded bg-emerald-600 text-white">
-                GIAI ĐOẠN 1
-              </span>
-              <span className="text-xs font-black text-emerald-700">100% DONE</span>
-            </div>
-            <h3 className="text-xs font-bold text-slate-900">
-              Nền Tảng RBAC & Khung Admin
-            </h3>
-            <p className="text-[11px] text-slate-600 leading-relaxed">
-              • NestJS RolesGuard & @Roles('Admin')<br />
-              • Khung Layout Admin, Sidebar & Header<br />
-              • Chặn 403 Forbidden cho User thường
-            </p>
-            <div className="pt-1 flex items-center gap-1 text-[11px] text-emerald-700 font-bold">
-              <CheckCircle2 className="w-3.5 h-3.5" />
-              <span>Đang vận hành</span>
-            </div>
-          </div>
-
-          {/* Giai đoạn 2 */}
-          <div
-            onClick={() => onNavigateTab?.('admin-recipes')}
-            className="p-4 rounded-2xl bg-indigo-50/70 border border-indigo-300 space-y-2 hover:bg-indigo-100/50 transition-all cursor-pointer group"
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded bg-indigo-600 text-white">
-                GIAI ĐOẠN 2
-              </span>
-              <span className="text-xs font-black text-indigo-700">100% DONE</span>
-            </div>
-            <h3 className="text-xs font-bold text-slate-900">
-              Kho Món Ăn & Nguyên Liệu Dị Ứng
-            </h3>
-            <p className="text-[11px] text-slate-600 leading-relaxed">
-              • Bảng chuẩn Món ăn 4 tiêu chí<br />
-              • Quản lý Nguyên liệu & Nhãn Dị ứng<br />
-              • CRUD Calo, Đạm, Carbs & Fat
-            </p>
-            <div className="pt-1 flex items-center gap-1 text-[11px] text-indigo-700 font-bold">
-              <CheckCircle2 className="w-3.5 h-3.5" />
-              <span>Bấm mở Kho Món Ăn →</span>
-            </div>
-          </div>
-
-          {/* Giai đoạn 3 */}
-          <div
-            onClick={() => onNavigateTab?.('admin-pricing')}
-            className="p-4 rounded-2xl bg-sky-50/70 border border-sky-300 space-y-2 hover:bg-sky-100/50 transition-all cursor-pointer group"
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded bg-sky-600 text-white">
-                GIAI ĐOẠN 3
-              </span>
-              <span className="text-xs font-black text-sky-700">100% DONE</span>
-            </div>
-            <h3 className="text-xs font-bold text-slate-900">
-              Bảng Giá Siêu Thị & Duyệt Giá OCR
-            </h3>
-            <p className="text-[11px] text-slate-600 leading-relaxed">
-              • Ma trận giá WinMart, BHX, Chợ<br />
-              • Chỉnh sửa đơn giá trực tiếp Inline<br />
-              • Hàng đợi kiểm duyệt hóa đơn OCR
-            </p>
-            <div className="pt-1 flex items-center gap-1 text-[11px] text-sky-700 font-bold">
-              <CheckCircle2 className="w-3.5 h-3.5" />
-              <span>Bấm mở Bảng Giá Thị Trường →</span>
-            </div>
-          </div>
-
-          {/* Giai đoạn 4 */}
-          <div
-            onClick={() => onNavigateTab?.('admin-users')}
-            className="p-4 rounded-2xl bg-purple-50/70 border border-purple-300 space-y-2 hover:bg-purple-100/50 transition-all cursor-pointer group"
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded bg-purple-600 text-white">
-                GIAI ĐOẠN 4
-              </span>
-              <span className="text-xs font-black text-purple-700">100% DONE</span>
-            </div>
-            <h3 className="text-xs font-bold text-slate-900">
-              Quản Trị Người Dùng & Phân Quyền
-            </h3>
-            <p className="text-[11px] text-slate-600 leading-relaxed">
-              • Phân quyền vai trò (Admin / User)<br />
-              • Khóa/Mở tài khoản, Đặt lại mật khẩu<br />
-              • Duyệt hồ sơ & Kiểm soát trạng thái
-            </p>
-            <div className="pt-1 flex items-center gap-1 text-[11px] text-purple-700 font-bold">
-              <CheckCircle2 className="w-3.5 h-3.5" />
-              <span>Bấm mở Quản Trị User →</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* 4. TRẠNG THÁI CƠ SỞ HẠ TẦNG & AUDIT LOGS MINI */}
+      {/* 3. TRẠNG THÁI CƠ SỞ HẠ TẦNG THỰC TẾ & AUDIT LOGS GẦN NHẤT */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Cột trái (1 phần): Tình trạng Hệ Thống Server & SQL */}
+        {/* Cột trái (1 phần): Tình trạng Hệ Thống Server & SQL (Live Online/Offline) */}
         <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs space-y-4">
-          <h2 className="text-sm font-black text-slate-900 flex items-center gap-2">
-            <Server className="w-4 h-4 text-emerald-600" />
-            Trạng Thái Hạ Tầng Kỹ Thuật
-          </h2>
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-black text-slate-900 flex items-center gap-2">
+              <Server className="w-4 h-4 text-emerald-600" />
+              Trạng Thái Hạ Tầng Kỹ Thuật
+            </h2>
+            <span className="text-[10px] font-mono text-slate-400">
+              {sysStatus?.server.timestamp ? new Date(sysStatus.server.timestamp).toLocaleTimeString('vi-VN') : '--:--'}
+            </span>
+          </div>
 
           <div className="space-y-3">
             {/* Database */}
-            <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2">
+            <div className={`p-3.5 rounded-2xl border space-y-2 ${isDbOnline ? 'bg-slate-50 border-slate-200/80' : 'bg-rose-50/70 border-rose-300'}`}>
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                  <Database className="w-3.5 h-3.5 text-emerald-600" />
+                  <Database className={`w-3.5 h-3.5 ${isDbOnline ? 'text-emerald-600' : 'text-rose-600'}`} />
                   MS SQL Server 2019
                 </span>
-                <span className="text-[10px] font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">
-                  {sysStatus?.database.status || 'ONLINE'}
+                <span className={`text-[10px] font-black px-2 py-0.5 rounded-full ${isDbOnline ? 'text-emerald-700 bg-emerald-100' : 'text-rose-700 bg-rose-100'}`}>
+                  {isLoading ? 'ĐANG KIỂM TRA' : sysStatus?.database.status || 'OFFLINE'}
                 </span>
               </div>
               <div className="text-[11px] text-slate-500 space-y-0.5">
-                <p>• Database: <span className="font-mono text-slate-700 font-bold">{sysStatus?.database.databaseName || 'SmartMealVN'}</span></p>
-                <p>• Bảng cốt lõi: <span className="font-bold text-slate-700">{sysStatus?.database.tableCount || 10} bảng</span></p>
-                <p>• Stored Procedures: <span className="font-bold text-slate-700">{sysStatus?.database.storedProcedureCount || 8} thủ tục</span></p>
+                <p>• Database: <span className="font-mono text-slate-700 font-bold">{sysStatus?.database.databaseName || 'Chưa kết nối'}</span></p>
+                <p>• Bảng dữ liệu: <span className="font-bold text-slate-700">{sysStatus?.database.tableCount ?? 0} bảng</span></p>
+                <p>• Stored Procedures: <span className="font-bold text-slate-700">{sysStatus?.database.storedProcedureCount ?? 0} thủ tục</span></p>
               </div>
             </div>
 
             {/* Backend NestJS */}
-            <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2">
+            <div className={`p-3.5 rounded-2xl border space-y-2 ${isServerOnline ? 'bg-slate-50 border-slate-200/80' : 'bg-rose-50/70 border-rose-300'}`}>
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                  <Server className="w-3.5 h-3.5 text-indigo-600" />
+                  <Server className={`w-3.5 h-3.5 ${isServerOnline ? 'text-indigo-600' : 'text-rose-600'}`} />
                   Backend NestJS v10
                 </span>
-                <span className="text-[10px] font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">
-                  {sysStatus?.server.status || 'ONLINE'}
+                <span className={`text-[10px] font-black px-2 py-0.5 rounded-full ${isServerOnline ? 'text-emerald-700 bg-emerald-100' : 'text-rose-700 bg-rose-100'}`}>
+                  {isLoading ? 'ĐANG KIỂM TRA' : sysStatus?.server.status || 'OFFLINE'}
                 </span>
               </div>
               <div className="text-[11px] text-slate-500 space-y-0.5">
-                <p>• Cổng kết nối: <span className="font-mono text-slate-700 font-bold">5000/api</span></p>
-                <p>• Thời gian chạy: <span className="font-bold text-slate-700">{Math.floor((sysStatus?.server.uptimeSeconds || 3600) / 60)} phút</span></p>
-                <p>• RAM sử dụng: <span className="font-bold text-slate-700">{sysStatus?.server.memoryRssMB || 84} MB</span></p>
+                <p>• Runtime: <span className="font-mono text-slate-700 font-bold">{sysStatus?.server.runtime || 'N/A'}</span></p>
+                <p>• Thời gian chạy (Uptime): <span className="font-bold text-slate-700">{isServerOnline ? `${Math.floor((sysStatus?.server.uptimeSeconds || 0) / 60)} phút` : '0 phút (Ngưng kết nối)'}</span></p>
+                <p>• RAM thực tế (RSS / Heap): <span className="font-bold text-slate-700">{sysStatus?.server.memoryRssMB ?? 0} MB / {sysStatus?.server.memoryHeapUsedMB ?? 0} MB</span></p>
               </div>
             </div>
 
@@ -394,22 +290,22 @@ export const AdminDashboardOverview: React.FC<AdminDashboardOverviewProps> = ({
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-rose-900 flex items-center gap-1.5">
                   <Lock className="w-3.5 h-3.5 text-rose-600" />
-                  Phân Quyền RBAC
+                  Bảo Mật & Phân Quyền RBAC
                 </span>
                 <span className="text-[10px] font-bold text-rose-700 bg-rose-100 px-2 py-0.5 rounded-full">
-                  KÍCH HOẠT
+                  {sysStatus?.security.rbacEnabled ? 'KÍCH HOẠT' : 'TẮT'}
                 </span>
               </div>
               <div className="text-[11px] text-slate-600 space-y-0.5">
-                <p>• Thuật toán JWT: <span className="font-mono font-bold">HS256 (256-bit)</span></p>
-                <p>• Phân quyền Server: <span className="font-mono font-bold text-rose-700">RolesGuard</span></p>
-                <p>• Bảo mật mật khẩu: <span className="font-mono font-bold">PBKDF2 SHA-256</span></p>
+                <p>• Thuật toán JWT: <span className="font-mono font-bold">{sysStatus?.security.jwtAlgorithm || 'HS256'}</span></p>
+                <p>• Chặn truy cập trái phép: <span className="font-mono font-bold text-rose-700">RolesGuard (@Roles)</span></p>
+                <p>• Mã hóa mật khẩu: <span className="font-mono font-bold">PBKDF2 SHA-256</span></p>
               </div>
             </div>
           </div>
         </div>
 
-        {/* Cột phải (2 phần): Lịch sử Thao Tác Hệ Thống (Audit Logs Preview) */}
+        {/* Cột phải (2 phần): Lịch sử Thao Tác Hệ Thống Gần Nhất (Audit Trail thật từ SQL) */}
         <div className="lg:col-span-2 bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-black text-slate-900 flex items-center gap-2">
@@ -420,7 +316,7 @@ export const AdminDashboardOverview: React.FC<AdminDashboardOverviewProps> = ({
               onClick={() => onNavigateTab?.('admin-audit')}
               className="text-xs font-bold text-emerald-600 hover:text-emerald-700 flex items-center gap-1 cursor-pointer"
             >
-              <span>Xem tất cả</span>
+              <span>Xem toàn bộ nhật ký</span>
               <ChevronRight className="w-3.5 h-3.5" />
             </button>
           </div>
@@ -430,10 +326,10 @@ export const AdminDashboardOverview: React.FC<AdminDashboardOverviewProps> = ({
               <thead>
                 <tr className="border-b border-slate-200 text-slate-400 text-[10px] uppercase font-bold tracking-wider">
                   <th className="py-2.5 px-3">Thời gian</th>
-                  <th className="py-2.5 px-3">Tài khoản</th>
+                  <th className="py-2.5 px-3">Người thực hiện</th>
                   <th className="py-2.5 px-3">Hành vi</th>
-                  <th className="py-2.5 px-3">Bảng / Thực thể</th>
-                  <th className="py-2.5 px-3">IP</th>
+                  <th className="py-2.5 px-3">Bảng / Đối tượng</th>
+                  <th className="py-2.5 px-3">Địa chỉ IP</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -441,7 +337,7 @@ export const AdminDashboardOverview: React.FC<AdminDashboardOverviewProps> = ({
                   stats.recentAuditLogs.map((log) => (
                     <tr key={log.id} className="hover:bg-slate-50/80 transition-colors">
                       <td className="py-2.5 px-3 text-slate-500 font-mono text-[11px] whitespace-nowrap">
-                        {new Date(log.loggedAt).toLocaleTimeString('vi-VN')}
+                        {new Date(log.loggedAt).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}
                       </td>
                       <td className="py-2.5 px-3">
                         <div className="font-bold text-slate-800">{log.userFullName}</div>
@@ -449,12 +345,13 @@ export const AdminDashboardOverview: React.FC<AdminDashboardOverviewProps> = ({
                       </td>
                       <td className="py-2.5 px-3">
                         <span
-                          className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold ${log.action.includes('SUCCESS')
+                          className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold ${
+                            log.action.includes('CREATE') || log.action.includes('SUCCESS') || log.action.includes('APPROVE')
                               ? 'bg-emerald-100 text-emerald-800'
-                              : log.action.includes('FAIL')
+                              : log.action.includes('DELETE') || log.action.includes('LOCK') || log.action.includes('FAIL')
                                 ? 'bg-rose-100 text-rose-800'
-                                : 'bg-slate-100 text-slate-700'
-                            }`}
+                                : 'bg-indigo-100 text-indigo-800'
+                          }`}
                         >
                           {log.action}
                         </span>
@@ -462,15 +359,15 @@ export const AdminDashboardOverview: React.FC<AdminDashboardOverviewProps> = ({
                       <td className="py-2.5 px-3 text-slate-600 font-mono text-[11px]">
                         {log.entityName} {log.entityId ? `#${log.entityId}` : ''}
                       </td>
-                      <td className="py-2.5 px-3 text-slate-400 font-mono text-[10px]">
+                      <td className="py-2.5 px-3 text-slate-600 font-mono text-[11px]">
                         {log.ipAddress || '127.0.0.1'}
                       </td>
                     </tr>
                   ))
                 ) : (
                   <tr>
-                    <td colSpan={5} className="py-6 text-center text-slate-400 italic">
-                      Chưa có bản ghi nhật ký kiểm toán nào gần đây.
+                    <td colSpan={5} className="py-8 text-center text-slate-400 italic">
+                      Chưa có bản ghi nhật ký kiểm toán nào trong SQL Server.
                     </td>
                   </tr>
                 )}

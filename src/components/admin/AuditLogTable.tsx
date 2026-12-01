@@ -138,7 +138,11 @@ export const AuditLogTable: React.FC = () => {
               <option value="Users">👤 Users (Tài khoản & Xác thực)</option>
               <option value="Recipes">🍳 Recipes (Kho Món Ăn)</option>
               <option value="Ingredients">🥕 Ingredients (Nguyên Liệu)</option>
+              <option value="Allergens">⚠️ Allergens (Nhãn Dị Ứng)</option>
+              <option value="Allergen_Substitutions">🔄 Allergen_Substitutions (Quy Tắc Đổi Món)</option>
               <option value="Store_Prices">🏪 Store_Prices (Đơn Giá Siêu Thị)</option>
+              <option value="System_Notifications">🔔 System_Notifications (Thông Báo)</option>
+              <option value="System_Configs">⚙️ System_Configs (Tham Số Hệ Thống)</option>
               <option value="Budget_Transactions">💰 Budget_Transactions (Chi Tiêu)</option>
             </select>
           </div>

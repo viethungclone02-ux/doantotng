@@ -16,7 +16,6 @@ import {
   X,
   ChevronRight,
   Sparkles,
-  BrainCircuit,
   BellRing
 } from 'lucide-react';
 
@@ -25,7 +24,6 @@ export type AdminTabType =
   | 'admin-recipes'
   | 'admin-ingredients'
   | 'admin-pricing'
-  | 'admin-ai-center'
   | 'admin-users'
   | 'admin-notifications'
   | 'admin-audit';
@@ -72,19 +70,13 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
       ],
     },
     {
-      group: '2. THỊ TRƯỜNG & TRÍ TUỆ NHÂN TẠO',
+      group: '2. GIÁ THỊ TRƯỜNG & HÓA ĐƠN',
       items: [
         {
           id: 'admin-pricing',
-          label: 'Bảng Giá & Duyệt Bill OCR',
-          subLabel: 'Ma trận 3 bên & Từ điển hóa đơn',
+          label: 'Bảng Giá Thị Trường & OCR',
+          subLabel: 'Ma trận 3 bên, Điều chỉnh % & Bill',
           icon: Store,
-        },
-        {
-          id: 'admin-ai-center',
-          label: 'Giám Sát & Cấu Hình AI',
-          subLabel: 'System Prompt, Quota & Nhật ký AI',
-          icon: BrainCircuit,
         },
       ],
     },

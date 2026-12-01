@@ -20,7 +20,6 @@ import { IngredientManagementTable } from './components/admin/IngredientManageme
 import { StorePricingManagementTable } from './components/admin/StorePricingManagementTable';
 import { UserManagementTable } from './components/admin/UserManagementTable';
 import { AuditLogTable } from './components/admin/AuditLogTable';
-import { AiGovernanceCenter } from './components/admin/AiGovernanceCenter';
 import { SystemNotificationAndConfigManager } from './components/admin/SystemNotificationAndConfigManager';
 import { Sparkles, CheckCircle2, ChevronRight, Lock, ArrowLeft } from 'lucide-react';
 
@@ -29,7 +28,6 @@ export type AppTabType =
   | 'admin-recipes'
   | 'admin-ingredients'
   | 'admin-pricing'
-  | 'admin-ai-center'
   | 'admin-users'
   | 'admin-notifications'
   | 'admin-audit'
@@ -56,7 +54,6 @@ const AppContent: React.FC = () => {
         'admin-recipes',
         'admin-ingredients',
         'admin-pricing',
-        'admin-ai-center',
         'admin-users',
         'admin-notifications',
         'admin-audit',
@@ -269,9 +266,6 @@ const AppContent: React.FC = () => {
 
         {/* Phân hệ 4: Bảng Giá Siêu Thị & Duyệt Giá OCR (Ma trận & Hàng đợi) */}
         {activeTab === 'admin-pricing' && <StorePricingManagementTable />}
-
-        {/* Phân hệ 4.2: Giám Sát & Cấu Hình Trợ Lý AI */}
-        {activeTab === 'admin-ai-center' && <AiGovernanceCenter />}
 
         {/* Phân hệ 5: Quản Trị Người Dùng & Phân Quyền RBAC */}
         {activeTab === 'admin-users' && <UserManagementTable />}

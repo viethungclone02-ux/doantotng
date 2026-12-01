@@ -29,6 +29,26 @@ import { Roles } from '../../common/auth/roles.decorator';
 export class AdminController {
   constructor(private readonly adminService: AdminService) {}
 
+  /**
+   * Trích xuất địa chỉ IP thực tế của Client (hỗ trợ Reverse Proxy / Vercel / Nginx / Localhost)
+   */
+  private extractClientIp(req: AuthenticatedRequest): string {
+    const xForwardedFor = req.headers?.['x-forwarded-for'];
+    let rawIp = '';
+    if (typeof xForwardedFor === 'string' && xForwardedFor.trim()) {
+      rawIp = xForwardedFor.split(',')[0].trim();
+    } else if (Array.isArray(xForwardedFor) && xForwardedFor.length > 0) {
+      rawIp = xForwardedFor[0].trim();
+    } else if (typeof req.headers?.['x-real-ip'] === 'string') {
+      rawIp = req.headers['x-real-ip'].trim();
+    } else {
+      rawIp = req.ip || req.socket?.remoteAddress || '127.0.0.1';
+    }
+    if (rawIp.startsWith('::ffff:')) rawIp = rawIp.slice(7);
+    if (rawIp === '::1') rawIp = '127.0.0.1';
+    return rawIp || '127.0.0.1';
+  }
+
   // 1. TỔNG QUAN HỆ THỐNG
   @Get('profile')
   async getProfile(@Req() req: AuthenticatedRequest) {
@@ -110,7 +130,15 @@ export class AdminController {
     @Body() body: { ingredientId: number; storeCode: string; newPrice: number },
     @Req() req: AuthenticatedRequest
   ) {
-    return this.adminService.updateStorePrice(body, req.user.userId);
+    return this.adminService.updateStorePrice(body, req.user.userId, this.extractClientIp(req));
+  }
+
+  @Post('pricing/bulk-adjust')
+  async bulkAdjustStorePrices(
+    @Body() body: { storeCode: string; category?: string; percentChange: number },
+    @Req() req: AuthenticatedRequest
+  ) {
+    return this.adminService.bulkAdjustStorePrices(body, req.user.userId, this.extractClientIp(req));
   }
 
   @Get('pricing/receipt-queue')
@@ -151,7 +179,7 @@ export class AdminController {
     },
     @Req() req: AuthenticatedRequest
   ) {
-    return this.adminService.createUser(body, req.user.userId);
+    return this.adminService.createUser(body, req.user.userId, this.extractClientIp(req));
   }
 
   @Patch('users/:id/status')
@@ -161,7 +189,7 @@ export class AdminController {
     @Body('reason') reason: string,
     @Req() req: AuthenticatedRequest
   ) {
-    return this.adminService.updateUserStatus(id, newStatus, req.user.userId, reason);
+    return this.adminService.updateUserStatus(id, newStatus, req.user.userId, reason, this.extractClientIp(req));
   }
 
   @Patch('users/:id/role')
@@ -171,7 +199,7 @@ export class AdminController {
     @Body('reason') reason: string,
     @Req() req: AuthenticatedRequest
   ) {
-    return this.adminService.updateUserRole(id, newRole, req.user.userId, reason);
+    return this.adminService.updateUserRole(id, newRole, req.user.userId, reason, this.extractClientIp(req));
   }
 
   @Post('users/:id/reset-password')
@@ -181,7 +209,7 @@ export class AdminController {
     @Body('reason') reason: string,
     @Req() req: AuthenticatedRequest
   ) {
-    return this.adminService.resetUserPassword(id, req.user.userId, newPassword, reason);
+    return this.adminService.resetUserPassword(id, req.user.userId, newPassword, reason, this.extractClientIp(req));
   }
 
   // 5. NHẬT KÝ KIỂM TOÁN (AUDIT LOGS)
@@ -202,13 +230,45 @@ export class AdminController {
     });
   }
 
-  // 6. QUẢN LÝ KHO MÓN ĂN & CÔNG THỨC
+  // 6. QUẢN LÝ KHO MÓN ĂN & CÔNG THỨC (FULL CRUD + AI SOẠN MÓN)
   @Post('recipes')
   async createRecipe(
     @Body() body: any,
     @Req() req: AuthenticatedRequest
   ) {
-    return this.adminService.createRecipe(body, req.user.userId);
+    return this.adminService.createRecipe(body, req.user.userId, this.extractClientIp(req));
+  }
+
+  @Put('recipes/:id')
+  async updateRecipe(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() body: any,
+    @Req() req: AuthenticatedRequest
+  ) {
+    return this.adminService.updateRecipe(id, body, req.user.userId, this.extractClientIp(req));
+  }
+
+  @Delete('recipes/:id')
+  async deleteRecipe(
+    @Param('id', ParseIntPipe) id: number,
+    @Req() req: AuthenticatedRequest
+  ) {
+    return this.adminService.deleteRecipe(id, req.user.userId, this.extractClientIp(req));
+  }
+
+  @Post('recipes/ai-generate')
+  async aiGenerateRecipe(
+    @Body() body: { dishName?: string; mealType?: string; isVegetarian?: boolean; cuisine?: string; excludeNames?: string[] }
+  ) {
+    return this.adminService.aiGenerateRecipe(body);
+  }
+
+  @Post('recipes/sync-catalog')
+  async syncRecipeCatalog(
+    @Body() body: { recipes: any[] },
+    @Req() req: AuthenticatedRequest
+  ) {
+    return this.adminService.syncRecipeCatalog(body?.recipes || [], req.user.userId, this.extractClientIp(req));
   }
 
   // 7. QUẢN LÝ NHÃN DỊ ỨNG & QUY TẮC ĐỔI NGUYÊN LIỆU THAY THẾ
@@ -305,7 +365,7 @@ export class AdminController {
     @Body() body: any,
     @Req() req: AuthenticatedRequest
   ) {
-    return this.adminService.createNotification(body, req.user.userId);
+    return this.adminService.createNotification(body, req.user.userId, this.extractClientIp(req));
   }
 
   @Patch('notifications/:id/toggle')
@@ -314,7 +374,7 @@ export class AdminController {
     @Body('isActive') isActive: boolean,
     @Req() req: AuthenticatedRequest
   ) {
-    return this.adminService.toggleNotification(id, isActive, req.user.userId);
+    return this.adminService.toggleNotification(id, isActive, req.user.userId, this.extractClientIp(req));
   }
 
   @Delete('notifications/:id')
@@ -322,7 +382,7 @@ export class AdminController {
     @Param('id', ParseIntPipe) id: number,
     @Req() req: AuthenticatedRequest
   ) {
-    return this.adminService.deleteNotification(id, req.user.userId);
+    return this.adminService.deleteNotification(id, req.user.userId, this.extractClientIp(req));
   }
 
   @Put('system-configs')
@@ -330,6 +390,6 @@ export class AdminController {
     @Body() body: { configKey: string; configValue: string },
     @Req() req: AuthenticatedRequest
   ) {
-    return this.adminService.updateSystemConfig(body, req.user.userId);
+    return this.adminService.updateSystemConfig(body, req.user.userId, this.extractClientIp(req));
   }
 }

@@ -260,22 +260,13 @@ export interface PagedResponse<T> {
 }
 
 export const adminService = {
-  // 1. TỔNG QUAN
-  async getProfile(): Promise<AdminProfile> {
+  // 1. TỔNG QUAN (100% dữ liệu thật từ MS SQL Server, tuyệt đối không dùng mock)
+  async getProfile(): Promise<AdminProfile | null> {
     try {
       const res = await fetchApi<{ success: boolean; data: AdminProfile }>('/admin/profile');
       return res.data;
     } catch {
-      return {
-        userId: 2,
-        email: 'admin@smartmeal.vn',
-        fullName: 'Quản Trị Viên SmartMeal',
-        phoneNumber: '0988888888',
-        role: 'Admin',
-        status: 'Active',
-        createdAt: '2026-11-15T00:00:00Z',
-        permissions: ['DASHBOARD_VIEW', 'RECIPES_MANAGE', 'INGREDIENTS_MANAGE', 'PRICING_MANAGE', 'USERS_MANAGE', 'AUDIT_LOGS_VIEW'],
-      };
+      return null;
     }
   },
 
@@ -286,20 +277,20 @@ export const adminService = {
     } catch {
       return {
         database: {
-          status: 'ONLINE',
+          status: 'OFFLINE',
           engine: 'Microsoft SQL Server 2019',
-          databaseName: 'SmartMealVN',
-          tableCount: 10,
-          storedProcedureCount: 12,
-          connected: true,
+          databaseName: 'Không kết nối',
+          tableCount: 0,
+          storedProcedureCount: 0,
+          connected: false,
         },
         server: {
-          status: 'ONLINE',
+          status: 'OFFLINE',
           framework: 'NestJS v10 (Express)',
-          runtime: 'Node.js v20+',
-          uptimeSeconds: 3600,
-          memoryRssMB: 84,
-          memoryHeapUsedMB: 48,
+          runtime: 'N/A',
+          uptimeSeconds: 0,
+          memoryRssMB: 0,
+          memoryHeapUsedMB: 0,
           timestamp: new Date().toISOString(),
         },
         security: {
@@ -317,24 +308,12 @@ export const adminService = {
       return res.data;
     } catch {
       return {
-        users: { total: 5, active: 5, locked: 0, admins: 1 },
-        recipes: { total: 32, gym: 24, vegetarian: 12, avgCalories: 485, avgProtein: 38 },
-        ingredients: { total: 48, categories: 6 },
-        stores: { totalStores: 3, totalPrices: 144, pricedIngredients: 48 },
-        finances: { totalTransactions: 15, totalSpentVND: 2450000, avgTransactionVND: 163333 },
-        recentAuditLogs: [
-          {
-            id: 1,
-            userId: 2,
-            userFullName: 'Quản Trị Viên SmartMeal',
-            email: 'admin@smartmeal.vn',
-            action: 'LOGIN_SUCCESS',
-            entityName: 'Users',
-            entityId: '2',
-            ipAddress: '127.0.0.1',
-            loggedAt: new Date().toISOString(),
-          },
-        ],
+        users: { total: 0, active: 0, locked: 0, admins: 0 },
+        recipes: { total: 0, gym: 0, vegetarian: 0, avgCalories: 0, avgProtein: 0 },
+        ingredients: { total: 0, categories: 0 },
+        stores: { totalStores: 0, totalPrices: 0, pricedIngredients: 0 },
+        finances: { totalTransactions: 0, totalSpentVND: 0, avgTransactionVND: 0 },
+        recentAuditLogs: [],
       };
     }
   },
@@ -343,17 +322,9 @@ export const adminService = {
   async getAllergens(): Promise<AllergenItem[]> {
     try {
       const res = await fetchApi<{ success: boolean; data: AllergenItem[] }>('/admin/allergens');
-      return res.data;
+      return res.data || [];
     } catch {
-      return [
-        { AllergenId: 1, AllergenCode: 'ALL_TOM', AllergenName: 'Tôm & Giáp xác', IsActive: true },
-        { AllergenId: 2, AllergenCode: 'ALL_DAU_PHONG', AllergenName: 'Đậu phộng', IsActive: true },
-        { AllergenId: 3, AllergenCode: 'ALL_TRUNG', AllergenName: 'Trứng gà/vịt', IsActive: true },
-        { AllergenId: 4, AllergenCode: 'ALL_SUA', AllergenName: 'Sữa & Lactose', IsActive: true },
-        { AllergenId: 5, AllergenCode: 'ALL_DAU_NANH', AllergenName: 'Đậu nành (Soy)', IsActive: true },
-        { AllergenId: 6, AllergenCode: 'ALL_LUA_MI', AllergenName: 'Lúa mì (Gluten)', IsActive: true },
-        { AllergenId: 7, AllergenCode: 'ALL_CA', AllergenName: 'Hải sản cá biển', IsActive: true },
-      ];
+      return [];
     }
   },
 
@@ -425,6 +396,13 @@ export const adminService = {
   async updateStorePrice(payload: { ingredientId: number; storeCode: string; newPrice: number }): Promise<{ success: boolean; message: string }> {
     return await fetchApi('/admin/pricing', {
       method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async bulkAdjustStorePrices(payload: { storeCode: string; category?: string; percentChange: number }): Promise<{ success: boolean; message: string }> {
+    return await fetchApi('/admin/pricing/bulk-adjust', {
+      method: 'POST',
       body: JSON.stringify(payload),
     });
   },
@@ -528,7 +506,7 @@ export const adminService = {
     }
   },
 
-  // 6. QUẢN LÝ KHO MÓN ĂN & CÔNG THỨC (RECIPES)
+  // 6. QUẢN LÝ KHO MÓN ĂN & CÔNG THỨC (RECIPES - FULL CRUD + AI SOẠN MÓN)
   async createRecipe(payload: {
     recipeName: string;
     recipeCode?: string;
@@ -553,6 +531,56 @@ export const adminService = {
     return await fetchApi('/admin/recipes', {
       method: 'POST',
       body: JSON.stringify(payload),
+    });
+  },
+
+  async updateRecipe(
+    recipeId: number,
+    payload: {
+      recipeName?: string;
+      cuisine?: string;
+      mealType?: string;
+      totalCalories?: number;
+      totalProteinG?: number;
+      totalCarbsG?: number;
+      totalFatG?: number;
+      estimatedCostVND?: number;
+      cookingTimeMinutes?: number;
+      difficulty?: string;
+      isVegetarian?: boolean;
+      cookingInstructions?: string;
+      ingredients?: Array<{ name: string; amount: number; unit: string; notes?: string }>;
+    }
+  ): Promise<{ success: boolean; message: string }> {
+    return await fetchApi(`/admin/recipes/${recipeId}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async deleteRecipe(recipeId: number): Promise<{ success: boolean; message: string }> {
+    return await fetchApi(`/admin/recipes/${recipeId}`, {
+      method: 'DELETE',
+    });
+  },
+
+  async aiGenerateRecipe(payload: {
+    dishName?: string;
+    mealType?: string;
+    isVegetarian?: boolean;
+    cuisine?: string;
+    excludeNames?: string[];
+  }): Promise<{ success: boolean; source?: string; data: any }> {
+    return await fetchApi('/admin/recipes/ai-generate', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async syncRecipeCatalog(recipes: any[]): Promise<{ success: boolean; inserted: number; message: string }> {
+    return await fetchApi('/admin/recipes/sync-catalog', {
+      method: 'POST',
+      body: JSON.stringify({ recipes }),
     });
   },
 

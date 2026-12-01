@@ -26,7 +26,8 @@ import {
 } from 'lucide-react';
 
 export const IngredientManagementTable: React.FC = () => {
-  const [activeSubTab, setActiveSubTab] = useState<'ingredients' | 'allergens-swap'>('ingredients');
+  const [activeSubTab, setActiveSubTab] = useState<'ingredients' | 'allergens-swap'>('allergens-swap');
+  const [subFilterAllergenId, setSubFilterAllergenId] = useState<number | 'ALL'>('ALL');
 
   const [ingredients, setIngredients] = useState<AdminIngredientItem[]>([]);
   const [allergens, setAllergens] = useState<AllergenItem[]>([]);
@@ -301,16 +302,6 @@ export const IngredientManagementTable: React.FC = () => {
           <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-2xl border border-slate-200">
             <button
               type="button"
-              onClick={() => setActiveSubTab('ingredients')}
-              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${activeSubTab === 'ingredients'
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-                }`}
-            >
-              🥦 Danh Mục Nguyên Liệu ({totalCount})
-            </button>
-            <button
-              type="button"
               onClick={() => setActiveSubTab('allergens-swap')}
               className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${activeSubTab === 'allergens-swap'
                   ? 'bg-white text-rose-700 shadow-xs'
@@ -318,12 +309,22 @@ export const IngredientManagementTable: React.FC = () => {
                 }`}
             >
               <ShieldAlert className="w-3.5 h-3.5 text-rose-600" />
-              <span>Dị Ứng & Đổi Món Thay Thế</span>
+              <span>Dị Ứng & Quy Tắc Đổi Món</span>
               {customAllergenCount > 0 && (
                 <span className="px-1.5 py-0.2 rounded-full bg-rose-600 text-white text-[10px] font-black">
                   {customAllergenCount} tự nhập
                 </span>
               )}
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveSubTab('ingredients')}
+              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${activeSubTab === 'ingredients'
+                  ? 'bg-white text-slate-900 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+                }`}
+            >
+              🥦 Nguyên Liệu Cốt Lõi ({totalCount})
             </button>
           </div>
 
@@ -715,13 +716,66 @@ export const IngredientManagementTable: React.FC = () => {
               </button>
             </div>
 
+            {/* Bộ lọc theo Nhãn dị ứng + Gợi ý nhanh 1-Click */}
+            <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-50 p-3 rounded-2xl border border-slate-200/80">
+              <div className="flex items-center gap-2 text-xs">
+                <span className="font-bold text-slate-600">Lọc theo nhóm dị ứng:</span>
+                <select
+                  value={subFilterAllergenId}
+                  onChange={(e) => setSubFilterAllergenId(e.target.value === 'ALL' ? 'ALL' : Number(e.target.value))}
+                  className="px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-800"
+                >
+                  <option value="ALL">Tất cả ({substitutions.length})</option>
+                  {allergens.map((a) => (
+                    <option key={a.AllergenId} value={a.AllergenId}>
+                      {a.AllergenName}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {[
+                  { kw: 'tôm', orig: 'Tôm sú / Tôm thẻ', sub: 'Ức gà phi lê / Cá basa', note: 'Giữ nguyên ~24g đạm/100g, loại bỏ 100% giáp xác' },
+                  { kw: 'đậu phộng', orig: 'Đậu phộng rang (Lạc)', sub: 'Mè rang / Hạt bí xanh', note: 'Giữ độ bùi & chất béo tốt, an toàn tuyệt đối' },
+                  { kw: 'sữa', orig: 'Sữa tươi bò / Phô mai', sub: 'Sữa đậu nành không đường / Đậu hũ non', note: 'Không chứa Lactose, bổ sung đạm thực vật' },
+                  { kw: 'trứng', orig: 'Trứng gà / Trứng vịt', sub: 'Đậu hũ non / Nấm đùi gà', note: 'Thay thế nguồn đạm mềm dễ tiêu hóa' },
+                ].map((tpl, idx) => {
+                  const matchedAllergen = allergens.find((a) =>
+                    (a.AllergenName + ' ' + a.AllergenCode).toLowerCase().includes(tpl.kw)
+                  );
+                  if (!matchedAllergen) return null;
+                  return (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => {
+                        setSubForm({
+                          substitutionId: undefined,
+                          allergenId: matchedAllergen.AllergenId,
+                          originalIngredientName: tpl.orig,
+                          substituteIngredientName: tpl.sub,
+                          nutritionComparison: tpl.note,
+                        });
+                        setIsSubModalOpen(true);
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-white hover:bg-emerald-50 border border-slate-200 hover:border-emerald-300 text-[11px] font-bold text-slate-700 hover:text-emerald-700 cursor-pointer"
+                    >
+                      + Mẫu: {tpl.orig.split('/')[0].trim()} → {tpl.sub.split('/')[0].trim()}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
             <div className="space-y-3">
-              {substitutions.length === 0 ? (
+              {substitutions.filter((s) => subFilterAllergenId === 'ALL' || s.AllergenId === subFilterAllergenId).length === 0 ? (
                 <div className="p-8 text-center text-xs text-slate-400 italic">
-                  Chưa có quy tắc đổi nguyên liệu thay thế nào.
+                  Chưa có quy tắc đổi nguyên liệu thay thế nào cho bộ lọc này.
                 </div>
               ) : (
-                substitutions.map((sub) => (
+                substitutions
+                  .filter((s) => subFilterAllergenId === 'ALL' || s.AllergenId === subFilterAllergenId)
+                  .map((sub) => (
                   <div
                     key={sub.SubstitutionId}
                     className="p-4 rounded-2xl bg-slate-50/80 border border-slate-200/90 hover:border-emerald-300 transition-all space-y-2.5"

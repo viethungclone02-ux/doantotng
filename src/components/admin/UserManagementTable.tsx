@@ -42,17 +42,8 @@ export const UserManagementTable: React.FC = () => {
   const { currentUser, formatVND } = useApp();
   const currentAdminId = currentUser?.userId || (currentUser as any)?.id;
 
-  // Dữ liệu người dùng & Loading
-  const [users, setUsers] = useState<AdminUserItem[]>(() => {
-    try {
-      const saved = localStorage.getItem('smartmeal_admin_users_cache');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-      }
-    } catch { }
-    return [];
-  });
+  // Dữ liệu người dùng & Loading (100% dữ liệu thật trực tiếp từ MS SQL Server)
+  const [users, setUsers] = useState<AdminUserItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
   // 4 Tiêu chí điều khiển chuẩn: Tìm kiếm, Lọc, Sắp xếp, Phân trang
@@ -135,28 +126,12 @@ export const UserManagementTable: React.FC = () => {
         pageSize,
       });
 
-      if (res.data && res.data.length > 0) {
-        setUsers(res.data);
-        try {
-          localStorage.setItem('smartmeal_admin_users_cache', JSON.stringify(res.data));
-        } catch { }
-      } else {
-        try {
-          const cached = localStorage.getItem('smartmeal_admin_users_cache');
-          if (cached) setUsers(JSON.parse(cached));
-          else setUsers([]);
-        } catch {
-          setUsers([]);
-        }
-      }
+      setUsers(Array.isArray(res.data) ? res.data : []);
       setTotalCount(res.pagination?.totalCount || res.data?.length || 0);
       setTotalPages(res.pagination?.totalPages || 1);
     } catch (err) {
       console.error('Lỗi khi nạp danh sách người dùng:', err);
-      try {
-        const cached = localStorage.getItem('smartmeal_admin_users_cache');
-        if (cached) setUsers(JSON.parse(cached));
-      } catch { }
+      setUsers([]);
     } finally {
       setIsLoading(false);
     }
@@ -563,8 +538,8 @@ export const UserManagementTable: React.FC = () => {
                         <div className="flex items-center gap-3">
                           <div
                             className={`w-9 h-9 rounded-xl font-black flex items-center justify-center text-xs shrink-0 shadow-2xs ${isAdmin
-                                ? 'bg-gradient-to-br from-purple-600 to-indigo-600 text-white'
-                                : 'bg-gradient-to-br from-emerald-500 to-teal-600 text-white'
+                              ? 'bg-gradient-to-br from-purple-600 to-indigo-600 text-white'
+                              : 'bg-gradient-to-br from-emerald-500 to-teal-600 text-white'
                               }`}
                           >
                             {u.FullName ? u.FullName.slice(0, 1).toUpperCase() : 'U'}
@@ -600,8 +575,8 @@ export const UserManagementTable: React.FC = () => {
                         <div className="flex items-center gap-2">
                           <span
                             className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-bold border shadow-2xs ${isAdmin
-                                ? 'bg-purple-50 text-purple-800 border-purple-200'
-                                : 'bg-slate-100 text-slate-700 border-slate-200'
+                              ? 'bg-purple-50 text-purple-800 border-purple-200'
+                              : 'bg-slate-100 text-slate-700 border-slate-200'
                               }`}
                           >
                             <Shield className="w-3 h-3" />
@@ -623,8 +598,8 @@ export const UserManagementTable: React.FC = () => {
                                 })
                               }
                               className={`px-2 py-0.5 rounded text-[10px] font-semibold border transition-all cursor-pointer ${isAdmin
-                                  ? 'bg-white hover:bg-slate-50 text-slate-600 border-slate-200'
-                                  : 'bg-purple-50 hover:bg-purple-100 text-purple-700 border-purple-200'
+                                ? 'bg-white hover:bg-slate-50 text-slate-600 border-slate-200'
+                                : 'bg-purple-50 hover:bg-purple-100 text-purple-700 border-purple-200'
                                 }`}
                               title={isAdmin ? 'Hạ quyền người dùng' : 'Nâng cấp quyền Admin'}
                             >
@@ -639,8 +614,8 @@ export const UserManagementTable: React.FC = () => {
                         <div className="inline-flex flex-col items-center gap-1">
                           <span
                             className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold ${isActive
-                                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                                : 'bg-rose-50 text-rose-700 border border-rose-200'
+                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                              : 'bg-rose-50 text-rose-700 border border-rose-200'
                               }`}
                           >
                             <span
@@ -859,16 +834,16 @@ export const UserManagementTable: React.FC = () => {
                 <div className="flex items-center gap-2">
                   <span
                     className={`px-2.5 py-1 rounded-lg text-[10px] font-bold border ${viewingUser.Role === 'Admin'
-                        ? 'bg-purple-100 text-purple-800 border-purple-200'
-                        : 'bg-slate-100 text-slate-700 border-slate-200'
+                      ? 'bg-purple-100 text-purple-800 border-purple-200'
+                      : 'bg-slate-100 text-slate-700 border-slate-200'
                       }`}
                   >
                     {viewingUser.Role === 'Admin' ? '🛡️ Quản Trị Viên' : '👤 Người Dùng'}
                   </span>
                   <span
                     className={`px-2.5 py-1 rounded-lg text-[10px] font-bold border ${viewingUser.Status === 'Active'
-                        ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
-                        : 'bg-rose-100 text-rose-800 border-rose-200'
+                      ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
+                      : 'bg-rose-100 text-rose-800 border-rose-200'
                       }`}
                   >
                     {viewingUser.Status === 'Active' ? '🟢 Hoạt động' : '🔴 Bị khóa'}
@@ -1022,8 +997,8 @@ export const UserManagementTable: React.FC = () => {
                         setActionModal({ user: viewingUser, action, reason: '' });
                       }}
                       className={`flex-1 py-2 px-3 rounded-xl border font-bold text-xs transition-colors cursor-pointer ${viewingUser.Status === 'Active'
-                          ? 'border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-800'
-                          : 'border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800'
+                        ? 'border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-800'
+                        : 'border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800'
                         }`}
                     >
                       {viewingUser.Status === 'Active' ? 'Khóa Tài Khoản' : 'Mở Khóa Tài Khoản'}
@@ -1065,10 +1040,10 @@ export const UserManagementTable: React.FC = () => {
           <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4 animate-in zoom-in-95 duration-200">
             <div
               className={`w-12 h-12 mx-auto rounded-2xl flex items-center justify-center shadow-sm ${actionModal.action === 'lock'
-                  ? 'bg-rose-50 text-rose-600'
-                  : actionModal.action === 'unlock'
-                    ? 'bg-emerald-50 text-emerald-600'
-                    : 'bg-purple-50 text-purple-600'
+                ? 'bg-rose-50 text-rose-600'
+                : actionModal.action === 'unlock'
+                  ? 'bg-emerald-50 text-emerald-600'
+                  : 'bg-purple-50 text-purple-600'
                 }`}
             >
               {actionModal.action === 'lock' && <Lock className="w-6 h-6" />}
@@ -1121,10 +1096,10 @@ export const UserManagementTable: React.FC = () => {
                 onClick={handleExecuteAction}
                 disabled={isProcessing}
                 className={`w-full py-2.5 rounded-xl text-white font-bold text-xs shadow-md cursor-pointer disabled:opacity-50 transition-all active:scale-95 ${actionModal.action === 'lock'
-                    ? 'bg-rose-600 hover:bg-rose-700'
-                    : actionModal.action === 'unlock'
-                      ? 'bg-emerald-600 hover:bg-emerald-700'
-                      : 'bg-purple-600 hover:bg-purple-700'
+                  ? 'bg-rose-600 hover:bg-rose-700'
+                  : actionModal.action === 'unlock'
+                    ? 'bg-emerald-600 hover:bg-emerald-700'
+                    : 'bg-purple-600 hover:bg-purple-700'
                   }`}
               >
                 {isProcessing ? 'Đang xử lý...' : 'Xác Nhận'}
@@ -1370,8 +1345,8 @@ export const UserManagementTable: React.FC = () => {
                 <div className="grid grid-cols-2 gap-2">
                   <label
                     className={`p-3 rounded-xl border flex items-center gap-2 cursor-pointer transition-all ${createForm.role === 'User'
-                        ? 'border-purple-500 bg-purple-50/50 text-purple-900 font-bold'
-                        : 'border-slate-200 hover:bg-slate-50 text-slate-700'
+                      ? 'border-purple-500 bg-purple-50/50 text-purple-900 font-bold'
+                      : 'border-slate-200 hover:bg-slate-50 text-slate-700'
                       }`}
                   >
                     <input
@@ -1389,8 +1364,8 @@ export const UserManagementTable: React.FC = () => {
 
                   <label
                     className={`p-3 rounded-xl border flex items-center gap-2 cursor-pointer transition-all ${createForm.role === 'Admin'
-                        ? 'border-purple-500 bg-purple-50/50 text-purple-900 font-bold'
-                        : 'border-slate-200 hover:bg-slate-50 text-slate-700'
+                      ? 'border-purple-500 bg-purple-50/50 text-purple-900 font-bold'
+                      : 'border-slate-200 hover:bg-slate-50 text-slate-700'
                       }`}
                   >
                     <input

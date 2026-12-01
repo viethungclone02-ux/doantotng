@@ -42,6 +42,37 @@ export const StorePricingManagementTable: React.FC = () => {
   const [isSavingPrice, setIsSavingPrice] = useState(false);
   const [toastSuccess, setToastSuccess] = useState<string | null>(null);
 
+  // Điều chỉnh giá hàng loạt theo % biến động thị trường (thực tế cho Admin)
+  const [bulkStore, setBulkStore] = useState<'ALL' | 'BHX' | 'CHO' | 'WIN'>('ALL');
+  const [bulkCategory, setBulkCategory] = useState<string>('ALL');
+  const [bulkPercent, setBulkPercent] = useState<number>(5);
+  const [isBulkApplying, setIsBulkApplying] = useState(false);
+
+  const handleBulkAdjust = async () => {
+    if (!bulkPercent || bulkPercent === 0) {
+      alert('Vui lòng nhập % biến động khác 0 (VD: +5 hoặc -5)');
+      return;
+    }
+    const labelStore = bulkStore === 'ALL' ? 'tất cả 3 hệ thống (BHX, Chợ, WinMart)' : bulkStore;
+    if (!window.confirm(`Xác nhận điều chỉnh ${bulkPercent > 0 ? '+' : ''}${bulkPercent}% giá cho ${labelStore} (${bulkCategory === 'ALL' ? 'tất cả danh mục' : bulkCategory}) trong SQL Server?`)) {
+      return;
+    }
+    setIsBulkApplying(true);
+    try {
+      const res = await adminService.bulkAdjustStorePrices({
+        storeCode: bulkStore,
+        category: bulkCategory,
+        percentChange: bulkPercent,
+      });
+      showToast(res.message || 'Đã điều chỉnh giá hàng loạt thành công!');
+      await loadMatrix();
+    } catch (err: any) {
+      alert(err?.message || 'Lỗi khi điều chỉnh giá hàng loạt');
+    } finally {
+      setIsBulkApplying(false);
+    }
+  };
+
   // Modal xem & duyệt chi tiết hóa đơn OCR
   const [viewingReceipt, setViewingReceipt] = useState<ReceiptQueueItem | null>(null);
   const [syncIngredientId, setSyncIngredientId] = useState<number>(0);
@@ -242,8 +273,8 @@ export const StorePricingManagementTable: React.FC = () => {
           <button
             onClick={() => setActiveTab('matrix')}
             className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${activeTab === 'matrix'
-                ? 'bg-white text-slate-900 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
+              ? 'bg-white text-slate-900 shadow-xs'
+              : 'text-slate-600 hover:text-slate-900'
               }`}
           >
             🏪 Ma Trận Giá 3 Bên
@@ -251,8 +282,8 @@ export const StorePricingManagementTable: React.FC = () => {
           <button
             onClick={() => setActiveTab('ocr-queue')}
             className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${activeTab === 'ocr-queue'
-                ? 'bg-white text-violet-700 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
+              ? 'bg-white text-violet-700 shadow-xs'
+              : 'text-slate-600 hover:text-slate-900'
               }`}
           >
             <Sparkles className="w-3.5 h-3.5 text-violet-600" />
@@ -266,12 +297,12 @@ export const StorePricingManagementTable: React.FC = () => {
           <button
             onClick={() => setActiveTab('ocr-dict')}
             className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${activeTab === 'ocr-dict'
-                ? 'bg-white text-emerald-700 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
+              ? 'bg-white text-emerald-700 shadow-xs'
+              : 'text-slate-600 hover:text-slate-900'
               }`}
           >
             <BookOpen className="w-3.5 h-3.5 text-emerald-600" />
-            <span>Từ Điển Viết Tắt Bill ({ocrDictionary.length || 7})</span>
+            <span>Từ Điển Viết Tắt Bill ({ocrDictionary.length})</span>
           </button>
         </div>
       </div>
@@ -279,6 +310,63 @@ export const StorePricingManagementTable: React.FC = () => {
       {/* ===================== TAB 1: MA TRẬN BẢNG GIÁ 3 ĐIỂM BÁN ===================== */}
       {activeTab === 'matrix' && (
         <div className="space-y-4">
+          {/* Thanh Điều Chỉnh Giá Hàng Loạt Theo % Biến Động Thị Trường */}
+          <div className="bg-gradient-to-r from-emerald-50 via-white to-amber-50 p-4 rounded-3xl border border-emerald-200/80 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div>
+              <div className="text-xs font-black text-emerald-900 flex items-center gap-1.5">
+                <Sparkles className="w-4 h-4 text-emerald-600" />
+                Cập Nhật Biến Động Giá Thị Trường Hàng Loạt (Theo % Nhóm Hàng)
+              </div>
+              <p className="text-[11px] text-slate-600 mt-0.5">
+                Giải pháp thực tế thay cho việc sửa tay từng món: áp dụng nhanh biến động % theo siêu thị & danh mục, đồng bộ ngay sang Giỏ hàng & So sánh giá User.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <select
+                value={bulkStore}
+                onChange={(e) => setBulkStore(e.target.value as any)}
+                className="px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-700"
+              >
+                <option value="ALL">Tất cả 3 điểm bán</option>
+                <option value="BHX">Bách Hóa Xanh</option>
+                <option value="CHO">Chợ Dân Sinh</option>
+                <option value="WIN">WinMart+</option>
+              </select>
+              <select
+                value={bulkCategory}
+                onChange={(e) => setBulkCategory(e.target.value)}
+                className="px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-700"
+              >
+                <option value="ALL">Tất cả danh mục</option>
+                <option value="Thịt cá">Thịt cá</option>
+                <option value="Trứng sữa">Trứng sữa</option>
+                <option value="Rau củ">Rau củ</option>
+                <option value="Đồ khô & Tinh bột">Đồ khô & Tinh bột</option>
+                <option value="Đồ chay">Đồ chay</option>
+              </select>
+              <div className="flex items-center gap-1 bg-white border border-slate-200 rounded-xl px-2 py-1">
+                <input
+                  type="number"
+                  step={1}
+                  min={-50}
+                  max={50}
+                  value={bulkPercent}
+                  onChange={(e) => setBulkPercent(Number(e.target.value))}
+                  className="w-14 text-xs font-black text-center text-emerald-700 outline-hidden"
+                />
+                <span className="text-xs font-bold text-slate-400">%</span>
+              </div>
+              <button
+                type="button"
+                onClick={handleBulkAdjust}
+                disabled={isBulkApplying}
+                className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-bold cursor-pointer shadow-xs"
+              >
+                {isBulkApplying ? 'Đang cập nhật...' : 'Áp Dụng Vào SQL'}
+              </button>
+            </div>
+          </div>
+
           <div className="bg-white p-4 rounded-3xl border border-slate-200/80 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-3">
             <div className="relative w-full sm:w-80">
               <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -552,10 +640,10 @@ export const StorePricingManagementTable: React.FC = () => {
                           <td className="py-3 px-3 text-center">
                             <span
                               className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${status === 'Approved'
-                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                  : status === 'Rejected'
-                                    ? 'bg-rose-50 text-rose-700 border-rose-200'
-                                    : 'bg-amber-50 text-amber-800 border-amber-200'
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                : status === 'Rejected'
+                                  ? 'bg-rose-50 text-rose-700 border-rose-200'
+                                  : 'bg-amber-50 text-amber-800 border-amber-200'
                                 }`}
                             >
                               {status === 'Approved'
