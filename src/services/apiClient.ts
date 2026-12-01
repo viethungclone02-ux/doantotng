@@ -5,7 +5,7 @@
 // =========================================================================================
 
 // Ưu tiên đọc VITE_API_URL từ biến môi trường (Vercel / Production), fallback localhost khi chạy dev
-export const API_BASE_URL = (import.meta.env.VITE_API_URL || 'http://localhost:5000/api').replace(/\/+$/, '');
+export const API_BASE_URL = String((import.meta as any).env?.VITE_API_URL || 'http://localhost:5000/api').replace(/\/+$/, '');
 
 /**
  * Lấy AccessToken hiện tại từ LocalStorage
