@@ -4,7 +4,8 @@
 // TỰ ĐỘNG ĐÍNH KÈM BEARER TOKEN CỦA USER ĐANG ĐĂNG NHẬP (CÔ LẬP USERID 100%)
 // =========================================================================================
 
-export const API_BASE_URL = 'http://localhost:5000/api';
+// Ưu tiên đọc VITE_API_URL từ biến môi trường (Vercel / Production), fallback localhost khi chạy dev
+export const API_BASE_URL = (import.meta.env.VITE_API_URL || 'http://localhost:5000/api').replace(/\/+$/, '');
 
 /**
  * Lấy AccessToken hiện tại từ LocalStorage
