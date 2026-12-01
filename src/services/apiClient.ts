@@ -30,6 +30,8 @@ export async function fetchApi<T>(endpoint: string, options?: RequestInit): Prom
 
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
+    'bypass-tunnel-reminder': 'true',
+    'ngrok-skip-browser-warning': 'true',
     ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
     ...(options?.headers as Record<string, string> || {}),
   };
