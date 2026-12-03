@@ -21,9 +21,11 @@ import { StorePricingManagementTable } from './components/admin/StorePricingMana
 import { UserManagementTable } from './components/admin/UserManagementTable';
 import { AuditLogTable } from './components/admin/AuditLogTable';
 import { SystemNotificationAndConfigManager } from './components/admin/SystemNotificationAndConfigManager';
+import { LandingPage } from './components/landing/LandingPage';
 import { Sparkles, CheckCircle2, ChevronRight, Lock, ArrowLeft } from 'lucide-react';
 
 export type AppTabType =
+  | 'landing'
   | 'admin-dashboard'
   | 'admin-recipes'
   | 'admin-ingredients'
@@ -42,53 +44,91 @@ export type AppTabType =
   | 'login'
   | 'register';
 
+const VALID_TABS: AppTabType[] = [
+  'landing',
+  'admin-dashboard',
+  'admin-recipes',
+  'admin-ingredients',
+  'admin-pricing',
+  'admin-users',
+  'admin-notifications',
+  'admin-audit',
+  'budget-history',
+  'virtual-pantry',
+  'smart-cart',
+  'recipe-detail',
+  'meal-planner',
+  'bento-dashboard',
+  'onboarding',
+  'nutrition-settings',
+  'login',
+  'register',
+];
+
+function getInitialTabFromLocation(): AppTabType {
+  if (typeof window === 'undefined') return 'landing';
+  const path = window.location.pathname.replace(/\/+$/, '') || '/';
+
+  if (path === '/') return 'landing';
+  if (path === '/login') return 'login';
+  if (path === '/register') return 'register';
+
+  try {
+    const savedTab = localStorage.getItem('smartmeal_active_tab') as AppTabType | null;
+    if (savedTab && VALID_TABS.includes(savedTab) && savedTab !== 'landing' && savedTab !== 'login' && savedTab !== 'register') {
+      if (path === '/admin' && !savedTab.startsWith('admin-')) return 'admin-dashboard';
+      if (path === '/dashboard' && savedTab.startsWith('admin-')) return 'bento-dashboard';
+      return savedTab;
+    }
+  } catch { }
+
+  if (path === '/admin') return 'admin-dashboard';
+  if (path === '/dashboard') return 'bento-dashboard';
+  return 'landing';
+}
+
+function getPathForTab(tab: AppTabType): string {
+  if (tab === 'landing') return '/';
+  if (tab === 'login') return '/login';
+  if (tab === 'register') return '/register';
+  if (tab.startsWith('admin-')) return '/admin';
+  return '/dashboard';
+}
+
 const AppContent: React.FC = () => {
   const { hasCompletedOnboarding, completeOnboarding, resetOnboarding, userProfile, currentUser, isAuthenticated, logoutUser, setAuthUser } = useApp();
 
-  // Quản lý tab hiện tại - Lưu vào localStorage để khi F5 người dùng vẫn giữ đúng trang đang làm việc
-  const [activeTab, setActiveTab] = useState<AppTabType>(() => {
-    try {
-      const savedTab = localStorage.getItem('smartmeal_active_tab') as any;
-      const validTabs = [
-        'admin-dashboard',
-        'admin-recipes',
-        'admin-ingredients',
-        'admin-pricing',
-        'admin-users',
-        'admin-notifications',
-        'admin-audit',
-        'budget-history',
-        'virtual-pantry',
-        'smart-cart',
-        'recipe-detail',
-        'meal-planner',
-        'bento-dashboard',
-        'onboarding',
-        'nutrition-settings',
-        'login',
-        'register'
-      ];
-      if (savedTab && validTabs.includes(savedTab)) {
-        if (savedTab === 'login' || savedTab === 'register') {
-          return 'bento-dashboard';
-        }
-        return savedTab;
-      }
-    } catch { }
-    return 'bento-dashboard';
-  });
+  // Quản lý tab hiện tại - Đồng bộ URL (/, /login, /register, /dashboard, /admin) và LocalStorage
+  const [activeTab, setActiveTab] = useState<AppTabType>(() => getInitialTabFromLocation());
 
   const [isAiModalOpen, setIsAiModalOpen] = useState(false);
   const [showSuccessToast, setShowSuccessToast] = useState(false);
   const [toastData, setToastData] = useState<{ title: string; subtitle?: string } | null>(null);
 
-  // Helper chuyển tab và tự động lưu LocalStorage
+  // Helper chuyển tab, cập nhật URL History API và lưu LocalStorage
   const navigateToTab = (tab: AppTabType) => {
     setActiveTab(tab);
-    try {
-      localStorage.setItem('smartmeal_active_tab', tab);
-    } catch { }
+    if (tab !== 'landing' && tab !== 'login' && tab !== 'register') {
+      try {
+        localStorage.setItem('smartmeal_active_tab', tab);
+      } catch { }
+    }
+    if (typeof window !== 'undefined') {
+      const targetPath = getPathForTab(tab);
+      if (window.location.pathname !== targetPath) {
+        window.history.pushState({ tab }, '', targetPath);
+      }
+    }
   };
+
+  // Đồng bộ khi người dùng bấm nút Back / Forward trên trình duyệt
+  React.useEffect(() => {
+    const handlePopState = () => {
+      setActiveTab(getInitialTabFromLocation());
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
 
   // Lắng nghe phím tắt Ctrl+K (hoặc Cmd+K) để mở nhanh Trợ lý AI
   React.useEffect(() => {
@@ -102,9 +142,17 @@ const AppContent: React.FC = () => {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
-  // Tự động chuyển hướng vào Onboarding nếu user chưa hoàn tất Onboarding lần đầu
+  // Tự động chuyển hướng vào Onboarding nếu user chưa hoàn tất Onboarding lần đầu (trừ khi đang xem Landing Page hoặc Auth)
   React.useEffect(() => {
-    if (isAuthenticated && currentUser && !hasCompletedOnboarding && currentUser.role !== 'Admin') {
+    if (
+      isAuthenticated &&
+      currentUser &&
+      !hasCompletedOnboarding &&
+      currentUser.role !== 'Admin' &&
+      activeTab !== 'landing' &&
+      activeTab !== 'login' &&
+      activeTab !== 'register'
+    ) {
       if (activeTab !== 'onboarding') {
         navigateToTab('onboarding');
       }
@@ -187,7 +235,24 @@ const AppContent: React.FC = () => {
     }, 4500);
   };
 
-  // 1. Mặc định mở trang Login toàn màn hình: Khi chưa đăng nhập (isAuthenticated = false) hoặc đang ở tab login/register
+  // 0. TRANG GIỚI THIỆU CÔNG KHAI (PUBLIC LANDING PAGE - ROUTE `/`):
+  // Luôn hiển thị độc lập không có Sidebar quản lý dù đã đăng nhập hay chưa
+  if (activeTab === 'landing') {
+    return (
+      <LandingPage
+        isAuthenticated={isAuthenticated}
+        userRole={currentUser?.role}
+        userName={currentUser?.fullName}
+        onNavigateLogin={() => navigateToTab('login')}
+        onNavigateRegister={() => navigateToTab('register')}
+        onNavigateDashboard={() =>
+          navigateToTab(currentUser?.role === 'Admin' ? 'admin-dashboard' : 'bento-dashboard')
+        }
+      />
+    );
+  }
+
+  // 1. Trang Đăng nhập / Đăng ký: Khi chưa đăng nhập (isAuthenticated = false) hoặc đang ở tab login/register
   // CHỈ hiển thị duy nhất giao diện Đăng nhập / Đăng ký (Full-screen), ẩn hoàn toàn Sidebar, Header
   if (!isAuthenticated || activeTab === 'login' || activeTab === 'register') {
     return (
@@ -195,6 +260,7 @@ const AppContent: React.FC = () => {
         <AuthPage
           initialMode={activeTab === 'register' ? 'register' : 'login'}
           onAuthSuccess={handleAuthSuccess}
+          onNavigateHome={() => navigateToTab('landing')}
         />
         {/* Toast thông báo */}
         {showSuccessToast && toastData && (

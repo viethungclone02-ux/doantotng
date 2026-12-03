@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   Heart,
   Sparkles,
@@ -37,6 +37,12 @@ export const AuthPage: React.FC<AuthPageProps> = ({
 }) => {
   const { loginUser, registerUser, setAuthUser } = useApp();
   const [mode, setMode] = useState<'login' | 'register'>(initialMode);
+
+  useEffect(() => {
+    setMode(initialMode);
+    setErrorMessage(null);
+    setSuccessMessage(null);
+  }, [initialMode]);
 
   // Form Đăng nhập
   const [loginEmail, setLoginEmail] = useState('');
@@ -360,6 +366,9 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                 setMode('login');
                 setErrorMessage(null);
                 setSuccessMessage(null);
+                if (typeof window !== 'undefined' && window.location.pathname !== '/login') {
+                  window.history.replaceState({}, '', '/login');
+                }
               }}
               className={`flex-1 py-2.5 text-xs font-bold rounded-xl transition-all cursor-pointer ${mode === 'login'
                   ? 'bg-white text-emerald-700 shadow-sm shadow-slate-200/50'
@@ -374,6 +383,9 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                 setMode('register');
                 setErrorMessage(null);
                 setSuccessMessage(null);
+                if (typeof window !== 'undefined' && window.location.pathname !== '/register') {
+                  window.history.replaceState({}, '', '/register');
+                }
               }}
               className={`flex-1 py-2.5 text-xs font-bold rounded-xl transition-all cursor-pointer ${mode === 'register'
                   ? 'bg-white text-emerald-700 shadow-sm shadow-slate-200/50'
