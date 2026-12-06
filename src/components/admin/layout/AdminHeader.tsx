@@ -1,17 +1,14 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { useApp } from '../../../context/AppContext';
 import { useRealtimeClock } from '../../../hooks/useRealtimeClock';
 import {
-  ShieldCheck,
   Clock,
   Menu,
   ExternalLink,
   LogOut,
-  Bell,
-  Sparkles,
-  Server,
   ChevronRight,
-  Database
+  Sun,
+  Moon
 } from 'lucide-react';
 
 interface AdminHeaderProps {
@@ -28,6 +25,21 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
   const { currentUser, logoutUser } = useApp();
   const { timeStr, solarDateStr } = useRealtimeClock();
 
+  const [isDarkMode, setIsDarkMode] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('smartmeal_theme') === 'dark';
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', isDarkMode);
+    try {
+      localStorage.setItem('smartmeal_theme', isDarkMode ? 'dark' : 'light');
+    } catch {}
+  }, [isDarkMode]);
+
   const getBreadcrumbTitle = () => {
     switch (activeTab) {
       case 'admin-dashboard':
@@ -37,19 +49,21 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
       case 'admin-ingredients':
         return 'Nguyên Liệu & Nhãn Dị Ứng';
       case 'admin-pricing':
-        return 'Bảng Giá Siêu Thị / Chợ';
+        return 'Bảng Giá & Hóa Đơn OCR';
       case 'admin-users':
         return 'Quản Trị Người Dùng';
+      case 'admin-notifications':
+        return 'Thông Báo & Tham Số Hệ Thống';
       case 'admin-audit':
-        return 'Nhật Ký Kiểm Toán (Audit)';
+        return 'Nhật Ký Hệ Thống';
       default:
         return 'Bảng Điều Khiển Quản Trị';
     }
   };
 
   return (
-    <header className="fixed top-0 left-0 lg:left-[270px] right-0 h-16 bg-white/95 backdrop-blur-md border-b border-slate-200 z-30 px-3 sm:px-6 flex items-center justify-between shadow-2xs">
-      {/* Cụm trái: Mobile menu button & Breadcrumbs */}
+    <header className="fixed top-0 left-0 lg:left-[280px] right-0 h-16 bg-white/95 backdrop-blur-md border-b border-slate-200/80 z-30 px-4 sm:px-6 flex items-center justify-between shadow-2xs">
+      {/* Cụm trái: Mobile menu & Breadcrumb */}
       <div className="flex items-center gap-3 min-w-0">
         <button
           onClick={onToggleMobileMenu}
@@ -60,58 +74,60 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
         </button>
 
         <div className="flex items-center gap-2 min-w-0">
-          <div className="hidden sm:flex items-center gap-1.5 text-xs text-slate-500 font-medium">
-            <span>Admin Portal</span>
-            <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
+          <div className="hidden sm:flex items-center gap-1.5 text-xs text-slate-400 font-semibold">
+            <span>Quản trị</span>
+            <ChevronRight className="w-3.5 h-3.5 text-slate-300" />
           </div>
-          <span className="text-xs sm:text-sm font-black text-slate-800 truncate">
+          <span className="text-sm sm:text-base font-extrabold text-slate-900 truncate">
             {getBreadcrumbTitle()}
-          </span>
-
-          <span className="hidden md:inline-flex items-center gap-1 text-[11px] font-bold text-rose-700 bg-rose-50 border border-rose-200/80 px-2 py-0.5 rounded-full ml-1">
-            <ShieldCheck className="w-3 h-3 text-rose-600" />
-            2-Layer RBAC
           </span>
         </div>
       </div>
 
-      {/* Cụm phải: Đồng hồ, Nút Xem Khách, Thông tin Admin & Đăng xuất */}
-      <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-        {/* Đồng hồ realtime */}
-        <div className="hidden xl:flex items-center gap-2 px-2.5 py-1 rounded-xl bg-slate-100 border border-slate-200 text-xs font-medium text-slate-700">
-          <Clock className="w-3.5 h-3.5 text-slate-500" />
+      {/* Cụm phải: Đồng hồ, Chuyển giao diện User & Tài khoản Admin */}
+      <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+        <div className="hidden xl:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200/80 text-xs font-medium text-slate-600">
+          <Clock className="w-3.5 h-3.5 text-emerald-600" />
           <span className="font-mono font-bold text-slate-800">{timeStr}</span>
-          <span className="text-slate-400">|</span>
-          <span className="text-slate-600">{solarDateStr}</span>
+          <span className="text-slate-300">•</span>
+          <span>{solarDateStr}</span>
         </div>
 
-        {/* Nút Xem Giao Diện Khách trên Header */}
         <button
           onClick={onSwitchToUserView}
-          className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 text-xs font-bold transition-all cursor-pointer shadow-2xs"
+          className="hidden sm:flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/80 text-emerald-700 text-xs font-bold transition-all cursor-pointer"
           title="Xem trang web ở vai trò Người Dùng"
         >
           <ExternalLink className="w-3.5 h-3.5" />
-          <span>Giao diện User</span>
+          <span>Giao diện Người dùng</span>
         </button>
 
-        {/* Thông tin Admin Pill */}
-        <div className="flex items-center gap-2 pl-2 sm:pl-3 border-l border-slate-200">
-          <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-rose-600 to-indigo-600 text-white flex items-center justify-center font-bold text-xs shadow-xs">
+        {/* Nút chuyển Chế độ Sáng / Tối đồng bộ với trang Người dùng */}
+        <button
+          type="button"
+          onClick={() => setIsDarkMode((prev) => !prev)}
+          className="w-9 h-9 rounded-xl border border-slate-200 flex items-center justify-center text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
+          title={isDarkMode ? 'Chuyển sang Chế độ Sáng' : 'Chuyển sang Chế độ Tối'}
+        >
+          {isDarkMode ? <Sun className="w-4 h-4 text-amber-500" /> : <Moon className="w-4 h-4" />}
+        </button>
+
+        <div className="flex items-center gap-2.5 pl-2.5 sm:pl-3 border-l border-slate-200">
+          <div className="w-9 h-9 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200 flex items-center justify-center font-bold text-xs">
             AD
           </div>
           <div className="hidden lg:block text-left">
-            <p className="text-xs font-bold text-slate-800 leading-none">
+            <p className="text-xs font-bold text-slate-900 leading-none">
               {currentUser?.fullName || 'Quản Trị Viên'}
             </p>
-            <p className="text-[10px] text-rose-600 font-semibold mt-0.5">
-              Super Admin
+            <p className="text-[11px] text-emerald-700 font-semibold mt-0.5">
+              Quản trị hệ thống
             </p>
           </div>
 
           <button
             onClick={logoutUser}
-            className="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer ml-1"
+            className="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
             title="Đăng xuất"
           >
             <LogOut className="w-4 h-4" />

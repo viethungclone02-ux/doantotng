@@ -1,10 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
-  Heart,
-  Zap,
+  HeartPulse,
   ArrowRight,
   CheckCircle2,
-  Star,
   Sparkles,
   ShieldAlert,
   ShoppingCart,
@@ -15,13 +13,20 @@ import {
   Flame,
   Dumbbell,
   Wallet,
-  CalendarDays,
-  AlertTriangle,
+  CalendarCheck,
   Receipt,
-  Clock,
   ShieldCheck,
   Utensils,
-  Leaf
+  Leaf,
+  Play,
+  Pause,
+  Maximize2,
+  Minimize2,
+  RotateCcw,
+  Volume2,
+  VolumeX,
+  FileText,
+  Store
 } from 'lucide-react';
 
 export interface LandingPageProps {
@@ -33,93 +38,66 @@ export interface LandingPageProps {
   onNavigateDashboard: () => void;
 }
 
-const PREVIEW_PLANS = {
-  gym: {
-    label: 'Ngày Tập Gym • Tăng Cơ',
-    badge: '150g Đạm • 1.850 kcal',
-    budgetUsed: 418000,
-    budgetTotal: 600000,
-    allergyBlocked: ['Đậu phộng', 'Tôm & Giáp xác'],
-    meals: [
-      {
-        slot: 'Bữa Sáng',
-        name: 'Yến mạch nấu sữa đậu nành & Hạt chia',
-        kcal: 420,
-        protein: 24,
-        cost: '18.000đ',
-        store: 'Bách Hóa Xanh',
-      },
-      {
-        slot: 'Bữa Trưa',
-        name: 'Cơm gạo lứt ức gà áp chảo sốt tiêu đen',
-        kcal: 680,
-        protein: 58,
-        cost: '32.000đ',
-        store: 'Chợ Dân Sinh',
-      },
-      {
-        slot: 'Bữa Tối',
-        name: 'Cá hồi nướng chanh leo & Bông cải xanh',
-        kcal: 590,
-        protein: 48,
-        cost: '48.000đ',
-        store: 'WinMart+',
-      },
-    ],
+interface IntroScene {
+  id: number;
+  timeRange: string;
+  shortTitle: string;
+  caption: string;
+  urlPath: string;
+}
+
+const INTRO_SCENES: IntroScene[] = [
+  {
+    id: 0,
+    timeRange: '00:00',
+    shortTitle: 'Thực đơn AI & Lịch Âm',
+    caption: 'Tự động tính chuẩn Calo/Macro theo thể trạng và chuyển sang thực đơn Chay vào ngày Mùng 1, Rằm.',
+    urlPath: 'smartmeal.vn/dashboard • Thực đơn Dinh dưỡng',
   },
-  vegetarian: {
-    label: 'Ngày Rằm Chay (15 Âm Lịch)',
-    badge: 'Tự động đổi thực đơn chay',
-    budgetUsed: 325000,
-    budgetTotal: 600000,
-    allergyBlocked: ['Đậu phộng', 'Tôm & Giáp xác'],
-    meals: [
-      {
-        slot: 'Bữa Sáng',
-        name: 'Phở chay nấm đùi gà & Tàu hũ ky giòn',
-        kcal: 380,
-        protein: 22,
-        cost: '18.000đ',
-        store: 'Chợ Dân Sinh',
-      },
-      {
-        slot: 'Bữa Trưa',
-        name: 'Đậu hũ non sốt nấm đông cô & Cơm gạo lứt',
-        kcal: 560,
-        protein: 32,
-        cost: '24.000đ',
-        store: 'Bách Hóa Xanh',
-      },
-      {
-        slot: 'Bữa Tối',
-        name: 'Canh chua chay nấm bào ngư & Đậu bắp',
-        kcal: 490,
-        protein: 28,
-        cost: '22.000đ',
-        store: 'Chợ Dân Sinh',
-      },
-    ],
+  {
+    id: 1,
+    timeRange: '00:06',
+    shortTitle: 'Lên lịch đi chợ & PDF',
+    caption: 'Chọn món theo lịch tháng, tự động trừ nguyên liệu sẵn có trong Tủ lạnh ảo và xuất danh sách PDF.',
+    urlPath: 'smartmeal.vn/dashboard • Lên lịch đi chợ',
   },
-};
+  {
+    id: 2,
+    timeRange: '00:12',
+    shortTitle: 'So giá chợ & Quét Bill OCR',
+    caption: 'Đối chiếu giá thực tế giữa Bách Hóa Xanh, WinMart+, Chợ Dân Sinh và quét hóa đơn tự trừ Ví tuần.',
+    urlPath: 'smartmeal.vn/dashboard • So sánh giá & Ví chợ',
+  },
+  {
+    id: 3,
+    timeRange: '00:18',
+    shortTitle: 'Khóa cứng dị ứng 3 lớp',
+    caption: 'Chặn tuyệt đối mọi thành phần gây dị ứng từ Kho món ăn đến Trợ lý AI, gợi ý đạm thay thế an toàn.',
+    urlPath: 'smartmeal.vn/dashboard • Hồ sơ An toàn Dị ứng',
+  },
+];
 
 const FAQ_ITEMS = [
   {
     q: 'SmartMeal VN tính toán Calo và Macro (Pro/Carb/Fat) như thế nào?',
-    a: 'Hệ thống áp dụng công thức y khoa Mifflin-St Jeor kết hợp hệ số vận động (TDEE) và mục tiêu của bạn (Giảm mỡ giữ cơ, Duy trì, Tăng cơ nạc) để quy đổi chính xác gram Đạm, Tinh bột và Chất béo, kèm cảnh báo ngưỡng an toàn.',
+    a: 'Hệ thống áp dụng công thức y khoa Mifflin-St Jeor kết hợp hệ số vận động (TDEE) và mục tiêu của bạn (Giảm mỡ giữ cơ, Duy trì, Tăng cơ nạc) để quy đổi chính xác từng gram Đạm, Tinh bột và Chất béo mỗi ngày.',
+  },
+  {
+    q: 'Tính năng Lên lịch đi chợ đối chiếu Tủ lạnh thông minh hoạt động ra sao?',
+    a: 'Khi bạn chọn các ngày dự định nấu trên lịch tháng và chọn món ăn, hệ thống tự cộng dồn định lượng nguyên liệu, trừ đi số gram đang còn hạn trong Tủ lạnh của bạn và cho phép tích chọn hoặc xuất file PDF đi chợ.',
   },
   {
     q: 'Cơ chế khóa cứng dị ứng 3 lớp có chặn được món tôi tự gõ tay không?',
-    a: 'Có. Ngoài danh mục dị ứng chuẩn (Tôm, Đậu phộng, Trứng, Sữa...), mọi từ khóa dị ứng bạn tự nhập tay đều được lọc ở mọi thực đơn AI và kho công thức để loại bỏ hoàn toàn nguy cơ ăn nhầm.',
+    a: 'Có. Ngoài danh mục dị ứng chuẩn (Hải sản có vỏ, Đậu phộng, Trứng, Sữa...), mọi từ khóa dị ứng cá nhân đều được lọc chéo trên toàn bộ Thực đơn tuần, Lịch đi chợ và Trợ lý AI.',
   },
   {
-    q: 'Tính năng tự động ăn chay lịch Âm hoạt động ra sao?',
-    a: 'Bạn chỉ cần bật chế độ ăn chay Âm lịch (Mùng 1 & Rằm hoặc tùy chọn thêm ngày 14, 30) trong phần Cài đặt. SmartMeal VN tự động quy đổi ngày Âm lịch thực tế và chuyển toàn bộ bữa ăn ngày đó sang món chay giàu đạm thực vật.',
-  },
-  {
-    q: 'Giỏ đi chợ có trừ sẵn nguyên liệu đang có trong Tủ lạnh ảo không?',
-    a: 'Có. Khi lập danh sách đi chợ cho thực đơn tuần, hệ thống tự đối chiếu định lượng với Tủ lạnh ảo của bạn, chỉ tính phần thiếu cần mua thêm và gợi ý nơi bán rẻ nhất giữa Bách Hóa Xanh, WinMart+ và Chợ truyền thống.',
+    q: 'Hệ thống nhận diện ngày ăn chay Âm lịch như thế nào?',
+    a: 'SmartMeal VN tích hợp bộ quy đổi Âm lịch Việt Nam và 24 Tiết khí thời gian thực. Vào ngày Mùng 1 hoặc Rằm (15 ÂL), hệ thống tự động nhắc lịch và ưu tiên các món chay giàu đạm thực vật.',
   },
 ];
+
+const SCENE_DURATION_MS = 6000;
+const TOTAL_DURATION_MS = INTRO_SCENES.length * SCENE_DURATION_MS; // 24s
 
 export const LandingPage: React.FC<LandingPageProps> = ({
   isAuthenticated,
@@ -129,11 +107,69 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   onNavigateDashboard,
 }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [previewMode, setPreviewMode] = useState<'gym' | 'vegetarian'>('gym');
   const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
 
-  const activePreview = PREVIEW_PLANS[previewMode];
-  const budgetPct = Math.round((activePreview.budgetUsed / activePreview.budgetTotal) * 100);
+  // Trạng thái Video Giới Thiệu Web (Hỗ trợ cả file /videos/intro.mp4 thật nếu có + Animated Reel sắc nét)
+  const [hasCustomMp4, setHasCustomMp4] = useState(false);
+  const [isPlaying, setIsPlaying] = useState(true);
+  const [isMuted, setIsMuted] = useState(true);
+  const [isTheaterOpen, setIsTheaterOpen] = useState(false);
+  const [elapsedMs, setElapsedMs] = useState(0);
+
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const heroVideoSectionRef = useRef<HTMLDivElement | null>(null);
+
+  // Chạy timeline mượt cho Animated Web Intro Reel khi chưa gắn file MP4 ngoài
+  useEffect(() => {
+    if (hasCustomMp4 || !isPlaying) return;
+    const interval = setInterval(() => {
+      setElapsedMs((prev) => (prev + 100) % TOTAL_DURATION_MS);
+    }, 100);
+    return () => clearInterval(interval);
+  }, [hasCustomMp4, isPlaying]);
+
+  const activeSceneIdx = Math.min(
+    INTRO_SCENES.length - 1,
+    Math.floor(elapsedMs / SCENE_DURATION_MS)
+  );
+  const activeScene = INTRO_SCENES[activeSceneIdx];
+  const progressPercent = (elapsedMs / TOTAL_DURATION_MS) * 100;
+
+  const formatTime = (ms: number) => {
+    const totalSec = Math.floor(ms / 1000);
+    const mins = String(Math.floor(totalSec / 60)).padStart(2, '0');
+    const secs = String(totalSec % 60).padStart(2, '0');
+    return `${mins}:${secs}`;
+  };
+
+  const togglePlay = () => {
+    if (hasCustomMp4 && videoRef.current) {
+      if (videoRef.current.paused) {
+        videoRef.current.play();
+        setIsPlaying(true);
+      } else {
+        videoRef.current.pause();
+        setIsPlaying(false);
+      }
+      return;
+    }
+    setIsPlaying((prev) => !prev);
+  };
+
+  const jumpToScene = (idx: number) => {
+    setElapsedMs(idx * SCENE_DURATION_MS);
+    setIsPlaying(true);
+  };
+
+  const handleScrubBarClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    if (hasCustomMp4 && videoRef.current && videoRef.current.duration) {
+      videoRef.current.currentTime = ratio * videoRef.current.duration;
+    } else {
+      setElapsedMs(Math.floor(ratio * (TOTAL_DURATION_MS - 1)));
+    }
+  };
 
   const scrollToSection = (id: string) => {
     setMobileMenuOpen(false);
@@ -145,73 +181,438 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
   const primaryCtaAction = isAuthenticated ? onNavigateDashboard : onNavigateRegister;
 
-  return (
-    <div className="min-h-screen bg-white text-[#0F172A] selection:bg-emerald-100 selection:text-emerald-900">
-      {/* ===================================================================== */}
-      {/* 1. FLOATING NAVBAR (THANH ĐIỀU HƯỚNG DẠNG VIÊN THUỐC NỔI)            */}
-      {/* ===================================================================== */}
-      <div className="sticky top-4 z-50 px-4">
-        <header className="max-w-5xl mx-auto px-4 sm:px-6 py-3 rounded-full bg-white/90 backdrop-blur-md shadow-lg border border-slate-100 flex items-center justify-between gap-4">
-          {/* Logo SmartMeal VN */}
+  // Component khung nội dung Video Giới Thiệu Web (dùng chung cho Hero & chế độ Phóng to Theater)
+  const renderIntroVideoPlayer = (expanded = false) => (
+    <div
+      className={`rounded-[28px] bg-[#0B1120] border border-slate-800/90 shadow-[0_28px_70px_-15px_rgba(15,23,42,0.45)] overflow-hidden text-white select-none ${
+        expanded ? 'w-full max-w-5xl mx-auto' : 'w-full'
+      }`}
+    >
+      {/* Top Browser / Player Bar */}
+      <div className="px-4 py-3 bg-slate-900/95 border-b border-slate-800 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2 shrink-0">
+          <span className="w-3 h-3 rounded-full bg-rose-500/90" />
+          <span className="w-3 h-3 rounded-full bg-amber-400/90" />
+          <span className="w-3 h-3 rounded-full bg-emerald-500/90" />
+        </div>
+
+        <div className="px-3.5 py-1 rounded-full bg-slate-800/90 border border-slate-700/70 text-[11px] font-medium text-slate-300 flex items-center gap-2 truncate">
+          <span
+            className={`w-2 h-2 rounded-full shrink-0 ${
+              isPlaying ? 'bg-rose-500 animate-pulse' : 'bg-slate-500'
+            }`}
+          />
+          <span className="truncate">{activeScene.urlPath}</span>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          <span className="hidden sm:inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+            Video Giới Thiệu • HD
+          </span>
           <button
             type="button"
-            onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-            className="flex items-center gap-2.5 cursor-pointer shrink-0"
+            onClick={() => setIsTheaterOpen(!expanded)}
+            className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition-colors cursor-pointer"
+            title={expanded ? 'Thu nhỏ video' : 'Xem rộng toàn màn hình'}
           >
-            <div className="w-9 h-9 rounded-full bg-gradient-to-br from-[#10B981] to-[#059669] flex items-center justify-center shadow-md shadow-emerald-600/20">
-              <Heart className="w-5 h-5 text-white fill-white/30" />
-            </div>
-            <div className="flex items-center gap-1.5">
-              <span className="text-base sm:text-lg font-extrabold tracking-tight text-[#0F172A]">
-                SmartMeal
-              </span>
-              <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-[#059669] border border-emerald-200">
-                VN
-              </span>
-            </div>
+            {expanded ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
           </button>
+        </div>
+      </div>
 
-          {/* Menu Smooth Scroll (Desktop) */}
-          <nav className="hidden md:flex items-center gap-6 text-sm font-semibold text-slate-600">
+      {/* Viewport Video (16:10) */}
+      <div
+        onClick={togglePlay}
+        className={`relative bg-gradient-to-br from-slate-950 via-[#0F172A] to-emerald-950/70 cursor-pointer overflow-hidden ${
+          expanded ? 'min-h-[420px] sm:min-h-[490px]' : 'min-h-[340px] sm:min-h-[380px]'
+        } flex flex-col justify-between p-4 sm:p-6`}
+      >
+        {/* Thẻ <video> thật tự động kích hoạt nếu bạn đặt file public/videos/intro.mp4 */}
+        <video
+          ref={videoRef}
+          src="/videos/intro.mp4"
+          autoPlay
+          loop
+          muted={isMuted}
+          playsInline
+          onLoadedData={() => setHasCustomMp4(true)}
+          onError={() => setHasCustomMp4(false)}
+          onTimeUpdate={(e) => {
+            if (hasCustomMp4 && e.currentTarget.duration) {
+              setElapsedMs(
+                (e.currentTarget.currentTime / e.currentTarget.duration) * TOTAL_DURATION_MS
+              );
+            }
+          }}
+          className={`absolute inset-0 w-full h-full object-cover ${
+            hasCustomMp4 ? 'block z-10' : 'hidden'
+          }`}
+        />
+
+        {/* Animated Motion Reel của hệ thống SmartMeal VN (hiển thị sắc nét ngay lập tức khi chưa có file MP4 riêng) */}
+        {!hasCustomMp4 && (
+          <>
+            {/* Ambient Glow */}
+            <div className="absolute -top-20 -right-20 w-64 h-64 rounded-full bg-emerald-500/15 blur-3xl pointer-events-none" />
+            <div className="absolute -bottom-20 -left-20 w-64 h-64 rounded-full bg-teal-500/10 blur-3xl pointer-events-none" />
+
+            {/* Top HUD in Video */}
+            <div className="relative z-10 flex items-center justify-between gap-2">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 backdrop-blur-md border border-white/15 text-[11px] font-bold text-emerald-300">
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>Cảnh {activeSceneIdx + 1}/4: {activeScene.shortTitle}</span>
+              </div>
+              <span className="text-[11px] font-mono font-semibold text-slate-400 bg-slate-900/80 px-2.5 py-1 rounded-lg border border-slate-800">
+                {formatTime(elapsedMs)} / {formatTime(TOTAL_DURATION_MS)}
+              </span>
+            </div>
+
+            {/* 4 Cảnh Chuyển Động Minh Họa Trực Quan Luồng Web */}
+            <div className="relative z-10 my-auto py-3">
+              {/* CẢNH 1: THỰC ĐƠN AI & LỊCH CHAY ÂM LỊCH */}
+              {activeSceneIdx === 0 && (
+                <div className="space-y-3 animate-in fade-in slide-in-from-bottom-2 duration-300">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    <div className="p-3 rounded-2xl bg-white/95 text-slate-900 shadow-lg">
+                      <span className="text-[10px] font-bold uppercase text-emerald-600">Mục tiêu hôm nay</span>
+                      <p className="text-base font-black mt-0.5">1.850 kcal</p>
+                      <p className="text-[11px] text-slate-500 font-semibold">150g Đạm • 180g Carb • 55g Fat</p>
+                    </div>
+                    <div className="p-3 rounded-2xl bg-emerald-500/20 border border-emerald-400/30 text-white">
+                      <span className="text-[10px] font-bold uppercase text-emerald-300 flex items-center gap-1">
+                        <Leaf className="w-3 h-3" /> Lịch Vạn Niên
+                      </span>
+                      <p className="text-sm font-extrabold mt-0.5">15/10 Âm lịch (Ngày Rằm)</p>
+                      <p className="text-[11px] text-emerald-200/90">Đã tự động gợi ý món Chay đủ Đạm</p>
+                    </div>
+                    <div className="p-3 rounded-2xl bg-white/10 border border-white/15">
+                      <span className="text-[10px] font-bold uppercase text-amber-300">Ngân sách tuần</span>
+                      <p className="text-sm font-extrabold text-white mt-0.5">Còn 420.000đ</p>
+                      <div className="w-full h-1.5 rounded-full bg-white/15 mt-2 overflow-hidden">
+                        <div className="w-2/3 h-full rounded-full bg-emerald-400" />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {[
+                      { meal: 'Bữa Sáng', dish: 'Phở chay nấm đùi gà & Đậu hũ non', macro: '390 kcal • 24g Đạm', price: '18.000đ' },
+                      { meal: 'Bữa Trưa', dish: 'Đậu hũ sốt nấm đông cô & Cơm gạo lứt', macro: '560 kcal • 34g Đạm', price: '24.000đ' },
+                    ].map((m) => (
+                      <div key={m.meal} className="p-3 rounded-2xl bg-slate-900/90 border border-slate-700/80 flex items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <span className="text-[10px] font-extrabold px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300">
+                            {m.meal}
+                          </span>
+                          <p className="text-xs font-bold text-white mt-1 truncate">{m.dish}</p>
+                          <p className="text-[11px] text-slate-400">{m.macro}</p>
+                        </div>
+                        <span className="text-xs font-black text-emerald-400 shrink-0">{m.price}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* CẢNH 2: LÊN LỊCH ĐI CHỢ & ĐỐI CHIẾU TỦ LẠNH + XUẤT PDF */}
+              {activeSceneIdx === 1 && (
+                <div className="space-y-3 animate-in fade-in slide-in-from-bottom-2 duration-300">
+                  <div className="p-3.5 rounded-2xl bg-white/95 text-slate-900 shadow-lg space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-extrabold flex items-center gap-1.5 text-slate-800">
+                        <CalendarCheck className="w-4 h-4 text-emerald-600" />
+                        Lịch đi chợ tuần này • Tự động khấu trừ Tủ lạnh thông minh
+                      </span>
+                      <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-1 rounded-lg bg-emerald-600 text-white">
+                        <FileText className="w-3 h-3" /> Xuất PDF đi chợ
+                      </span>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      {[
+                        { name: 'Ức gà phi lê tươi', need: '600g', fridge: 'Đang có 250g', buy: 'Mua thêm 350g', cost: '31.500đ' },
+                        { name: 'Bông cải xanh Đà Lạt', need: '400g', fridge: 'Chưa có (0g)', buy: 'Mua đủ 400g', cost: '18.000đ' },
+                        { name: 'Trứng gà ta vỉ', need: '300g', fridge: 'Đang có 300g', buy: 'Đủ dùng • 0đ', cost: '0đ' },
+                      ].map((row) => (
+                        <div key={row.name} className="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-2 text-xs">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                            <span className="font-bold text-slate-800 truncate">{row.name}</span>
+                          </div>
+                          <div className="flex items-center gap-2 shrink-0 text-[11px]">
+                            <span className="hidden sm:inline text-slate-500">{row.fridge}</span>
+                            <span className="font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
+                              {row.buy}
+                            </span>
+                            <span className="font-extrabold text-slate-900 w-16 text-right">{row.cost}</span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* CẢNH 3: SO SÁNH GIÁ SIÊU THỊ & QUÉT HÓA ĐƠN OCR */}
+              {activeSceneIdx === 2 && (
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 animate-in fade-in slide-in-from-bottom-2 duration-300">
+                  <div className="sm:col-span-7 p-3.5 rounded-2xl bg-white/95 text-slate-900 space-y-2 shadow-lg">
+                    <span className="text-xs font-extrabold flex items-center gap-1.5 text-slate-800">
+                      <Store className="w-4 h-4 text-emerald-600" />
+                      Đối chiếu giá giỏ hàng thời gian thực
+                    </span>
+                    {[
+                      { store: 'Bách Hóa Xanh', total: '142.000đ', tag: 'Rẻ nhất (-19%)', best: true },
+                      { store: 'Chợ Dân Sinh', total: '151.000đ', tag: 'Tươi trong ngày', best: false },
+                      { store: 'WinMart+', total: '168.500đ', tag: 'Đủ combo', best: false },
+                    ].map((s) => (
+                      <div
+                        key={s.store}
+                        className={`px-3 py-2 rounded-xl border flex items-center justify-between text-xs ${
+                          s.best
+                            ? 'bg-emerald-50 border-emerald-300 text-emerald-950'
+                            : 'bg-slate-50 border-slate-200 text-slate-700'
+                        }`}
+                      >
+                        <div>
+                          <p className="font-bold">{s.store}</p>
+                          <p className="text-[10px] text-emerald-700 font-semibold">{s.tag}</p>
+                        </div>
+                        <span className="text-sm font-black text-emerald-700">{s.total}</span>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="sm:col-span-5 p-3.5 rounded-2xl bg-slate-900/95 border border-emerald-500/40 flex flex-col justify-between relative overflow-hidden">
+                    <div className="space-y-1">
+                      <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-300 bg-emerald-500/15 px-2 py-0.5 rounded-full">
+                        <Receipt className="w-3 h-3" /> Quét Hóa Đơn OCR
+                      </span>
+                      <p className="text-xs font-bold text-white pt-1">Tự bóc tách mặt hàng &amp; cập nhật Ví tuần</p>
+                      <p className="text-[11px] text-slate-400">Tự động đẩy thực phẩm vừa mua vào Tủ lạnh ảo</p>
+                    </div>
+                    <div className="mt-3 p-2.5 rounded-xl bg-emerald-500/15 border border-emerald-400/30 text-[11px] text-emerald-200 font-semibold">
+                      ✓ Đã nhận diện 5 nguyên liệu • Trừ ví 142.000đ
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* CẢNH 4: KHÓA CỨNG DỊ ỨNG 3 LỚP */}
+              {activeSceneIdx === 3 && (
+                <div className="p-4 rounded-2xl bg-slate-900/95 border border-rose-500/40 space-y-3 animate-in fade-in slide-in-from-bottom-2 duration-300">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-rose-300">
+                      <ShieldAlert className="w-4 h-4 text-rose-400" />
+                      Khiên Khóa Cứng Dị Ứng Thực Phẩm Đang Bật
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-rose-500/20 text-rose-200 border border-rose-400/30">
+                        ✕ Hải sản có vỏ (Tôm, Cua)
+                      </span>
+                      <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-rose-500/20 text-rose-200 border border-rose-400/30">
+                        ✕ Đậu phộng
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                    <div className="p-3 rounded-xl bg-rose-950/50 border border-rose-500/30 opacity-80">
+                      <span className="text-[10px] font-black text-rose-300 uppercase">Đã tự động chặn</span>
+                      <p className="font-bold text-slate-200 line-through mt-0.5">Gỏi cuốn tôm thịt sốt bơ đậu phộng</p>
+                      <p className="text-[11px] text-rose-300/90 mt-0.5">Phát hiện 2 thành phần nguy cơ dị ứng</p>
+                    </div>
+                    <div className="p-3 rounded-xl bg-emerald-950/60 border border-emerald-500/40">
+                      <span className="text-[10px] font-black text-emerald-300 uppercase">AI Đổi món tương đương Đạm</span>
+                      <p className="font-bold text-white mt-0.5">Ức gà áp chảo sốt tiêu đen &amp; Rau củ</p>
+                      <p className="text-[11px] text-emerald-300 mt-0.5">An toàn 100% • Giữ chuẩn 46g Protein</p>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Phụ đề thuyết minh của Video */}
+            <div className="relative z-10 px-3.5 py-2 rounded-xl bg-black/55 backdrop-blur-md border border-white/10 text-center">
+              <p className="text-[11px] sm:text-xs font-medium text-slate-100 leading-snug">
+                {activeScene.caption}
+              </p>
+            </div>
+          </>
+        )}
+
+        {/* Overlay nút Play lớn khi đang tạm dừng */}
+        {!isPlaying && (
+          <div className="absolute inset-0 z-20 bg-slate-950/45 backdrop-blur-[2px] flex items-center justify-center">
+            <div className="w-16 h-16 rounded-full bg-emerald-500 text-white flex items-center justify-center shadow-2xl shadow-emerald-500/50 hover:scale-105 transition-transform">
+              <Play className="w-7 h-7 fill-white ml-1" />
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Thanh Điều Khiển Video (Player Controls + Timeline Scrubber + Chapters) */}
+      <div className="p-3.5 bg-slate-900 border-t border-slate-800 space-y-3">
+        {/* Thanh tua tiến trình (Scrubber) */}
+        <div
+          onClick={handleScrubBarClick}
+          className="group w-full h-2 rounded-full bg-slate-800 cursor-pointer relative overflow-hidden"
+          title="Nhấn để tua video"
+        >
+          <div
+            className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-teal-400 transition-all duration-100"
+            style={{ width: `${progressPercent}%` }}
+          />
+        </div>
+
+        {/* Hàng nút điều khiển & chọn phân cảnh nhanh */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={togglePlay}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-colors cursor-pointer"
+            >
+              {isPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5 fill-white" />}
+              <span>{isPlaying ? 'Tạm dừng' : 'Phát tiếp'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                if (hasCustomMp4 && videoRef.current) {
+                  videoRef.current.currentTime = 0;
+                  videoRef.current.play();
+                } else {
+                  setElapsedMs(0);
+                }
+                setIsPlaying(true);
+              }}
+              className="p-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition-colors cursor-pointer"
+              title="Xem lại từ đầu"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+            </button>
+
+            {hasCustomMp4 && (
+              <button
+                type="button"
+                onClick={() => setIsMuted((prev) => !prev)}
+                className="p-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition-colors cursor-pointer"
+                title={isMuted ? 'Bật âm thanh' : 'Tắt âm thanh'}
+              >
+                {isMuted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
+              </button>
+            )}
+          </div>
+
+          {/* 4 Nút chuyển nhanh phân cảnh Video */}
+          {!hasCustomMp4 && (
+            <div className="flex flex-wrap items-center gap-1">
+              {INTRO_SCENES.map((scene, idx) => (
+                <button
+                  key={scene.id}
+                  type="button"
+                  onClick={() => jumpToScene(idx)}
+                  className={`px-2.5 py-1 rounded-lg text-[10px] font-bold transition-all cursor-pointer ${
+                    activeSceneIdx === idx
+                      ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                      : 'bg-slate-800/80 text-slate-400 hover:text-slate-200 border border-transparent'
+                  }`}
+                >
+                  {idx + 1}. {scene.shortTitle}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="min-h-screen bg-[#F8FAFC] text-slate-900 selection:bg-emerald-100 selection:text-emerald-900">
+      {/* ===================================================================== */}
+      {/* 1. HEADER BAR HIỆN ĐẠI (KÍNH MỜ ĐỒNG BỘ THƯƠNG HIỆU & ĐỒ ÁN LHU)      */}
+      {/* ===================================================================== */}
+      <header className="sticky top-0 z-50 bg-white/85 backdrop-blur-xl border-b border-slate-200/70">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 sm:h-[72px] flex items-center justify-between gap-4">
+          {/* Logo SmartMeal VN + LHU Mini Tag */}
+          <div className="flex items-center gap-3 shrink-0">
+            <button
+              type="button"
+              onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+              className="flex items-center gap-2.5 cursor-pointer group"
+            >
+              <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center text-white shadow-md shadow-emerald-600/20 group-hover:scale-105 transition-transform">
+                <HeartPulse className="w-5 h-5" />
+              </div>
+              <div className="text-left">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-lg font-black tracking-tight text-slate-900">SmartMeal</span>
+                  <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    VN
+                  </span>
+                </div>
+                <p className="text-[10px] font-semibold text-slate-500 hidden sm:block">
+                  Dinh dưỡng AI &amp; Đi chợ thông minh
+                </p>
+              </div>
+            </button>
+
+            <div className="hidden xl:flex items-center gap-2 pl-3 ml-1 border-l border-slate-200">
+              <img
+                src="/images/lhu-logo.png"
+                alt="Trường Đại học Lạc Hồng"
+                className="h-6 w-auto object-contain shrink-0"
+              />
+              <span className="text-[11px] font-semibold text-slate-500">
+                Đồ án TN • Khoa CNTT - LHU
+              </span>
+            </div>
+          </div>
+
+          {/* Menu Điều Hướng (Desktop) */}
+          <nav className="hidden md:flex items-center gap-7 text-sm font-semibold text-slate-600">
             <button
               type="button"
               onClick={() => scrollToSection('features')}
-              className="hover:text-[#059669] transition-colors cursor-pointer"
+              className="hover:text-emerald-600 transition-colors cursor-pointer"
             >
-              Tính năng
+              Hệ phân hệ
             </button>
             <button
               type="button"
               onClick={() => scrollToSection('how-it-works')}
-              className="hover:text-[#059669] transition-colors cursor-pointer"
+              className="hover:text-emerald-600 transition-colors cursor-pointer"
             >
-              Cách hoạt động
+              Quy trình
             </button>
             <button
               type="button"
               onClick={() => scrollToSection('allergy-safety')}
-              className="hover:text-[#059669] transition-colors cursor-pointer"
+              className="hover:text-emerald-600 transition-colors cursor-pointer"
             >
               An toàn dị ứng
             </button>
             <button
               type="button"
               onClick={() => scrollToSection('faq')}
-              className="hover:text-[#059669] transition-colors cursor-pointer"
+              className="hover:text-emerald-600 transition-colors cursor-pointer"
             >
-              Câu hỏi thường gặp
+              Hỏi đáp
             </button>
           </nav>
 
-          {/* CTA Bên Phải */}
-          <div className="hidden md:flex items-center gap-3 shrink-0">
+          {/* Cụm Nút Hành Động */}
+          <div className="hidden md:flex items-center gap-2.5 shrink-0">
             {isAuthenticated ? (
               <button
                 type="button"
                 onClick={onNavigateDashboard}
-                className="bg-[#059669] hover:bg-emerald-700 text-white rounded-full px-5 py-2 text-sm font-semibold shadow-md shadow-emerald-600/20 transition-all cursor-pointer flex items-center gap-1.5"
+                className="bg-slate-900 hover:bg-emerald-600 text-white rounded-xl px-5 py-2.5 text-xs sm:text-sm font-bold shadow-sm transition-all cursor-pointer flex items-center gap-2"
               >
-                <span>{userRole === 'Admin' ? 'Vào bảng điều khiển' : 'Vào bảng điều khiển'}</span>
+                <span>{userRole === 'Admin' ? 'Vào Trang Quản Trị' : 'Vào Bảng Điều Khiển'}</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             ) : (
@@ -219,63 +620,51 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 <button
                   type="button"
                   onClick={onNavigateLogin}
-                  className="text-sm font-semibold text-slate-600 hover:text-[#059669] px-3 py-1.5 transition-colors cursor-pointer"
+                  className="px-4 py-2.5 rounded-xl text-sm font-bold text-slate-700 hover:text-emerald-700 hover:bg-emerald-50/70 transition-all cursor-pointer"
                 >
                   Đăng nhập
                 </button>
                 <button
                   type="button"
                   onClick={onNavigateRegister}
-                  className="bg-[#059669] hover:bg-emerald-700 text-white rounded-full px-5 py-2 text-sm font-semibold shadow-md shadow-emerald-600/20 transition-all cursor-pointer"
+                  className="bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl px-5 py-2.5 text-sm font-bold shadow-md shadow-emerald-600/20 transition-all cursor-pointer flex items-center gap-1.5"
                 >
-                  Bắt đầu ngay
+                  <span>Bắt đầu ngay</span>
+                  <ArrowRight className="w-4 h-4" />
                 </button>
               </>
             )}
           </div>
 
-          {/* Mobile Hamburger */}
+          {/* Nút Menu Mobile */}
           <button
             type="button"
             onClick={() => setMobileMenuOpen((prev) => !prev)}
-            className="md:hidden p-2 rounded-full text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
-            aria-label="Mở menu điều hướng"
+            className="md:hidden p-2 rounded-xl text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+            aria-label="Mở menu"
           >
             {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
-        </header>
+        </div>
 
-        {/* Mobile Dropdown Menu */}
+        {/* Dropdown Mobile */}
         {mobileMenuOpen && (
-          <div className="md:hidden max-w-5xl mx-auto mt-2 p-4 rounded-3xl bg-white/95 backdrop-blur-md shadow-xl border border-slate-100 space-y-2 animate-in fade-in duration-200">
-            <button
-              type="button"
-              onClick={() => scrollToSection('features')}
-              className="w-full text-left px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-700 hover:bg-emerald-50 hover:text-[#059669]"
-            >
-              Tính năng
-            </button>
-            <button
-              type="button"
-              onClick={() => scrollToSection('how-it-works')}
-              className="w-full text-left px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-700 hover:bg-emerald-50 hover:text-[#059669]"
-            >
-              Cách hoạt động
-            </button>
-            <button
-              type="button"
-              onClick={() => scrollToSection('allergy-safety')}
-              className="w-full text-left px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-700 hover:bg-emerald-50 hover:text-[#059669]"
-            >
-              An toàn dị ứng
-            </button>
-            <button
-              type="button"
-              onClick={() => scrollToSection('faq')}
-              className="w-full text-left px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-700 hover:bg-emerald-50 hover:text-[#059669]"
-            >
-              Câu hỏi thường gặp
-            </button>
+          <div className="md:hidden bg-white border-t border-slate-100 px-4 py-4 space-y-2 shadow-xl">
+            {[
+              { id: 'features', label: 'Hệ phân hệ' },
+              { id: 'how-it-works', label: 'Quy trình hoạt động' },
+              { id: 'allergy-safety', label: 'An toàn dị ứng' },
+              { id: 'faq', label: 'Câu hỏi thường gặp' },
+            ].map((nav) => (
+              <button
+                key={nav.id}
+                type="button"
+                onClick={() => scrollToSection(nav.id)}
+                className="w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-semibold text-slate-700 hover:bg-emerald-50 hover:text-emerald-700"
+              >
+                {nav.label}
+              </button>
+            ))}
             <div className="pt-2 border-t border-slate-100 flex items-center gap-2">
               {isAuthenticated ? (
                 <button
@@ -284,9 +673,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     setMobileMenuOpen(false);
                     onNavigateDashboard();
                   }}
-                  className="w-full bg-[#059669] hover:bg-emerald-700 text-white rounded-full py-2.5 text-sm font-semibold"
+                  className="w-full bg-emerald-600 text-white rounded-xl py-2.5 text-sm font-bold"
                 >
-                  Vào bảng điều khiển
+                  Vào Bảng Điều Khiển
                 </button>
               ) : (
                 <>
@@ -296,7 +685,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                       setMobileMenuOpen(false);
                       onNavigateLogin();
                     }}
-                    className="flex-1 border border-slate-200 text-slate-700 rounded-full py-2.5 text-sm font-semibold"
+                    className="flex-1 border border-slate-200 text-slate-700 rounded-xl py-2.5 text-sm font-bold"
                   >
                     Đăng nhập
                   </button>
@@ -306,7 +695,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                       setMobileMenuOpen(false);
                       onNavigateRegister();
                     }}
-                    className="flex-1 bg-[#059669] text-white rounded-full py-2.5 text-sm font-semibold"
+                    className="flex-1 bg-emerald-600 text-white rounded-xl py-2.5 text-sm font-bold"
                   >
                     Bắt đầu ngay
                   </button>
@@ -315,271 +704,176 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </div>
           </div>
         )}
-      </div>
+      </header>
 
       {/* ===================================================================== */}
-      {/* 2. HERO SECTION (2 CỘT - TÂM ĐIỂM MÀN HÌNH ĐẦU TIÊN)                  */}
+      {/* 2. HERO SECTION HIỆN ĐẠI + KHUNG VIDEO GIỚI THIỆU WEB                 */}
       {/* ===================================================================== */}
-      <section className="relative overflow-hidden">
-        {/* Background gradient subtle accents */}
-        <div className="absolute -top-24 -left-24 w-96 h-96 rounded-full bg-emerald-100/50 blur-3xl pointer-events-none" />
-        <div className="absolute top-20 right-0 w-96 h-96 rounded-full bg-teal-100/40 blur-3xl pointer-events-none" />
+      <section className="relative overflow-hidden pt-10 pb-16 lg:pt-16 lg:pb-24">
+        {/* Họa tiết lưới mảnh & ánh sáng nền tinh tế */}
+        <div
+          className="absolute inset-0 opacity-[0.35] pointer-events-none"
+          style={{
+            backgroundImage: 'radial-gradient(#CBD5E1 1px, transparent 1px)',
+            backgroundSize: '24px 24px',
+          }}
+        />
+        <div className="absolute -top-32 left-1/4 w-[520px] h-[520px] rounded-full bg-emerald-200/40 blur-3xl pointer-events-none" />
+        <div className="absolute top-24 -right-24 w-[420px] h-[420px] rounded-full bg-teal-200/35 blur-3xl pointer-events-none" />
 
-        <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-12 items-center max-w-7xl mx-auto py-14 lg:py-20 px-6">
-          {/* Cột Trái (6 cột) */}
-          <div className="lg:col-span-6 space-y-6">
-            <div className="inline-flex items-center gap-2 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-full px-3.5 py-1.5 text-xs font-bold tracking-wide">
-              <Zap className="w-3.5 h-3.5 text-[#059669] fill-[#059669]" />
-              <span>TIẾT KIỆM +7 GIỜ/TUẦN &amp; 30% TIỀN ĐI CHỢ</span>
+        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+          {/* Cột Trái (5 cột): Thông điệp sắc gọn & CTA */}
+          <div className="lg:col-span-5 space-y-6">
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-emerald-200 shadow-xs text-xs font-bold text-emerald-800">
+              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping" />
+              <span>Nền tảng Quản lý Dinh dưỡng &amp; Chi tiêu Đi chợ AI</span>
             </div>
 
-            <h1 className="text-4xl sm:text-5xl xl:text-[54px] font-extrabold tracking-tight leading-[1.12]">
-              <span className="block text-[#0F172A]">Không cần tính calo</span>
-              <span className="block text-[#059669] mt-1">Chỉ chọn món tủ &amp; ngân sách</span>
+            <h1 className="text-3xl sm:text-5xl font-black tracking-tight text-slate-900 leading-[1.13]">
+              Ăn chuẩn dinh dưỡng,
+              <span className="block bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-700 bg-clip-text text-transparent mt-1.5">
+                đi chợ thông minh từng bữa.
+              </span>
             </h1>
 
-            <p className="text-base sm:text-lg text-slate-600 leading-relaxed max-w-xl">
-              Giảm mỡ, tăng cơ cùng trợ lý AI <strong className="text-[#0F172A]">SmartMeal VN</strong>: tự động tính chuẩn Calo &amp; Pro|Carb|Fat, lọc cứng dị ứng thực phẩm, tự động ăn chay lịch Âm — kèm Giỏ đi chợ so sánh giá siêu thị và trừ sẵn đồ trong tủ lạnh.
+            <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
+              <strong className="text-slate-900">SmartMeal VN</strong> kết nối trọn vẹn Thực đơn AI chuẩn TDEE, Lịch ăn chay Âm lịch, Khóa cứng dị ứng thực phẩm với Lịch đi chợ đối chiếu Tủ lạnh ảo và So sánh giá siêu thị thực tế.
             </p>
 
-            {/* Cụm CTA */}
-            <div className="flex flex-col sm:flex-row sm:items-center gap-4 pt-1">
+            {/* Nút CTA Chính + Nút Phóng To Video Giới Thiệu */}
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-1">
               <button
                 type="button"
                 onClick={primaryCtaAction}
-                className="bg-[#059669] hover:bg-emerald-700 text-white px-7 py-4 rounded-2xl font-bold text-sm sm:text-base shadow-lg shadow-emerald-600/25 flex items-center justify-center gap-2 transition-all hover:-translate-y-0.5 cursor-pointer"
+                className="bg-emerald-600 hover:bg-emerald-700 text-white px-6 py-3.5 rounded-2xl font-bold text-sm shadow-lg shadow-emerald-600/25 flex items-center justify-center gap-2 transition-all hover:-translate-y-0.5 cursor-pointer"
               >
-                <span>{isAuthenticated ? 'VÀO BẢNG ĐIỀU KHIỂN' : 'TẠO THỰC ĐƠN MIỄN PHÍ NGAY'}</span>
-                <ArrowRight className="w-5 h-5" />
+                <span>{isAuthenticated ? 'Vào Bảng Điều Khiển' : 'Khởi tạo thực đơn ngay'}</span>
+                <ArrowRight className="w-4 h-4" />
               </button>
 
-              <div className="space-y-1 text-xs text-slate-600">
-                <div className="flex items-center gap-1.5 font-semibold text-slate-700">
-                  <CheckCircle2 className="w-4 h-4 text-[#10B981] shrink-0" />
-                  <span>Miễn phí 100% • 1 phút thiết lập</span>
-                </div>
-                <div className="flex items-center gap-1.5 text-slate-500">
-                  <CheckCircle2 className="w-4 h-4 text-[#10B981] shrink-0" />
-                  <span>Đồng bộ dữ liệu thời gian thực</span>
-                </div>
-              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsPlaying(true);
+                  setIsTheaterOpen(true);
+                }}
+                className="bg-white hover:bg-slate-50 text-slate-800 border border-slate-200/90 px-5 py-3.5 rounded-2xl font-bold text-sm shadow-xs flex items-center justify-center gap-2 transition-all cursor-pointer"
+              >
+                <span className="w-6 h-6 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center">
+                  <Play className="w-3 h-3 fill-emerald-700 ml-0.5" />
+                </span>
+                <span>Phóng to video giới thiệu</span>
+              </button>
             </div>
 
-            {/* Social Proof */}
-            <div className="pt-3 flex flex-wrap items-center gap-4">
-              <div className="flex -space-x-2">
-                {[
-                  { bg: 'bg-emerald-600', text: 'MH' },
-                  { bg: 'bg-teal-600', text: 'TL' },
-                  { bg: 'bg-slate-800', text: 'QA' },
-                  { bg: 'bg-emerald-500', text: 'KN' },
-                ].map((av, idx) => (
-                  <div
-                    key={idx}
-                    className={`w-9 h-9 rounded-full ${av.bg} text-white text-xs font-bold flex items-center justify-center ring-2 ring-white shadow-sm`}
-                  >
-                    {av.text}
-                  </div>
-                ))}
+            {/* Chỉ số năng lực thực tế của hệ thống (Không dùng số ảo cường điệu) */}
+            <div className="pt-4 border-t border-slate-200/80 grid grid-cols-3 gap-4">
+              <div>
+                <p className="text-xl sm:text-2xl font-black text-slate-900">06</p>
+                <p className="text-[11px] font-semibold text-slate-500">Phân hệ khép kín</p>
               </div>
               <div>
-                <div className="flex items-center gap-0.5 text-amber-400">
-                  {Array.from({ length: 5 }).map((_, i) => (
-                    <Star key={i} className="w-4 h-4 fill-amber-400 text-amber-400" />
-                  ))}
-                </div>
-                <p className="text-xs font-semibold text-slate-600 mt-0.5">
-                  4.700+ Người dùng Gym &amp; Healthy tin chọn
-                </p>
+                <p className="text-xl sm:text-2xl font-black text-emerald-600">03 Lớp</p>
+                <p className="text-[11px] font-semibold text-slate-500">Chặn dị ứng thực phẩm</p>
+              </div>
+              <div>
+                <p className="text-xl sm:text-2xl font-black text-slate-900">Âm lịch</p>
+                <p className="text-[11px] font-semibold text-slate-500">Tự nhắc Mùng 1 &amp; Rằm</p>
               </div>
             </div>
           </div>
 
-          {/* Cột Phải (6 cột - Mockup trình duyệt macOS nghiêng nhẹ) */}
-          <div className="lg:col-span-6">
-            <div className="bg-slate-900 rounded-3xl p-3 shadow-2xl border-4 border-slate-800 transform lg:rotate-2 hover:rotate-0 transition-transform duration-500">
-              {/* Top Chrome Bar */}
-              <div className="flex items-center justify-between px-3 py-2 border-b border-slate-800 mb-3">
-                <div className="flex items-center gap-1.5">
-                  <span className="w-3 h-3 rounded-full bg-rose-500" />
-                  <span className="w-3 h-3 rounded-full bg-amber-400" />
-                  <span className="w-3 h-3 rounded-full bg-emerald-500" />
-                </div>
-                <div className="px-3 py-1 rounded-full bg-slate-800 text-[11px] font-medium text-slate-300 flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-[#10B981] animate-pulse" />
-                  smartmeal.vn/meal-planner
-                </div>
-                <span className="text-[10px] font-bold text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 px-2 py-0.5 rounded-full">
-                  Live Preview
-                </span>
-              </div>
-
-              {/* Interactive Preview Content */}
-              <div className="bg-slate-50 rounded-2xl p-4 sm:p-5 space-y-4 text-left">
-                {/* Switcher Chế độ Preview */}
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="inline-flex bg-white p-1 rounded-xl border border-slate-200 shadow-sm">
-                    <button
-                      type="button"
-                      onClick={() => setPreviewMode('gym')}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
-                        previewMode === 'gym'
-                          ? 'bg-[#059669] text-white shadow-sm'
-                          : 'text-slate-600 hover:text-slate-900'
-                      }`}
-                    >
-                      <Dumbbell className="w-3.5 h-3.5" />
-                      Ngày Tập Gym
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setPreviewMode('vegetarian')}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
-                        previewMode === 'vegetarian'
-                          ? 'bg-[#059669] text-white shadow-sm'
-                          : 'text-slate-600 hover:text-slate-900'
-                      }`}
-                    >
-                      <Leaf className="w-3.5 h-3.5" />
-                      Rằm Chay (15 ÂL)
-                    </button>
-                  </div>
-
-                  <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800">
-                    {activePreview.badge}
-                  </span>
-                </div>
-
-                {/* Thanh Ngân Sách & Lọc Dị Ứng */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div className="bg-white rounded-xl p-3 border border-slate-200 space-y-1.5">
-                    <div className="flex items-center justify-between text-[11px]">
-                      <span className="font-bold text-slate-600 flex items-center gap-1">
-                        <Wallet className="w-3.5 h-3.5 text-[#059669]" />
-                        Ngân sách tuần
-                      </span>
-                      <span className="font-extrabold text-[#059669]">
-                        {activePreview.budgetUsed.toLocaleString('vi-VN')}đ / 600k
-                      </span>
-                    </div>
-                    <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
-                      <div
-                        className="h-full rounded-full bg-gradient-to-r from-[#10B981] to-[#059669] transition-all duration-500"
-                        style={{ width: `${budgetPct}%` }}
-                      />
-                    </div>
-                  </div>
-
-                  <div className="bg-white rounded-xl p-3 border border-rose-200/80 space-y-1">
-                    <span className="text-[11px] font-bold text-rose-700 flex items-center gap-1">
-                      <ShieldAlert className="w-3.5 h-3.5 text-rose-600" />
-                      Đã khóa cứng dị ứng:
-                    </span>
-                    <div className="flex flex-wrap gap-1">
-                      {activePreview.allergyBlocked.map((item) => (
-                        <span
-                          key={item}
-                          className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200"
-                        >
-                          ✕ {item}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Danh sách thẻ món ăn trong ngày */}
-                <div className="space-y-2.5">
-                  {activePreview.meals.map((meal) => (
-                    <div
-                      key={meal.slot}
-                      className="bg-white rounded-xl p-3 border border-slate-200/90 hover:border-emerald-300 transition-colors flex items-center justify-between gap-3"
-                    >
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span className="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded bg-emerald-50 text-[#059669]">
-                            {meal.slot}
-                          </span>
-                          <span className="text-[10px] text-slate-400 font-medium truncate">
-                            Rẻ nhất tại {meal.store}
-                          </span>
-                        </div>
-                        <p className="text-xs sm:text-sm font-bold text-[#0F172A] mt-1 truncate">
-                          {meal.name}
-                        </p>
-                      </div>
-
-                      <div className="text-right shrink-0 space-y-0.5">
-                        <div className="flex items-center justify-end gap-1.5 text-[11px] font-bold">
-                          <span className="text-amber-600 flex items-center gap-0.5">
-                            <Flame className="w-3 h-3" /> {meal.kcal}
-                          </span>
-                          <span className="text-slate-300">|</span>
-                          <span className="text-indigo-600">{meal.protein}g Đạm</span>
-                        </div>
-                        <div className="text-xs font-extrabold text-[#059669]">{meal.cost}</div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
+          {/* Cột Phải (7 cột): Khung Trình Chiếu Video Giới Thiệu Web */}
+          <div ref={heroVideoSectionRef} className="lg:col-span-7">
+            {renderIntroVideoPlayer(false)}
           </div>
         </div>
       </section>
 
       {/* ===================================================================== */}
-      {/* 3. SECTION "BẠN CÓ ĐANG..." (NỖI ĐAU CỦA NGƯỜI DÙNG)                   */}
+      {/* 3. BENTO GRID 6 PHÂN HỆ ĐỒNG BỘ THỰC TẾ TRONG DỰ ÁN                  */}
       {/* ===================================================================== */}
-      <section className="bg-slate-50 py-20 px-6 border-y border-slate-100">
+      <section id="features" className="py-20 px-4 sm:px-6 bg-white border-y border-slate-200/70 scroll-mt-20">
         <div className="max-w-7xl mx-auto space-y-12">
-          <div className="text-center max-w-2xl mx-auto space-y-3">
-            <span className="inline-block text-xs font-extrabold uppercase tracking-widest text-[#059669] bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full">
-              Vấn đề thường gặp
+          <div className="max-w-2xl space-y-3">
+            <span className="inline-block text-xs font-extrabold uppercase tracking-wider text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full">
+              Hệ sinh thái khép kín
             </span>
-            <h2 className="text-3xl sm:text-4xl font-extrabold text-[#0F172A] tracking-tight">
-              BẠN CÓ ĐANG...
+            <h2 className="text-2xl sm:text-4xl font-black text-slate-900 tracking-tight">
+              Từ thực đơn cá nhân hóa đến giỏ đi chợ tiết kiệm nhất
             </h2>
             <p className="text-sm sm:text-base text-slate-600">
-              Ăn uống lành mạnh và tập luyện không nên tốn hàng giờ tính toán hay lo lắng chuyện tiền chợ mỗi ngày.
+              Mọi dữ liệu giữa Thực đơn, Tủ lạnh, Lịch đi chợ và Ví chi tiêu đều liên thông tức thì theo từng tài khoản.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
             {[
               {
-                icon: Dumbbell,
-                color: 'bg-emerald-50 text-[#059669]',
-                text: 'Đau đầu không biết hôm nay ăn gì vừa đủ Đạm tập Gym vừa không vượt ngân sách?',
+                icon: Sparkles,
+                color: 'from-emerald-500 to-teal-600',
+                badge: 'Cốt lõi AI',
+                title: 'Thực đơn Gym & Lịch Chay Âm lịch',
+                desc: 'Cân đối chính xác Calo, Đạm, Tinh bột, Chất béo theo mục tiêu cơ thể và tự động đổi món chay ngày Mùng 1, Rằm.',
               },
               {
-                icon: Clock,
-                color: 'bg-amber-50 text-amber-600',
-                text: 'Mua đồ siêu thị về nhét tủ lạnh rồi quên nấu tới lúc hết hạn phải bỏ đi?',
+                icon: CalendarCheck,
+                color: 'from-teal-500 to-cyan-600',
+                badge: 'Tính năng mới',
+                title: 'Lên Lịch Đi Chợ & Xuất PDF',
+                desc: 'Chọn món nấu theo lịch tháng Dương/Âm lịch, tự gộp nguyên liệu, trừ tồn Tủ lạnh ảo và in danh sách PDF đi chợ.',
               },
               {
-                icon: Receipt,
-                color: 'bg-sky-50 text-sky-600',
-                text: 'Ngại ghi chép chi tiêu đi chợ bằng tay từng món sau mỗi lần đi siêu thị?',
+                icon: ShoppingCart,
+                color: 'from-indigo-500 to-violet-600',
+                badge: 'Tiết kiệm',
+                title: 'So Sánh Giá 3 Chuỗi Chợ / Siêu Thị',
+                desc: 'Đối chiếu đơn giá thực tế giữa Bách Hóa Xanh, WinMart+ và Chợ Dân Sinh để gợi ý nơi mua tiết kiệm nhất.',
               },
               {
-                icon: AlertTriangle,
-                color: 'bg-rose-50 text-rose-600',
-                text: 'Lo lắng món ăn dính thành phần gây dị ứng hoặc quên ngày Mùng 1 / Rằm ăn chay?',
+                icon: Snowflake,
+                color: 'from-sky-500 to-blue-600',
+                badge: 'Zero-Waste',
+                title: 'Tủ Lạnh Thông Minh Chống Lãng Phí',
+                desc: 'Theo dõi hạn sử dụng ngăn mát/ngăn đông và ưu tiên gợi ý công thức nấu ngay các nguyên liệu sắp cận date.',
               },
-            ].map((item, idx) => {
+              {
+                icon: ShieldAlert,
+                color: 'from-rose-500 to-red-600',
+                badge: 'An toàn y khoa',
+                title: 'Khóa Cứng Dị Ứng 3 Lớp',
+                desc: 'Loại bỏ hoàn toàn mọi món ăn chứa thành phần dị ứng của riêng bạn trên cả Kho công thức lẫn Trợ lý AI.',
+              },
+              {
+                icon: Wallet,
+                color: 'from-amber-500 to-orange-600',
+                badge: 'OCR Hóa đơn',
+                title: 'Sổ Chi Tiêu & Quét Hóa Đơn Siêu Thị',
+                desc: 'Kiểm soát hạn mức Ví chợ hàng tuần, chụp ảnh hóa đơn OCR để tự động ghi nhận khoản chi và nhập kho Tủ lạnh.',
+              },
+            ].map((item) => {
               const Icon = item.icon;
               return (
                 <div
-                  key={idx}
-                  className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm hover:shadow-md hover:border-emerald-200 transition-all space-y-4"
+                  key={item.title}
+                  className="group rounded-3xl p-6 bg-[#F8FAFC] hover:bg-white border border-slate-200/80 hover:border-emerald-300 hover:shadow-xl hover:shadow-slate-200/50 transition-all duration-300 flex flex-col justify-between space-y-4"
                 >
-                  <div className={`w-12 h-12 rounded-2xl ${item.color} flex items-center justify-center`}>
-                    <Icon className="w-6 h-6" />
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between">
+                      <div
+                        className={`w-11 h-11 rounded-2xl bg-gradient-to-br ${item.color} text-white flex items-center justify-center shadow-md`}
+                      >
+                        <Icon className="w-5 h-5" />
+                      </div>
+                      <span className="text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-1 rounded-full bg-white border border-slate-200 text-slate-600">
+                        {item.badge}
+                      </span>
+                    </div>
+                    <h3 className="text-lg font-extrabold text-slate-900 group-hover:text-emerald-700 transition-colors">
+                      {item.title}
+                    </h3>
+                    <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">{item.desc}</p>
                   </div>
-                  <p className="text-sm sm:text-[15px] font-semibold text-[#0F172A] leading-relaxed">
-                    “{item.text}”
-                  </p>
                 </div>
               );
             })}
@@ -588,127 +882,56 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       </section>
 
       {/* ===================================================================== */}
-      {/* 4. SECTION TÍNH NĂNG NỔI BẬT (BENTO GRID 4 TÍNH NĂNG CỐT LÕI)          */}
+      {/* 4. QUY TRÌNH 3 BƯỚC GỌN GÀNG (#how-it-works)                         */}
       {/* ===================================================================== */}
-      <section id="features" className="py-20 px-6 bg-white scroll-mt-24">
+      <section id="how-it-works" className="py-20 px-4 sm:px-6 bg-[#F8FAFC] scroll-mt-20">
         <div className="max-w-7xl mx-auto space-y-12">
           <div className="text-center max-w-2xl mx-auto space-y-3">
-            <span className="inline-block text-xs font-extrabold uppercase tracking-widest text-[#059669] bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full">
-              4 Trụ cột công nghệ
+            <span className="inline-block text-xs font-extrabold uppercase tracking-wider text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full">
+              Trải nghiệm mượt mà
             </span>
-            <h2 className="text-3xl sm:text-4xl font-extrabold text-[#0F172A] tracking-tight">
-              Mọi thứ bạn cần trong một hệ thống đồng bộ
-            </h2>
-            <p className="text-sm sm:text-base text-slate-600">
-              Kết nối liền mạch giữa Thực đơn AI, Hồ sơ dị ứng, Tủ lạnh ảo và Giá siêu thị thực tế.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {/* Feature 1 */}
-            <div className="rounded-3xl p-8 bg-slate-50 border border-slate-200/80 hover:border-emerald-300 transition-all space-y-4">
-              <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#10B981] to-[#059669] text-white flex items-center justify-center shadow-md shadow-emerald-600/20">
-                <Sparkles className="w-6 h-6" />
-              </div>
-              <h3 className="text-xl font-extrabold text-[#0F172A]">
-                ✨ AI Xếp Thực Đơn &amp; Lịch Chay Âm Lịch
-              </h3>
-              <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
-                Tự tính TDEE/Macro chuẩn y khoa theo cân nặng, mục tiêu Gym và tự động đổi toàn bộ bữa ăn sang món chay vào ngày Mùng 1, Rằm Âm lịch.
-              </p>
-            </div>
-
-            {/* Feature 2 */}
-            <div className="rounded-3xl p-8 bg-slate-50 border border-slate-200/80 hover:border-rose-300 transition-all space-y-4">
-              <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-rose-500 to-rose-600 text-white flex items-center justify-center shadow-md shadow-rose-600/20">
-                <ShieldAlert className="w-6 h-6" />
-              </div>
-              <h3 className="text-xl font-extrabold text-[#0F172A]">
-                🛡️ Khóa Cứng Dị Ứng 3 Lớp
-              </h3>
-              <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
-                Chặn tuyệt đối nguyên liệu dị ứng (kể cả từ khóa người dùng tự gõ tay) khỏi mọi gợi ý món và cảnh báo rõ ràng từng gia vị không thích ăn.
-              </p>
-            </div>
-
-            {/* Feature 3 */}
-            <div className="rounded-3xl p-8 bg-slate-50 border border-slate-200/80 hover:border-emerald-300 transition-all space-y-4">
-              <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-teal-500 to-emerald-600 text-white flex items-center justify-center shadow-md shadow-teal-600/20">
-                <ShoppingCart className="w-6 h-6" />
-              </div>
-              <h3 className="text-xl font-extrabold text-[#0F172A]">
-                🛒 So Sánh Giá Chợ &amp; Quét Hóa Đơn OCR
-              </h3>
-              <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
-                Tự trừ đồ có sẵn trong Tủ lạnh ảo, so sánh giá giữa Bách Hóa Xanh / WinMart / Chợ và chụp hóa đơn siêu thị tự động ghi chi tiêu trừ ví.
-              </p>
-            </div>
-
-            {/* Feature 4 */}
-            <div className="rounded-3xl p-8 bg-slate-50 border border-slate-200/80 hover:border-sky-300 transition-all space-y-4">
-              <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-sky-500 to-indigo-600 text-white flex items-center justify-center shadow-md shadow-sky-600/20">
-                <Snowflake className="w-6 h-6" />
-              </div>
-              <h3 className="text-xl font-extrabold text-[#0F172A]">
-                ❄️ Tủ Lạnh Thông Minh (Zero-Waste)
-              </h3>
-              <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
-                Cảnh báo nguyên liệu sắp hết hạn trong tủ mát/tủ đông và dùng AI gợi ý món “vét tủ” ngon miệng tốn 0đ đi chợ.
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ===================================================================== */}
-      {/* CÁCH HOẠT ĐỘNG (#how-it-works)                                        */}
-      {/* ===================================================================== */}
-      <section id="how-it-works" className="py-20 px-6 bg-slate-50 border-t border-slate-100 scroll-mt-24">
-        <div className="max-w-7xl mx-auto space-y-12">
-          <div className="text-center max-w-2xl mx-auto space-y-3">
-            <span className="inline-block text-xs font-extrabold uppercase tracking-widest text-[#059669] bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full">
-              Quy trình 3 bước
-            </span>
-            <h2 className="text-3xl sm:text-4xl font-extrabold text-[#0F172A] tracking-tight">
-              Cách SmartMeal VN hoạt động
+            <h2 className="text-2xl sm:text-4xl font-black text-slate-900 tracking-tight">
+              3 bước làm chủ bữa ăn &amp; ngân sách tuần
             </h2>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             {[
               {
-                step: '01',
-                icon: CalendarDays,
-                title: 'Thiết lập hồ sơ 1 phút',
-                desc: 'Nhập chiều cao, cân nặng, mục tiêu tập luyện, ngân sách tuần, lịch chay Âm lịch và các món dị ứng/không thích.',
+                step: 'Bước 01',
+                icon: Dumbbell,
+                title: 'Thiết lập thể trạng & Dị ứng',
+                desc: 'Nhập chiều cao, cân nặng, mục tiêu tập luyện, hạn mức Ví chợ tuần và danh sách nguyên liệu dị ứng cần khóa cứng.',
               },
               {
-                step: '02',
+                step: 'Bước 02',
                 icon: Utensils,
-                title: 'AI lên lịch & Tối ưu giỏ chợ',
-                desc: 'Hệ thống xếp thực đơn đủ Calo & Macro từng bữa, tự đối chiếu Tủ lạnh ảo và chọn siêu thị giá tốt nhất.',
+                title: 'Chọn thực đơn & Lên lịch đi chợ',
+                desc: 'Nhận thực đơn chuẩn Macro hoặc tự chọn món trên lịch tháng; hệ thống tự trừ đồ sẵn có trong Tủ lạnh và báo giá siêu thị.',
               },
               {
-                step: '03',
+                step: 'Bước 03',
                 icon: Receipt,
-                title: 'Nấu ăn & Quét bill tự động',
-                desc: 'Đánh dấu đã nấu để cập nhật Macro hôm nay, hoặc chụp hóa đơn OCR để trừ ví và nạp đồ vào Tủ lạnh ảo.',
+                title: 'Hoàn tất mua sắm & Đồng bộ tự động',
+                desc: 'Xuất PDF đi chợ hoặc quét hóa đơn OCR — nguyên liệu tự nạp vào Tủ lạnh thông minh và khấu trừ chi tiêu tuần.',
               },
             ].map((item) => {
               const Icon = item.icon;
               return (
                 <div
                   key={item.step}
-                  className="bg-white rounded-3xl p-7 border border-slate-200 shadow-sm space-y-4 relative overflow-hidden"
+                  className="bg-white rounded-3xl p-7 border border-slate-200/80 shadow-xs space-y-4"
                 >
                   <div className="flex items-center justify-between">
-                    <div className="w-11 h-11 rounded-2xl bg-emerald-50 text-[#059669] flex items-center justify-center">
+                    <div className="w-11 h-11 rounded-2xl bg-emerald-50 border border-emerald-100 text-emerald-600 flex items-center justify-center">
                       <Icon className="w-5 h-5" />
                     </div>
-                    <span className="text-3xl font-black text-slate-200">{item.step}</span>
+                    <span className="text-xs font-black uppercase tracking-wider text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full">
+                      {item.step}
+                    </span>
                   </div>
-                  <h3 className="text-lg font-extrabold text-[#0F172A]">{item.title}</h3>
-                  <p className="text-sm text-slate-600 leading-relaxed">{item.desc}</p>
+                  <h3 className="text-lg font-extrabold text-slate-900">{item.title}</h3>
+                  <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">{item.desc}</p>
                 </div>
               );
             })}
@@ -717,52 +940,52 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       </section>
 
       {/* ===================================================================== */}
-      {/* AN TOÀN DỊ ỨNG (#allergy-safety)                                      */}
+      {/* 5. CAM KẾT AN TOÀN DỊ ỨNG (#allergy-safety)                           */}
       {/* ===================================================================== */}
-      <section id="allergy-safety" className="py-20 px-6 bg-white scroll-mt-24">
-        <div className="max-w-6xl mx-auto rounded-3xl bg-slate-900 text-white p-8 sm:p-12 shadow-xl border border-slate-800 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+      <section id="allergy-safety" className="py-16 px-4 sm:px-6 bg-white scroll-mt-20">
+        <div className="max-w-7xl mx-auto rounded-[32px] bg-gradient-to-br from-slate-900 via-slate-900 to-emerald-950 text-white p-8 sm:p-12 shadow-2xl border border-slate-800 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
           <div className="lg:col-span-7 space-y-4">
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30 text-xs font-bold">
               <ShieldCheck className="w-4 h-4" />
-              BẢO VỆ AN TOÀN DỊ ỨNG KÉP
+              CƠ CHẾ BẢO VỆ SỨC KHỎE NGƯỜI DÙNG
             </span>
-            <h2 className="text-2xl sm:text-3xl font-extrabold leading-tight">
-              Chặn tuyệt đối thành phần dị ứng &amp; gợi ý nguyên liệu thay thế tương đương Đạm
+            <h2 className="text-2xl sm:text-3xl font-black leading-tight">
+              An tâm tuyệt đối với bộ lọc dị ứng thực phẩm &amp; gợi ý món ăn có thật 100%
             </h2>
             <p className="text-sm sm:text-base text-slate-300 leading-relaxed">
-              Dù bạn dị ứng hải sản có vỏ, đậu phộng, lactose hay tự nhập từ khóa riêng (nhộng tằm, mắm ruốc...), hệ thống luôn kiểm tra chéo ở tầng Backend &amp; AI trước khi hiển thị món ăn.
+              Mọi món ăn do AI gợi ý đều là các món ẩm thực thực tế, quen thuộc với bữa cơm Việt Nam và đã qua kiểm tra chéo thành phần dị ứng cá nhân trước khi hiển thị.
             </p>
           </div>
 
           <div className="lg:col-span-5 space-y-3">
             {[
               {
-                badge: 'CHẶN ĐỎ TUYỆT ĐỐI',
+                badge: 'LỚP 1 • KHO CÔNG THỨC',
                 badgeColor: 'bg-rose-500 text-white',
-                title: 'Loại bỏ khỏi Kho món & Gợi ý AI',
-                sub: 'Không xuất hiện trong thực đơn tuần của bạn.',
+                title: 'Ẩn hoàn toàn món chứa chất gây dị ứng',
+                sub: 'Loại bỏ ngay từ danh sách chọn món và lịch đi chợ.',
               },
               {
-                badge: 'CẢNH BÁO VÀNG',
+                badge: 'LỚP 2 • KHẨU VỊ CÁ NHÂN',
                 badgeColor: 'bg-amber-400 text-slate-900',
-                title: 'Ghi rõ gia vị không thích ăn',
-                sub: 'VD: “Cảnh báo: Có hành lá, mắm tôm” ngay trên thẻ món.',
+                title: 'Gắn nhãn nhắc nhở gia vị không thích ăn',
+                sub: 'Hiển thị rõ hành, ngò, cay... để bạn chủ động gia giảm.',
               },
               {
-                badge: 'ĐỔI MÓN AN TOÀN',
-                badgeColor: 'bg-[#10B981] text-white',
-                title: 'Hoán đổi nguyên liệu tương đương Macro',
-                sub: 'Giữ nguyên lượng Đạm & Calo khi thay nguyên liệu.',
+                badge: 'LỚP 3 • TRỢ LÝ AI',
+                badgeColor: 'bg-emerald-500 text-white',
+                title: 'Hoán đổi nguồn Đạm an toàn tương đương',
+                sub: 'Giữ nguyên mục tiêu Calo & Protein khi thay thế nguyên liệu.',
               },
             ].map((row) => (
               <div
                 key={row.badge}
-                className="p-4 rounded-2xl bg-slate-800/80 border border-slate-700/80 space-y-1"
+                className="p-4 rounded-2xl bg-white/5 border border-white/10 space-y-1"
               >
                 <span className={`inline-block text-[10px] font-black px-2 py-0.5 rounded ${row.badgeColor}`}>
                   {row.badge}
                 </span>
-                <p className="text-sm font-bold text-white">{row.title}</p>
+                <p className="text-sm font-bold text-white pt-0.5">{row.title}</p>
                 <p className="text-xs text-slate-400">{row.sub}</p>
               </div>
             ))}
@@ -771,16 +994,16 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       </section>
 
       {/* ===================================================================== */}
-      {/* CÂU HỎI THƯỜNG GẶP (#faq)                                             */}
+      {/* 6. HỎI ĐÁP NHANH (#faq) & BANNER CTA CUỐI TRANG                       */}
       {/* ===================================================================== */}
-      <section id="faq" className="py-20 px-6 bg-slate-50 border-t border-slate-100 scroll-mt-24">
+      <section id="faq" className="py-20 px-4 sm:px-6 bg-[#F8FAFC] border-t border-slate-200/70 scroll-mt-20">
         <div className="max-w-3xl mx-auto space-y-8">
           <div className="text-center space-y-2">
-            <h2 className="text-3xl font-extrabold text-[#0F172A] tracking-tight">
+            <h2 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
               Câu hỏi thường gặp
             </h2>
-            <p className="text-sm sm:text-base text-slate-600">
-              Giải đáp nhanh về cách sử dụng SmartMeal VN.
+            <p className="text-sm text-slate-600">
+              Giải đáp nhanh các thắc mắc khi trải nghiệm hệ thống SmartMeal VN.
             </p>
           </div>
 
@@ -790,22 +1013,22 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               return (
                 <div
                   key={idx}
-                  className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm"
+                  className="bg-white rounded-2xl border border-slate-200/90 overflow-hidden shadow-2xs"
                 >
                   <button
                     type="button"
                     onClick={() => setOpenFaqIdx(isOpen ? null : idx)}
-                    className="w-full px-6 py-4 text-left flex items-center justify-between gap-4 cursor-pointer"
+                    className="w-full px-5 py-4 text-left flex items-center justify-between gap-4 cursor-pointer"
                   >
-                    <span className="text-sm sm:text-base font-bold text-[#0F172A]">{item.q}</span>
+                    <span className="text-sm font-bold text-slate-900">{item.q}</span>
                     <ChevronDown
-                      className={`w-5 h-5 text-slate-400 shrink-0 transition-transform duration-200 ${
-                        isOpen ? 'rotate-180 text-[#059669]' : ''
+                      className={`w-4 h-4 text-slate-400 shrink-0 transition-transform duration-200 ${
+                        isOpen ? 'rotate-180 text-emerald-600' : ''
                       }`}
                     />
                   </button>
                   {isOpen && (
-                    <div className="px-6 pb-5 text-sm text-slate-600 leading-relaxed border-t border-slate-100 pt-3">
+                    <div className="px-5 pb-4 text-xs sm:text-sm text-slate-600 leading-relaxed border-t border-slate-100 pt-3">
                       {item.a}
                     </div>
                   )}
@@ -813,45 +1036,43 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               );
             })}
           </div>
-        </div>
-      </section>
 
-      {/* ===================================================================== */}
-      {/* 5. SECTION CTA CUỐI TRANG & FOOTER GỌN GÀNG                           */}
-      {/* ===================================================================== */}
-      <section className="py-16 px-6 bg-white">
-        <div className="max-w-5xl mx-auto bg-gradient-to-r from-[#059669] to-teal-600 rounded-3xl p-10 sm:p-14 text-white text-center shadow-xl shadow-emerald-600/20 space-y-6">
-          <h2 className="text-2xl sm:text-4xl font-extrabold tracking-tight max-w-2xl mx-auto leading-tight">
-            Sẵn sàng ăn sạch, đủ đạm và tiết kiệm hơn mỗi tuần?
-          </h2>
-          <p className="text-sm sm:text-base text-emerald-100 max-w-xl mx-auto">
-            Thiết lập hồ sơ cá nhân trong 1 phút — đồng bộ thực đơn AI, tủ lạnh ảo và giỏ đi chợ tiết kiệm ngay hôm nay.
-          </p>
-          <div>
-            <button
-              type="button"
-              onClick={primaryCtaAction}
-              className="bg-white hover:bg-emerald-50 text-[#059669] font-extrabold px-8 py-4 rounded-2xl shadow-lg transition-all hover:-translate-y-0.5 inline-flex items-center gap-2 cursor-pointer"
-            >
-              <span>{isAuthenticated ? 'Vào bảng điều khiển' : 'Bắt đầu miễn phí ngay'}</span>
-              <ArrowRight className="w-5 h-5" />
-            </button>
+          {/* CTA Card */}
+          <div className="mt-12 rounded-3xl bg-gradient-to-r from-emerald-600 to-teal-600 p-8 sm:p-10 text-white text-center shadow-xl shadow-emerald-600/20 space-y-4">
+            <h3 className="text-xl sm:text-3xl font-black tracking-tight">
+              Bắt đầu lên thực đơn &amp; lịch đi chợ thông minh ngay hôm nay
+            </h3>
+            <p className="text-xs sm:text-sm text-emerald-100 max-w-lg mx-auto">
+              Đăng ký miễn phí bằng tài khoản Gmail chỉ trong 1 phút.
+            </p>
+            <div className="pt-1">
+              <button
+                type="button"
+                onClick={primaryCtaAction}
+                className="bg-white hover:bg-emerald-50 text-emerald-700 font-extrabold px-7 py-3.5 rounded-2xl text-sm shadow-md transition-all hover:-translate-y-0.5 inline-flex items-center gap-2 cursor-pointer"
+              >
+                <span>{isAuthenticated ? 'Vào Bảng Điều Khiển' : 'Tạo tài khoản miễn phí'}</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </div>
           </div>
         </div>
       </section>
 
-      {/* Footer */}
-      <footer className="bg-slate-50 border-t border-slate-200/80 py-10 px-6">
-        <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-6">
+      {/* ===================================================================== */}
+      {/* 7. FOOTER HỌC THUẬT & THƯƠNG HIỆU                                    */}
+      {/* ===================================================================== */}
+      <footer className="bg-white border-t border-slate-200/80 py-8 px-4 sm:px-6">
+        <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-5">
           <div className="flex flex-col sm:flex-row items-center gap-3 text-center sm:text-left">
             <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-full bg-[#059669] flex items-center justify-center text-white">
-                <Heart className="w-4 h-4 fill-white/30" />
+              <div className="w-8 h-8 rounded-xl bg-emerald-600 flex items-center justify-center text-white">
+                <HeartPulse className="w-4 h-4" />
               </div>
-              <span className="font-extrabold text-[#0F172A]">SmartMeal VN</span>
+              <span className="font-black text-slate-900">SmartMeal VN</span>
             </div>
             <span className="hidden sm:inline text-slate-300">•</span>
-            <div className="flex items-center gap-2.5 bg-white px-3 py-1.5 rounded-xl border border-slate-200/80 shadow-sm">
+            <div className="flex items-center gap-2.5 bg-slate-50 px-3.5 py-1.5 rounded-xl border border-slate-200/80">
               <img
                 src="/images/lhu-logo.png"
                 alt="Trường Đại học Lạc Hồng"
@@ -867,28 +1088,56 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <button
               type="button"
               onClick={onNavigateLogin}
-              className="hover:text-[#059669] transition-colors cursor-pointer"
+              className="hover:text-emerald-600 transition-colors cursor-pointer"
             >
               Đăng nhập
             </button>
             <button
               type="button"
               onClick={onNavigateRegister}
-              className="hover:text-[#059669] transition-colors cursor-pointer"
+              className="hover:text-emerald-600 transition-colors cursor-pointer"
             >
               Đăng ký
             </button>
             <button
               type="button"
               onClick={() => scrollToSection('features')}
-              className="hover:text-[#059669] transition-colors cursor-pointer"
+              className="hover:text-emerald-600 transition-colors cursor-pointer"
             >
-              Tính năng
+              Hệ phân hệ
             </button>
             <span className="text-slate-400 font-normal">© 2026 SmartMeal VN</span>
           </div>
         </div>
       </footer>
+
+      {/* ===================================================================== */}
+      {/* MODAL THEATER XEM VIDEO GIỚI THIỆU RỘNG TOÀN MÀN HÌNH                 */}
+      {/* ===================================================================== */}
+      {isTheaterOpen && (
+        <div
+          onClick={() => setIsTheaterOpen(false)}
+          className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md p-4 sm:p-8 flex items-center justify-center animate-in fade-in duration-200"
+        >
+          <div onClick={(e) => e.stopPropagation()} className="w-full max-w-5xl space-y-3">
+            <div className="flex items-center justify-between text-white px-1">
+              <span className="text-xs sm:text-sm font-bold flex items-center gap-2">
+                <Flame className="w-4 h-4 text-emerald-400" />
+                Video giới thiệu tổng quan hệ thống SmartMeal VN
+              </span>
+              <button
+                type="button"
+                onClick={() => setIsTheaterOpen(false)}
+                className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+                Đóng
+              </button>
+            </div>
+            {renderIntroVideoPlayer(true)}
+          </div>
+        </div>
+      )}
     </div>
   );
 };

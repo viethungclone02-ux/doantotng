@@ -15,9 +15,10 @@ INSERT INTO Allergens (AllergenCode, AllergenName, Description) VALUES
 ('GLUTEN', N'Gluten (Lúa mì)', N'Dị ứng đạm gluten bánh mì'),
 ('SOY', N'Đậu nành & Chế phẩm', N'Dị ứng đạm đậu nành');
 
--- 2. NẠP USER MẪU
+-- 2. NẠP TÀI KHOẢN MẪU (Mật khẩu đã băm một chiều PBKDF2-SHA256 với 10.000 vòng lặp & Salt ngẫu nhiên 16-byte)
 INSERT INTO Users (Email, PasswordHash, FullName, PhoneNumber, Role) VALUES
-('nguyenvanminh@gmail.com', '$2b$10$SampleHashedPasswordForDemoGraduationThesis', N'Nguyễn Văn Minh', '0901234567', 'User');
+('nguyenvanminh@gmail.com', 'pbkdf2$10000$7c377ab9034bba9a131338ed6b4c57d7$a7e9339c7d794970a900aa41c19ac5b5ef5aea9d8af72b3c39ed7ddf4e258befc3b400b2893010a264674cf586ac22bf5d150ea4cb641f304ce9b039ff5742a1', N'Nguyễn Văn Minh', '0901234567', 'User'),
+('admin@smartmeal.vn', 'pbkdf2$10000$16f543d692ed804c6f5e5f524bb9c683$6d688792b27049afc0381193283b465c6ff8f7ca08ae4f2b2ed1be0771685fc8804b33b68c04f523418f252daf32acdcb33ca58acd44331f7191fdb91cf38fb7', N'Quản Trị Viên SmartMeal', '0988888888', 'Admin');
 
 -- 3. NẠP HỒ SƠ SỨC KHỎE GYM & DỊ ỨNG
 INSERT INTO User_Health_Profiles (UserId, Gender, Age, HeightCm, WeightKg, ActivityLevel, Goal, TargetCalories, TargetProteinG, TargetCarbsG, TargetFatG, WeeklyBudgetVND)

@@ -90,13 +90,18 @@ export const ForgotPasswordModal: React.FC<ForgotPasswordModalProps> = ({
   if (!isOpen) return null;
 
   const otpCode = otpDigits.join('');
+  const GMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@gmail\.com$/i;
 
   // Bước 1: Gửi mã OTP qua Gmail
   const handleSendOtp = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     const cleanEmail = email.trim();
     if (!cleanEmail) {
-      setErrorMsg('Vui lòng nhập địa chỉ Email.');
+      setErrorMsg('Vui lòng nhập địa chỉ Gmail.');
+      return;
+    }
+    if (!GMAIL_REGEX.test(cleanEmail)) {
+      setErrorMsg('Vui lòng nhập đúng định dạng @gmail.com (ví dụ: tenban@gmail.com).');
       return;
     }
 
@@ -252,25 +257,44 @@ export const ForgotPasswordModal: React.FC<ForgotPasswordModalProps> = ({
 
         {/* BƯỚC 1: NHẬP EMAIL */}
         {step === 1 && (
-          <form onSubmit={handleSendOtp} className="space-y-4">
+          <form onSubmit={handleSendOtp} noValidate className="space-y-4">
             <p className="text-xs text-slate-600 leading-relaxed">
               Nhập địa chỉ Gmail đã đăng ký tài khoản SmartMeal VN. Chúng tôi sẽ gửi mã OTP 6 số (hiệu lực 5 phút).
             </p>
 
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                Email tài khoản
-              </label>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="block text-xs font-bold text-slate-700">
+                  Địa chỉ Gmail tài khoản
+                </label>
+                <span className="text-[10px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200/80">
+                  @gmail.com
+                </span>
+              </div>
               <div className="relative">
                 <Mail className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
                 <input
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="nguyenvanminh@gmail.com"
+                  placeholder="tenban@gmail.com"
                   required
-                  className="w-full pl-10 pr-3.5 py-2.5 text-xs bg-white border border-slate-200 rounded-xl focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none"
+                  className="w-full pl-10 pr-24 py-2.5 text-xs bg-white border border-slate-200 rounded-xl focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none"
                 />
+                {!GMAIL_REGEX.test(email.trim()) && (
+                  <button
+                    type="button"
+                    tabIndex={-1}
+                    onClick={() => {
+                      const clean = email.trim();
+                      const localPart = clean ? clean.split('@')[0] : '';
+                      setEmail(`${localPart}@gmail.com`);
+                    }}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 px-2 py-1 rounded-lg bg-slate-100 hover:bg-emerald-50 text-slate-600 hover:text-emerald-700 border border-slate-200 text-[10px] font-bold transition-colors cursor-pointer"
+                  >
+                    @gmail.com
+                  </button>
+                )}
               </div>
             </div>
 

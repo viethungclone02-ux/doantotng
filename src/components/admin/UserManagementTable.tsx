@@ -281,26 +281,32 @@ export const UserManagementTable: React.FC = () => {
       )}
 
       {/* 1. Header Toolbar với Nút Tạo Tài Khoản Mới */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-3xl border border-slate-200/80 shadow-xs">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-purple-600 to-indigo-600 text-white flex items-center justify-center font-bold shadow-md shadow-purple-500/20">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-slate-200/80 shadow-2xs">
+        <div className="flex items-start gap-3.5">
+          <div className="w-11 h-11 rounded-2xl bg-emerald-50 border border-emerald-100 text-emerald-600 flex items-center justify-center font-bold shrink-0">
             <Users className="w-5 h-5" />
           </div>
           <div>
-            <h1 className="text-lg font-black text-slate-900 tracking-tight flex items-center gap-2">
-              Quản Trị Người Dùng & Phân Quyền
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-100 text-purple-800 border border-purple-200">
-                RBAC Access Control
-              </span>
+            <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
+              Quản Trị Người Dùng &amp; Phân Quyền
             </h1>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Phân quyền vai trò, quản lý tài khoản, cấp lại mật khẩu và bảo vệ an toàn hệ thống có Audit Log.
+            <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+              Quản lý tài khoản hệ thống, phân quyền vai trò, cấp lại mật khẩu và kích hoạt hoặc tạm khóa truy cập.
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2.5 self-start sm:self-auto">
-          {/* Nút Tạo tài khoản mới */}
+        <div className="flex items-center gap-2.5 self-start sm:self-auto shrink-0">
+          <button
+            onClick={loadData}
+            disabled={isLoading}
+            className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-semibold transition-all cursor-pointer disabled:opacity-50"
+            title="Làm mới danh sách người dùng"
+          >
+            <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin text-emerald-600' : ''}`} />
+            <span>{isLoading ? 'Đang nạp...' : 'Làm mới'}</span>
+          </button>
+
           <button
             onClick={() => {
               const autoPwd = generateRandomPassword();
@@ -314,70 +320,62 @@ export const UserManagementTable: React.FC = () => {
               });
               setIsCreateModalOpen(true);
             }}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white text-xs font-bold shadow-md shadow-purple-500/20 transition-all cursor-pointer"
+            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold shadow-sm transition-all cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             <span>Tạo tài khoản mới</span>
-          </button>
-
-          {/* Nút Nạp lại */}
-          <button
-            onClick={loadData}
-            disabled={isLoading}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold shadow-2xs transition-all cursor-pointer disabled:opacity-50"
-            title="Làm mới danh sách người dùng"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin text-purple-600' : ''}`} />
-            <span>{isLoading ? 'Đang nạp...' : 'Nạp lại'}</span>
           </button>
         </div>
       </div>
 
       {/* 2. Thẻ Tóm Tắt KPIs Nhanh */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
-        <div className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-2xs space-y-1">
-          <div className="text-[11px] font-bold text-slate-500 flex items-center gap-1.5 uppercase tracking-wider">
-            <Users className="w-3.5 h-3.5 text-purple-600" />
-            Tổng tài khoản
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-2xs flex items-center justify-between">
+          <div>
+            <div className="text-xs font-bold text-slate-500 uppercase tracking-wider">Tổng Tài Khoản</div>
+            <div className="text-2xl sm:text-3xl font-black text-slate-900 mt-1">{totalCount}</div>
           </div>
-          <div className="text-2xl font-black text-slate-900 tracking-tight">{totalCount}</div>
-          <div className="text-[10px] text-slate-400">Đã đăng ký trong hệ thống</div>
+          <div className="w-11 h-11 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center">
+            <Users className="w-5 h-5" />
+          </div>
         </div>
 
-        <div className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-2xs space-y-1">
-          <div className="text-[11px] font-bold text-emerald-700 flex items-center gap-1.5 uppercase tracking-wider">
-            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-            Đang hoạt động
+        <div className="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-2xs flex items-center justify-between">
+          <div>
+            <div className="text-xs font-bold text-slate-500 uppercase tracking-wider">Đang Hoạt Động</div>
+            <div className="text-2xl sm:text-3xl font-black text-emerald-700 mt-1">{stats.active}</div>
           </div>
-          <div className="text-2xl font-black text-emerald-700 tracking-tight">{stats.active}</div>
-          <div className="text-[10px] text-emerald-600/80">Tài khoản có quyền truy cập</div>
+          <div className="w-11 h-11 rounded-xl bg-emerald-50 border border-emerald-100 text-emerald-600 flex items-center justify-center">
+            <CheckCircle2 className="w-5 h-5" />
+          </div>
         </div>
 
-        <div className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-2xs space-y-1">
-          <div className="text-[11px] font-bold text-purple-700 flex items-center gap-1.5 uppercase tracking-wider">
-            <Shield className="w-3.5 h-3.5 text-purple-600" />
-            Quản trị viên (Admin)
+        <div className="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-2xs flex items-center justify-between">
+          <div>
+            <div className="text-xs font-bold text-slate-500 uppercase tracking-wider">Quản Trị Viên</div>
+            <div className="text-2xl sm:text-3xl font-black text-teal-700 mt-1">{stats.admins}</div>
           </div>
-          <div className="text-2xl font-black text-purple-700 tracking-tight">{stats.admins}</div>
-          <div className="text-[10px] text-purple-600/80">Toàn quyền quản trị hệ thống</div>
+          <div className="w-11 h-11 rounded-xl bg-teal-50 border border-teal-100 text-teal-600 flex items-center justify-center">
+            <Shield className="w-5 h-5" />
+          </div>
         </div>
 
-        <div className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-2xs space-y-1">
-          <div className="text-[11px] font-bold text-rose-700 flex items-center gap-1.5 uppercase tracking-wider">
-            <Lock className="w-3.5 h-3.5 text-rose-600" />
-            Bị tạm khóa
+        <div className="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-2xs flex items-center justify-between">
+          <div>
+            <div className="text-xs font-bold text-slate-500 uppercase tracking-wider">Bị Tạm Khóa</div>
+            <div className="text-2xl sm:text-3xl font-black text-rose-700 mt-1">{stats.locked}</div>
           </div>
-          <div className="text-2xl font-black text-rose-700 tracking-tight">{stats.locked}</div>
-          <div className="text-[10px] text-rose-600/80">Tài khoản bị hạn chế đăng nhập</div>
+          <div className="w-11 h-11 rounded-xl bg-rose-50 border border-rose-100 text-rose-600 flex items-center justify-center">
+            <Lock className="w-5 h-5" />
+          </div>
         </div>
       </div>
 
-      {/* 3. Thanh Tìm Kiếm, 2 Dropdown Lọc & Dropdown Sắp Xếp Chuẩn */}
-      <div className="bg-white p-4 rounded-3xl border border-slate-200/80 shadow-xs space-y-3">
+      {/* 3. Thanh Tìm Kiếm & Lọc Chuẩn */}
+      <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-2xs">
         <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
-          {/* Ô Tìm kiếm (Search) */}
           <div className="relative sm:col-span-5">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
               value={search}
@@ -386,11 +384,10 @@ export const UserManagementTable: React.FC = () => {
                 setCurrentPage(1);
               }}
               placeholder="Tìm theo họ tên, email hoặc số điện thoại..."
-              className="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500 outline-hidden font-medium text-slate-800"
+              className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-slate-50/80 focus:bg-white border border-slate-200 text-sm focus:ring-2 focus:ring-emerald-500/15 focus:border-emerald-500 outline-none font-medium text-slate-800"
             />
           </div>
 
-          {/* Dropdown Lọc 1: Vai trò */}
           <div className="sm:col-span-2">
             <select
               value={selectedRole}
@@ -398,15 +395,14 @@ export const UserManagementTable: React.FC = () => {
                 setSelectedRole(e.target.value);
                 setCurrentPage(1);
               }}
-              className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700 outline-hidden cursor-pointer"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50/80 border border-slate-200 text-sm font-semibold text-slate-700 outline-none focus:border-emerald-500 cursor-pointer"
             >
               <option value="ALL">Tất cả vai trò</option>
-              <option value="User">👤 Người Dùng (User)</option>
-              <option value="Admin">🛡️ Quản Trị Viên (Admin)</option>
+              <option value="User">Người Dùng (User)</option>
+              <option value="Admin">Quản Trị Viên (Admin)</option>
             </select>
           </div>
 
-          {/* Dropdown Lọc 2: Trạng thái */}
           <div className="sm:col-span-2">
             <select
               value={selectedStatus}
@@ -414,16 +410,15 @@ export const UserManagementTable: React.FC = () => {
                 setSelectedStatus(e.target.value);
                 setCurrentPage(1);
               }}
-              className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700 outline-hidden cursor-pointer"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50/80 border border-slate-200 text-sm font-semibold text-slate-700 outline-none focus:border-emerald-500 cursor-pointer"
             >
               <option value="ALL">Tất cả trạng thái</option>
-              <option value="Active">🟢 Hoạt động (Active)</option>
-              <option value="Locked">🔴 Bị tạm khóa (Locked)</option>
-              <option value="Suspended">🟡 Chờ duyệt (Suspended)</option>
+              <option value="Active">Hoạt động</option>
+              <option value="Locked">Bị tạm khóa</option>
+              <option value="Suspended">Chờ duyệt</option>
             </select>
           </div>
 
-          {/* Dropdown Sắp xếp */}
           <div className="sm:col-span-3">
             <select
               value={`${sortBy}-${sortOrder}`}
@@ -433,10 +428,10 @@ export const UserManagementTable: React.FC = () => {
                 setSortOrder(so as any);
                 setCurrentPage(1);
               }}
-              className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700 outline-hidden cursor-pointer"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50/80 border border-slate-200 text-sm font-semibold text-slate-700 outline-none focus:border-emerald-500 cursor-pointer"
             >
-              <option value="UserId-DESC">Mới tạo nhất (ID giảm)</option>
-              <option value="UserId-ASC">Cũ nhất trước (ID tăng)</option>
+              <option value="UserId-DESC">Mới tạo nhất</option>
+              <option value="UserId-ASC">Cũ nhất trước</option>
               <option value="FullName-ASC">Họ tên A → Z</option>
               <option value="FullName-DESC">Họ tên Z → A</option>
               <option value="Role-ASC">Vai trò (Admin trước)</option>
@@ -447,77 +442,77 @@ export const UserManagementTable: React.FC = () => {
       </div>
 
       {/* 4. Bảng Dữ Liệu Quản Trị Người Dùng */}
-      <div className="bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden">
+      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
+          <table className="w-full text-left text-xs sm:text-sm">
             <thead>
-              <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase font-bold text-[10px] tracking-wider select-none">
+              <tr className="bg-slate-50/90 border-b border-slate-200 text-slate-500 uppercase font-bold text-[11px] tracking-wider select-none">
                 <th
                   onClick={() => handleSortChange('UserId')}
-                  className="py-3 px-4 cursor-pointer hover:bg-slate-100/80 transition-colors"
+                  className="py-3.5 px-4 cursor-pointer hover:bg-slate-100/80 transition-colors"
                 >
                   <div className="flex items-center gap-1">
-                    <span>Mã & Tài Khoản Người Dùng</span>
+                    <span>Tài Khoản Người Dùng</span>
                     {sortBy === 'UserId' ? (
-                      sortOrder === 'ASC' ? <ArrowUp className="w-3 h-3 text-purple-600" /> : <ArrowDown className="w-3 h-3 text-purple-600" />
+                      sortOrder === 'ASC' ? <ArrowUp className="w-3.5 h-3.5 text-emerald-600" /> : <ArrowDown className="w-3.5 h-3.5 text-emerald-600" />
                     ) : (
-                      <ArrowUpDown className="w-3 h-3 text-slate-300" />
+                      <ArrowUpDown className="w-3.5 h-3.5 text-slate-300" />
                     )}
                   </div>
                 </th>
                 <th
                   onClick={() => handleSortChange('Role')}
-                  className="py-3 px-3 cursor-pointer hover:bg-slate-100/80 transition-colors"
+                  className="py-3.5 px-3 cursor-pointer hover:bg-slate-100/80 transition-colors"
                 >
                   <div className="flex items-center gap-1">
-                    <span>Phân Quyền Vai Trò</span>
+                    <span>Vai Trò</span>
                     {sortBy === 'Role' ? (
-                      sortOrder === 'ASC' ? <ArrowUp className="w-3 h-3 text-purple-600" /> : <ArrowDown className="w-3 h-3 text-purple-600" />
+                      sortOrder === 'ASC' ? <ArrowUp className="w-3.5 h-3.5 text-emerald-600" /> : <ArrowDown className="w-3.5 h-3.5 text-emerald-600" />
                     ) : (
-                      <ArrowUpDown className="w-3 h-3 text-slate-300" />
+                      <ArrowUpDown className="w-3.5 h-3.5 text-slate-300" />
                     )}
                   </div>
                 </th>
                 <th
                   onClick={() => handleSortChange('Status')}
-                  className="py-3 px-3 text-center cursor-pointer hover:bg-slate-100/80 transition-colors"
+                  className="py-3.5 px-3 text-center cursor-pointer hover:bg-slate-100/80 transition-colors"
                 >
                   <div className="flex items-center justify-center gap-1">
                     <span>Trạng Thái</span>
                     {sortBy === 'Status' ? (
-                      sortOrder === 'ASC' ? <ArrowUp className="w-3 h-3 text-purple-600" /> : <ArrowDown className="w-3 h-3 text-purple-600" />
+                      sortOrder === 'ASC' ? <ArrowUp className="w-3.5 h-3.5 text-emerald-600" /> : <ArrowDown className="w-3.5 h-3.5 text-emerald-600" />
                     ) : (
-                      <ArrowUpDown className="w-3 h-3 text-slate-300" />
+                      <ArrowUpDown className="w-3.5 h-3.5 text-slate-300" />
                     )}
                   </div>
                 </th>
                 <th
                   onClick={() => handleSortChange('CreatedAt')}
-                  className="py-3 px-3 cursor-pointer hover:bg-slate-100/80 transition-colors"
+                  className="py-3.5 px-3 cursor-pointer hover:bg-slate-100/80 transition-colors"
                 >
                   <div className="flex items-center gap-1">
-                    <span>Thời Gian Đăng Ký</span>
+                    <span>Ngày Tạo</span>
                     {sortBy === 'CreatedAt' ? (
-                      sortOrder === 'ASC' ? <ArrowUp className="w-3 h-3 text-purple-600" /> : <ArrowDown className="w-3 h-3 text-purple-600" />
+                      sortOrder === 'ASC' ? <ArrowUp className="w-3.5 h-3.5 text-emerald-600" /> : <ArrowDown className="w-3.5 h-3.5 text-emerald-600" />
                     ) : (
-                      <ArrowUpDown className="w-3 h-3 text-slate-300" />
+                      <ArrowUpDown className="w-3.5 h-3.5 text-slate-300" />
                     )}
                   </div>
                 </th>
-                <th className="py-3 px-4 text-center">Thao Tác Quản Trị</th>
+                <th className="py-3.5 px-4 text-center">Thao Tác</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {isLoading ? (
                 <tr>
-                  <td colSpan={5} className="py-12 text-center text-slate-400">
-                    <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-purple-600" />
-                    Đang nạp danh sách người dùng...
+                  <td colSpan={5} className="py-14 text-center text-slate-400 text-sm">
+                    <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-emerald-600" />
+                    Đang tải danh sách người dùng...
                   </td>
                 </tr>
               ) : users.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="py-12 text-center text-slate-400 italic">
+                  <td colSpan={5} className="py-14 text-center text-slate-400 text-sm">
                     Không tìm thấy người dùng nào phù hợp với bộ lọc hiện tại.
                   </td>
                 </tr>
@@ -530,39 +525,40 @@ export const UserManagementTable: React.FC = () => {
                   return (
                     <tr
                       key={u.UserId}
-                      className={`hover:bg-slate-50/80 transition-colors ${isCurrentAdmin ? 'bg-purple-50/30' : ''
-                        }`}
+                      className={`hover:bg-slate-50/80 transition-colors ${
+                        isCurrentAdmin ? 'bg-emerald-50/25' : ''
+                      }`}
                     >
-                      {/* 1. Mã & Tài Khoản */}
                       <td className="py-3.5 px-4">
                         <div className="flex items-center gap-3">
                           <div
-                            className={`w-9 h-9 rounded-xl font-black flex items-center justify-center text-xs shrink-0 shadow-2xs ${isAdmin
-                              ? 'bg-gradient-to-br from-purple-600 to-indigo-600 text-white'
-                              : 'bg-gradient-to-br from-emerald-500 to-teal-600 text-white'
-                              }`}
+                            className={`w-10 h-10 rounded-full font-bold flex items-center justify-center text-xs shrink-0 ${
+                              isAdmin
+                                ? 'bg-slate-900 text-white'
+                                : 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                            }`}
                           >
                             {u.FullName ? u.FullName.slice(0, 1).toUpperCase() : 'U'}
                           </div>
                           <div className="space-y-0.5">
-                            <div className="font-bold text-slate-900 flex items-center gap-1.5 flex-wrap">
-                              <span className="text-xs">{u.FullName}</span>
-                              <span className="text-[10px] font-mono text-slate-400 font-normal">
+                            <div className="font-bold text-slate-900 flex items-center gap-2 flex-wrap">
+                              <span>{u.FullName}</span>
+                              <span className="text-xs font-mono text-slate-400 font-normal">
                                 #{u.UserId}
                               </span>
                               {isCurrentAdmin && (
-                                <span className="text-[9px] font-bold px-1.5 py-0.2 rounded-full bg-purple-100 text-purple-800 border border-purple-300">
-                                  Tài khoản của bạn
+                                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                  Bạn
                                 </span>
                               )}
                             </div>
-                            <div className="text-[11px] text-slate-500 font-mono flex items-center gap-1">
-                              <Mail className="w-3 h-3 text-slate-400 shrink-0" />
+                            <div className="text-xs text-slate-500 font-mono flex items-center gap-1.5">
+                              <Mail className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                               <span>{u.Email}</span>
                             </div>
                             {u.PhoneNumber ? (
-                              <div className="text-[10px] text-slate-400 flex items-center gap-1">
-                                <Phone className="w-2.5 h-2.5 text-slate-400 shrink-0" />
+                              <div className="text-xs text-slate-400 flex items-center gap-1.5">
+                                <Phone className="w-3 h-3 text-slate-400 shrink-0" />
                                 <span>{u.PhoneNumber}</span>
                               </div>
                             ) : null}
@@ -570,22 +566,21 @@ export const UserManagementTable: React.FC = () => {
                         </div>
                       </td>
 
-                      {/* 2. Phân Quyền Vai Trò (RBAC) */}
-                      <td className="py-3 px-3 whitespace-nowrap">
+                      <td className="py-3.5 px-3 whitespace-nowrap">
                         <div className="flex items-center gap-2">
                           <span
-                            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-bold border shadow-2xs ${isAdmin
-                              ? 'bg-purple-50 text-purple-800 border-purple-200'
-                              : 'bg-slate-100 text-slate-700 border-slate-200'
-                              }`}
+                            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold border ${
+                              isAdmin
+                                ? 'bg-slate-900 text-white border-slate-900'
+                                : 'bg-slate-100 text-slate-700 border-slate-200'
+                            }`}
                           >
-                            <Shield className="w-3 h-3" />
-                            {isAdmin ? 'Quản Trị Viên (Admin)' : 'Người Dùng (User)'}
+                            <Shield className="w-3.5 h-3.5" />
+                            {isAdmin ? 'Quản Trị Viên' : 'Người Dùng'}
                           </span>
 
-                          {/* BẢO VỆ TÀI KHOẢN ĐANG ĐĂNG NHẬP: Ẩn nút hạ quyền nếu là chính mình */}
                           {isCurrentAdmin ? (
-                            <span className="text-[10px] text-slate-400 italic font-medium">
+                            <span className="text-xs text-slate-400 italic">
                               (Đang đăng nhập)
                             </span>
                           ) : (
@@ -597,32 +592,30 @@ export const UserManagementTable: React.FC = () => {
                                   reason: '',
                                 })
                               }
-                              className={`px-2 py-0.5 rounded text-[10px] font-semibold border transition-all cursor-pointer ${isAdmin
-                                ? 'bg-white hover:bg-slate-50 text-slate-600 border-slate-200'
-                                : 'bg-purple-50 hover:bg-purple-100 text-purple-700 border-purple-200'
-                                }`}
+                              className="px-2.5 py-1 rounded-lg text-xs font-semibold border bg-white hover:bg-slate-50 text-slate-700 border-slate-200 transition-all cursor-pointer"
                               title={isAdmin ? 'Hạ quyền người dùng' : 'Nâng cấp quyền Admin'}
                             >
-                              {isAdmin ? 'Hạ quyền User' : 'Nâng Admin'}
+                              {isAdmin ? 'Hạ User' : 'Nâng Admin'}
                             </button>
                           )}
                         </div>
                       </td>
 
-                      {/* 3. Trạng Thái Hoạt Động */}
-                      <td className="py-3 px-3 text-center whitespace-nowrap">
+                      <td className="py-3.5 px-3 text-center whitespace-nowrap">
                         <div className="inline-flex flex-col items-center gap-1">
                           <span
-                            className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold ${isActive
-                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                              : 'bg-rose-50 text-rose-700 border border-rose-200'
-                              }`}
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold ${
+                              isActive
+                                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                : 'bg-rose-50 text-rose-700 border border-rose-200'
+                            }`}
                           >
                             <span
-                              className={`w-1.5 h-1.5 rounded-full ${isActive ? 'bg-emerald-600' : 'bg-rose-600'
-                                }`}
+                              className={`w-1.5 h-1.5 rounded-full ${
+                                isActive ? 'bg-emerald-600' : 'bg-rose-600'
+                              }`}
                             />
-                            {isActive ? 'Đang hoạt động' : 'Bị tạm khóa'}
+                            {isActive ? 'Hoạt động' : 'Tạm khóa'}
                           </span>
 
                           {!isActive && !isCurrentAdmin && (
@@ -634,24 +627,23 @@ export const UserManagementTable: React.FC = () => {
                                   reason: 'Duyệt kích hoạt lại tài khoản',
                                 })
                               }
-                              className="text-[9px] font-bold text-emerald-600 hover:text-emerald-700 hover:underline flex items-center gap-0.5 cursor-pointer"
+                              className="text-xs font-bold text-emerald-600 hover:text-emerald-700 hover:underline flex items-center gap-1 cursor-pointer"
                             >
-                              <CheckCircle2 className="w-2.5 h-2.5" />
-                              Duyệt & Kích hoạt
+                              <CheckCircle2 className="w-3 h-3" />
+                              Kích hoạt lại
                             </button>
                           )}
                         </div>
                       </td>
 
-                      {/* 4. Thời Gian Đăng Ký */}
-                      <td className="py-3 px-3 whitespace-nowrap text-slate-600">
+                      <td className="py-3.5 px-3 whitespace-nowrap text-slate-600">
                         <div className="space-y-0.5">
-                          <div className="font-semibold text-slate-800 flex items-center gap-1">
-                            <Calendar className="w-3 h-3 text-slate-400" />
+                          <div className="font-semibold text-slate-800 text-xs sm:text-sm flex items-center gap-1.5">
+                            <Calendar className="w-3.5 h-3.5 text-slate-400" />
                             {new Date(u.CreatedAt).toLocaleDateString('vi-VN')}
                           </div>
-                          <div className="text-[10px] text-slate-400 flex items-center gap-1">
-                            <Clock className="w-2.5 h-2.5 text-slate-400" />
+                          <div className="text-xs text-slate-400 flex items-center gap-1.5">
+                            <Clock className="w-3 h-3 text-slate-400" />
                             {new Date(u.CreatedAt).toLocaleTimeString('vi-VN', {
                               hour: '2-digit',
                               minute: '2-digit',
@@ -660,19 +652,16 @@ export const UserManagementTable: React.FC = () => {
                         </div>
                       </td>
 
-                      {/* 5. Thao Tác Quản Trị */}
-                      <td className="py-3 px-4 text-center whitespace-nowrap">
+                      <td className="py-3.5 px-4 text-center whitespace-nowrap">
                         <div className="flex items-center justify-center gap-1.5">
-                          {/* 1. Xem chi tiết tài khoản & hồ sơ dinh dưỡng */}
                           <button
                             onClick={() => setViewingUser(u)}
-                            className="p-1.5 rounded-lg text-slate-500 hover:text-purple-600 hover:bg-purple-50 transition-colors cursor-pointer"
+                            className="p-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors cursor-pointer"
                             title="Xem chi tiết tài khoản & hồ sơ dinh dưỡng"
                           >
                             <Eye className="w-4 h-4" />
                           </button>
 
-                          {/* 2. Đặt lại mật khẩu */}
                           <button
                             onClick={() => {
                               const autoPwd = generateRandomPassword();
@@ -683,16 +672,15 @@ export const UserManagementTable: React.FC = () => {
                                 copied: false,
                               });
                             }}
-                            className="p-1.5 rounded-lg text-slate-500 hover:text-amber-600 hover:bg-amber-50 transition-colors cursor-pointer"
+                            className="p-2 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 transition-colors cursor-pointer"
                             title="Đổi / Cấp lại mật khẩu"
                           >
                             <KeyRound className="w-4 h-4" />
                           </button>
 
-                          {/* 3. Khóa / Mở khóa tài khoản (Chống tự khóa chính mình) */}
                           {isCurrentAdmin ? (
                             <span
-                              className="p-1.5 rounded-lg text-slate-300 cursor-not-allowed"
+                              className="p-2 rounded-lg text-slate-300 cursor-not-allowed"
                               title="Bạn không thể tự khóa tài khoản của chính mình"
                             >
                               <Lock className="w-4 h-4" />
@@ -706,7 +694,7 @@ export const UserManagementTable: React.FC = () => {
                                   reason: '',
                                 })
                               }
-                              className="p-1.5 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                              className="p-2 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 transition-colors cursor-pointer"
                               title="Khóa tài khoản"
                             >
                               <Lock className="w-4 h-4" />
@@ -720,7 +708,7 @@ export const UserManagementTable: React.FC = () => {
                                   reason: '',
                                 })
                               }
-                              className="p-1.5 rounded-lg text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 transition-colors cursor-pointer"
+                              className="p-2 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 transition-colors cursor-pointer"
                               title="Mở khóa tài khoản"
                             >
                               <Unlock className="w-4 h-4" />
@@ -736,11 +724,11 @@ export const UserManagementTable: React.FC = () => {
           </table>
         </div>
 
-        {/* 5. Phân Trang Chuẩn [10, 20, 50, Tất cả] */}
-        <div className="p-4 border-t border-slate-200/80 bg-slate-50/50 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
+        {/* 5. Phân Trang Chuẩn */}
+        <div className="px-5 py-3.5 border-t border-slate-100 bg-slate-50/40 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs sm:text-sm text-slate-500">
           <div className="flex items-center gap-2">
             <span>
-              Hiển thị <strong>{users.length}</strong> / <strong>{totalCount}</strong> tài khoản người dùng
+              Hiển thị <strong className="text-slate-800">{users.length}</strong> / <strong className="text-slate-800">{totalCount}</strong> tài khoản
             </span>
             <span className="text-slate-300">•</span>
             <select
@@ -749,32 +737,32 @@ export const UserManagementTable: React.FC = () => {
                 setPageSize(Number(e.target.value));
                 setCurrentPage(1);
               }}
-              className="px-2 py-1 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 outline-hidden cursor-pointer"
+              className="px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-xs sm:text-sm font-semibold text-slate-700 outline-none cursor-pointer"
             >
               <option value={10}>10 dòng / trang</option>
               <option value={20}>20 dòng / trang</option>
               <option value={50}>50 dòng / trang</option>
-              <option value={0}>Tất cả ({totalCount} dòng)</option>
+              <option value={0}>Tất cả ({totalCount})</option>
             </select>
           </div>
 
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-2">
             <button
               onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
               disabled={currentPage <= 1 || pageSize === 0}
-              className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 font-bold disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+              className="px-3.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 font-semibold disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
             >
-              ← Trước
+              Trước
             </button>
-            <span className="px-3 py-1 font-bold text-slate-700">
+            <span className="px-2 font-bold text-slate-700">
               {pageSize === 0 ? 'Tất cả' : `Trang ${currentPage} / ${totalPages || 1}`}
             </span>
             <button
               onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
               disabled={currentPage >= totalPages || pageSize === 0}
-              className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 font-bold disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+              className="px-3.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 font-semibold disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
             >
-              Sau →
+              Sau
             </button>
           </div>
         </div>
@@ -1230,15 +1218,15 @@ export const UserManagementTable: React.FC = () => {
           <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-4 animate-in zoom-in-95 duration-200">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div className="flex items-center gap-2.5">
-                <div className="w-10 h-10 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center font-bold">
+                <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-100 text-emerald-600 flex items-center justify-center font-bold">
                   <Plus className="w-5 h-5" />
                 </div>
                 <div>
                   <h3 className="text-base font-black text-slate-900 leading-tight">
                     Tạo Tài Khoản Người Dùng Mới
                   </h3>
-                  <p className="text-[11px] text-slate-400">
-                    Khởi tạo tài khoản trực tiếp trên MS SQL Server 2019
+                  <p className="text-xs text-slate-400">
+                    Khởi tạo tài khoản mới và phân quyền trực tiếp
                   </p>
                 </div>
               </div>
@@ -1394,7 +1382,7 @@ export const UserManagementTable: React.FC = () => {
                 <button
                   type="submit"
                   disabled={isProcessing}
-                  className="w-full py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white font-bold text-xs shadow-md shadow-purple-500/20 cursor-pointer disabled:opacity-50 transition-all active:scale-95"
+                  className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-sm cursor-pointer disabled:opacity-50 transition-all active:scale-95"
                 >
                   {isProcessing ? 'Đang tạo...' : 'Tạo Tài Khoản'}
                 </button>

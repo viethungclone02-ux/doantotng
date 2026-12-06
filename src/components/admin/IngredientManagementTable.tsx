@@ -282,59 +282,61 @@ export const IngredientManagementTable: React.FC = () => {
       )}
 
       {/* 1. Header Toolbar & Sub-Tab Switcher */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white p-5 rounded-3xl border border-slate-200/80 shadow-xs">
-        <div className="flex items-center gap-3">
-          <span className="w-10 h-10 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center font-bold border border-amber-200/60">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-slate-200/80 shadow-2xs">
+        <div className="flex items-start gap-3.5">
+          <span className="w-11 h-11 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold border border-emerald-100 shrink-0">
             <Carrot className="w-5 h-5" />
           </span>
           <div>
-            <h1 className="text-lg font-black text-slate-900 tracking-tight">
-              Kho Nguyên Liệu, Nhãn Dị Ứng & Quy Tắc Thay Thế Món
+            <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
+              Nguyên Liệu, Nhãn Dị Ứng &amp; Quy Tắc Thay Thế
             </h1>
-            <p className="text-xs text-slate-500">
-              Quản lý định mức Calo/Protein, duyệt từ khóa dị ứng do User tự nhập và cấu hình cặp nguyên liệu thay thế an toàn.
+            <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+              Quản lý định mức dinh dưỡng, phê duyệt từ khóa dị ứng do người dùng thêm và cấu hình nguyên liệu thay thế an toàn.
             </p>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
           {/* Nút chuyển Tab */}
-          <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-2xl border border-slate-200">
+          <div className="flex items-center gap-1 bg-slate-100 p-1.5 rounded-2xl border border-slate-200/80">
             <button
               type="button"
               onClick={() => setActiveSubTab('allergens-swap')}
-              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${activeSubTab === 'allergens-swap'
-                  ? 'bg-white text-rose-700 shadow-xs'
+              className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer flex items-center gap-2 ${
+                activeSubTab === 'allergens-swap'
+                  ? 'bg-white text-slate-900 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
-                }`}
+              }`}
             >
-              <ShieldAlert className="w-3.5 h-3.5 text-rose-600" />
-              <span>Dị Ứng & Quy Tắc Đổi Món</span>
+              <ShieldAlert className="w-4 h-4 text-rose-600" />
+              <span>Dị Ứng &amp; Đổi Món</span>
               {customAllergenCount > 0 && (
-                <span className="px-1.5 py-0.2 rounded-full bg-rose-600 text-white text-[10px] font-black">
-                  {customAllergenCount} tự nhập
+                <span className="px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-bold">
+                  {customAllergenCount} chờ duyệt
                 </span>
               )}
             </button>
             <button
               type="button"
               onClick={() => setActiveSubTab('ingredients')}
-              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${activeSubTab === 'ingredients'
+              className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+                activeSubTab === 'ingredients'
                   ? 'bg-white text-slate-900 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
-                }`}
+              }`}
             >
-              🥦 Nguyên Liệu Cốt Lõi ({totalCount})
+              Nguyên Liệu ({totalCount})
             </button>
           </div>
 
           {activeSubTab === 'ingredients' && (
             <button
               onClick={handleOpenAddModal}
-              className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-sm transition-all cursor-pointer"
+              className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm shadow-sm transition-all cursor-pointer"
             >
               <Plus className="w-4 h-4" />
-              <span>+ Thêm Nguyên Liệu</span>
+              <span>Thêm Nguyên Liệu</span>
             </button>
           )}
         </div>
@@ -343,11 +345,11 @@ export const IngredientManagementTable: React.FC = () => {
       {/* ===================== TAB 1: DANH MỤC NGUYÊN LIỆU CHUẨN ===================== */}
       {activeSubTab === 'ingredients' && (
         <>
-          {/* Thanh Bộ Lọc & Tìm Kiếm 4 Tiêu Chí */}
-          <div className="bg-white p-4 rounded-3xl border border-slate-200/80 shadow-xs space-y-3">
+          {/* Thanh Bộ Lọc & Tìm Kiếm */}
+          <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-2xs">
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               <div className="relative">
-                <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
                 <input
                   type="text"
                   value={search}
@@ -356,12 +358,12 @@ export const IngredientManagementTable: React.FC = () => {
                     setCurrentPage(1);
                   }}
                   placeholder="Tìm theo tên hoặc mã nguyên liệu..."
-                  className="w-full pl-9 pr-8 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-hidden transition-all"
+                  className="w-full pl-10 pr-8 py-2.5 rounded-xl bg-slate-50/80 focus:bg-white border border-slate-200 text-sm focus:ring-2 focus:ring-emerald-500/15 focus:border-emerald-500 outline-none transition-all"
                 />
                 {search && (
                   <button
                     onClick={() => setSearch('')}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs cursor-pointer"
                   >
                     ✕
                   </button>
@@ -375,15 +377,15 @@ export const IngredientManagementTable: React.FC = () => {
                     setSelectedCategory(e.target.value);
                     setCurrentPage(1);
                   }}
-                  className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 outline-hidden"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50/80 border border-slate-200 text-sm font-semibold text-slate-700 outline-none focus:border-emerald-500 cursor-pointer"
                 >
                   <option value="ALL">Tất cả danh mục ({totalCount})</option>
-                  <option value="Thịt cá">🥩 Thịt cá</option>
-                  <option value="Trứng sữa">🥚 Trứng sữa</option>
-                  <option value="Rau củ">🥦 Rau củ</option>
-                  <option value="Đồ khô & Tinh bột">🍚 Đồ khô & Tinh bột</option>
-                  <option value="Gia vị">🧂 Gia vị</option>
-                  <option value="Đồ chay">🌱 Đồ chay</option>
+                  <option value="Thịt cá">Thịt cá</option>
+                  <option value="Trứng sữa">Trứng sữa</option>
+                  <option value="Rau củ">Rau củ</option>
+                  <option value="Đồ khô & Tinh bột">Đồ khô &amp; Tinh bột</option>
+                  <option value="Gia vị">Gia vị</option>
+                  <option value="Đồ chay">Đồ chay</option>
                 </select>
               </div>
 
@@ -394,22 +396,22 @@ export const IngredientManagementTable: React.FC = () => {
                     setSelectedAllergen(e.target.value === 'ALL' ? 'ALL' : Number(e.target.value));
                     setCurrentPage(1);
                   }}
-                  className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 outline-hidden"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50/80 border border-slate-200 text-sm font-semibold text-slate-700 outline-none focus:border-emerald-500 cursor-pointer"
                 >
                   <option value="ALL">Tất cả nhãn dị ứng</option>
                   {allergens.map((alg) => (
                     <option key={alg.AllergenId} value={alg.AllergenId}>
-                      🛡️ {alg.AllergenName}
+                      {alg.AllergenName}
                     </option>
                   ))}
                 </select>
               </div>
 
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-2">
                 <select
                   value={sortBy}
                   onChange={(e) => setSortBy(e.target.value)}
-                  className="flex-1 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 outline-hidden"
+                  className="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-50/80 border border-slate-200 text-sm font-semibold text-slate-700 outline-none focus:border-emerald-500 cursor-pointer"
                 >
                   <option value="IngredientId">Mới nhất</option>
                   <option value="IngredientName">Tên A - Z</option>
@@ -420,7 +422,7 @@ export const IngredientManagementTable: React.FC = () => {
 
                 <button
                   onClick={() => setSortDir((prev) => (prev === 'ASC' ? 'DESC' : 'ASC'))}
-                  className="p-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 transition-colors cursor-pointer"
+                  className="p-2.5 rounded-xl border border-slate-200 bg-slate-50/80 hover:bg-slate-100 text-slate-700 transition-colors cursor-pointer"
                   title={`Sắp xếp ${sortDir === 'ASC' ? 'Tăng dần' : 'Giảm dần'}`}
                 >
                   <ArrowUpDown className="w-4 h-4" />
@@ -430,102 +432,102 @@ export const IngredientManagementTable: React.FC = () => {
           </div>
 
           {/* Bảng Dữ Liệu Nguyên Liệu */}
-          <div className="bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden">
+          <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs overflow-hidden">
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
+              <table className="w-full text-left text-xs sm:text-sm">
                 <thead>
-                  <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase font-bold text-[10px] tracking-wider">
-                    <th className="py-3 px-4">Mã & Tên Nguyên Liệu</th>
-                    <th className="py-3 px-3">Danh Mục</th>
-                    <th className="py-3 px-3 text-center">Đơn Vị</th>
-                    <th className="py-3 px-3 text-right">Calo / 100g</th>
-                    <th className="py-3 px-3 text-right">Đạm (Protein)</th>
-                    <th className="py-3 px-3 text-right">Carbs / Fat</th>
-                    <th className="py-3 px-3 text-right">Giá Trung Bình</th>
-                    <th className="py-3 px-3">Nhãn Dị Ứng</th>
-                    <th className="py-3 px-4 text-center">Thao Tác</th>
+                  <tr className="bg-slate-50/90 border-b border-slate-200 text-slate-500 uppercase font-bold text-[11px] tracking-wider">
+                    <th className="py-3.5 px-4">Nguyên Liệu</th>
+                    <th className="py-3.5 px-3">Danh Mục</th>
+                    <th className="py-3.5 px-3 text-center">Đơn Vị</th>
+                    <th className="py-3.5 px-3 text-right">Calo / 100g</th>
+                    <th className="py-3.5 px-3 text-right">Đạm</th>
+                    <th className="py-3.5 px-3 text-right">Carbs / Fat</th>
+                    <th className="py-3.5 px-3 text-right">Giá TB</th>
+                    <th className="py-3.5 px-3">Nhãn Dị Ứng</th>
+                    <th className="py-3.5 px-4 text-center">Thao Tác</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {isLoading ? (
                     <tr>
-                      <td colSpan={9} className="py-12 text-center text-slate-400">
-                        <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-emerald-600" />
+                      <td colSpan={9} className="py-14 text-center text-slate-400 text-sm">
+                        <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-emerald-600" />
                         Đang tải danh sách nguyên liệu...
                       </td>
                     </tr>
                   ) : ingredients.length === 0 ? (
                     <tr>
-                      <td colSpan={9} className="py-12 text-center text-slate-400 italic">
+                      <td colSpan={9} className="py-14 text-center text-slate-400 text-sm">
                         Không tìm thấy nguyên liệu nào khớp với điều kiện tìm kiếm.
                       </td>
                     </tr>
                   ) : (
                     ingredients.map((item) => (
                       <tr key={item.IngredientId} className="hover:bg-slate-50/80 transition-colors">
-                        <td className="py-3 px-4">
+                        <td className="py-3.5 px-4">
                           <div className="font-bold text-slate-900">{item.IngredientName}</div>
-                          <div className="text-[10px] font-mono text-slate-400">{item.IngredientCode}</div>
+                          <div className="text-xs font-mono text-slate-400">{item.IngredientCode}</div>
                         </td>
 
-                        <td className="py-3 px-3 whitespace-nowrap">
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-700">
+                        <td className="py-3.5 px-3 whitespace-nowrap">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700">
                             {item.Category}
                           </span>
                           {item.IsVegetarian && (
-                            <span className="inline-flex items-center gap-0.5 ml-1 text-emerald-600 text-[10px] font-bold">
-                              <Leaf className="w-3 h-3" /> Chay
+                            <span className="inline-flex items-center gap-0.5 ml-1.5 text-emerald-700 text-xs font-semibold">
+                              <Leaf className="w-3.5 h-3.5" /> Chay
                             </span>
                           )}
                         </td>
 
-                        <td className="py-3 px-3 text-center font-bold text-slate-600">
+                        <td className="py-3.5 px-3 text-center font-semibold text-slate-600">
                           {item.DefaultUnit}
                         </td>
 
-                        <td className="py-3 px-3 text-right font-mono font-bold text-amber-600">
+                        <td className="py-3.5 px-3 text-right font-mono font-bold text-amber-700">
                           {item.CaloriesPer100g} kcal
                         </td>
 
-                        <td className="py-3 px-3 text-right font-mono font-bold text-emerald-700">
+                        <td className="py-3.5 px-3 text-right font-mono font-bold text-emerald-700">
                           {item.ProteinPer100g}g
                         </td>
 
-                        <td className="py-3 px-3 text-right font-mono text-slate-500 text-[11px]">
+                        <td className="py-3.5 px-3 text-right font-mono text-slate-500 text-xs">
                           {item.CarbsPer100g}g / {item.FatPer100g}g
                         </td>
 
-                        <td className="py-3 px-3 text-right font-mono font-bold text-slate-800">
+                        <td className="py-3.5 px-3 text-right font-mono font-bold text-slate-800">
                           {formatVND(item.AveragePriceVND)}
                         </td>
 
-                        <td className="py-3 px-3">
+                        <td className="py-3.5 px-3">
                           {item.AllergenName ? (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-50 text-rose-700 border border-rose-200">
-                              <ShieldAlert className="w-3 h-3 text-rose-600" />
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200">
+                              <ShieldAlert className="w-3.5 h-3.5 text-rose-600" />
                               {item.AllergenName}
                             </span>
                           ) : (
-                            <span className="text-[11px] text-slate-400">—</span>
+                            <span className="text-xs text-slate-400">—</span>
                           )}
                         </td>
 
-                        <td className="py-3 px-4 text-center whitespace-nowrap">
+                        <td className="py-3.5 px-4 text-center whitespace-nowrap">
                           <div className="flex items-center justify-center gap-1.5">
                             <button
                               onClick={() => handleOpenEditModal(item)}
-                              className="p-1.5 rounded-lg text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 transition-colors cursor-pointer"
+                              className="p-2 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition-colors cursor-pointer"
                               title="Chỉnh sửa nguyên liệu"
                             >
-                              <Edit2 className="w-3.5 h-3.5" />
+                              <Edit2 className="w-4 h-4" />
                             </button>
 
                             <button
                               onClick={() => setDeleteConfirmItem(item)}
-                              className="p-1.5 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                              className="p-2 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 transition-colors cursor-pointer"
                               title="Xóa nguyên liệu"
                             >
-                              <Trash2 className="w-3.5 h-3.5" />
+                              <Trash2 className="w-4 h-4" />
                             </button>
                           </div>
                         </td>
@@ -537,7 +539,7 @@ export const IngredientManagementTable: React.FC = () => {
             </div>
 
             {/* Thanh Phân Trang Chuẩn */}
-            <div className="p-4 border-t border-slate-200/80 bg-slate-50/50 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
+            <div className="px-5 py-3.5 border-t border-slate-100 bg-slate-50/40 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs sm:text-sm text-slate-500">
               <div className="flex items-center gap-2">
                 <span>Hiển thị</span>
                 <select
@@ -546,7 +548,7 @@ export const IngredientManagementTable: React.FC = () => {
                     setPageSize(Number(e.target.value));
                     setCurrentPage(1);
                   }}
-                  className="px-2 py-1 rounded-lg bg-white border border-slate-200 font-bold text-slate-700 outline-hidden"
+                  className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 font-bold text-slate-700 outline-none"
                 >
                   <option value={10}>10 dòng</option>
                   <option value={20}>20 dòng</option>
@@ -556,23 +558,23 @@ export const IngredientManagementTable: React.FC = () => {
                 <span>trong tổng số <strong className="text-slate-800">{totalCount}</strong> nguyên liệu</span>
               </div>
 
-              <div className="flex items-center gap-1">
+              <div className="flex items-center gap-2">
                 <button
                   onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
                   disabled={currentPage <= 1}
-                  className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 font-bold disabled:opacity-40 cursor-pointer"
+                  className="px-3.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 font-semibold disabled:opacity-40 cursor-pointer"
                 >
-                  ← Trước
+                  Trước
                 </button>
-                <span className="px-3 py-1 font-bold text-slate-700">
+                <span className="px-2 font-bold text-slate-700">
                   Trang {currentPage} / {totalPages || 1}
                 </span>
                 <button
                   onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
                   disabled={currentPage >= totalPages}
-                  className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 font-bold disabled:opacity-40 cursor-pointer"
+                  className="px-3.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 font-semibold disabled:opacity-40 cursor-pointer"
                 >
-                  Sau →
+                  Sau
                 </button>
               </div>
             </div>
@@ -583,16 +585,16 @@ export const IngredientManagementTable: React.FC = () => {
       {/* ===================== TAB 2: DUYỆT NHÃN DỊ ỨNG TỰ NHẬP & QUY TẮC ĐỔI MÓN THAY THẾ ===================== */}
       {activeSubTab === 'allergens-swap' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* CỘT TRÁI (5/12): DANH SÁCH NHÃN DỊ ỨNG & DUYỆT TỪ KHÓA USER TỰ NHẬP (CUSTOM_*) */}
-          <div className="lg:col-span-5 bg-white rounded-3xl border border-slate-200/80 shadow-xs p-5 space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+          {/* CỘT TRÁI (5/12): DANH SÁCH NHÃN DỊ ỨNG */}
+          <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-6 space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-4">
               <div>
-                <h3 className="text-sm font-black text-slate-900 flex items-center gap-2">
+                <h3 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
                   <ShieldAlert className="w-4 h-4 text-rose-600" />
                   Danh Mục Nhãn Dị Ứng ({allergens.length})
                 </h3>
-                <p className="text-[11px] text-slate-500 mt-0.5">
-                  Bao gồm nhóm chuẩn Y tế & từ khóa <code className="text-rose-600 font-bold">CUSTOM_*</code> do User tự nhập
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Nhóm chuẩn y tế và từ khóa <code className="text-rose-600 font-bold">CUSTOM_*</code> do người dùng thêm
                 </p>
               </div>
               <button
@@ -606,46 +608,48 @@ export const IngredientManagementTable: React.FC = () => {
                   });
                   setIsAllergenModalOpen(true);
                 }}
-                className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold flex items-center gap-1 cursor-pointer"
+                className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 cursor-pointer shrink-0"
               >
-                <Plus className="w-3.5 h-3.5" /> Thêm nhãn
+                <Plus className="w-4 h-4" /> Thêm nhãn
               </button>
             </div>
 
-            <div className="space-y-2.5 max-h-[540px] overflow-y-auto pr-1">
+            <div className="space-y-2.5 max-h-[560px] overflow-y-auto pr-1">
               {allergens.map((alg) => {
                 const isCustom = alg.AllergenCode?.startsWith('CUSTOM_');
                 return (
                   <div
                     key={alg.AllergenId}
-                    className={`p-3.5 rounded-2xl border flex items-start justify-between gap-3 transition-all ${isCustom
-                        ? 'bg-amber-50/70 border-amber-300'
+                    className={`p-4 rounded-xl border flex items-start justify-between gap-3 transition-all ${
+                      isCustom
+                        ? 'bg-amber-50/60 border-amber-200'
                         : 'bg-slate-50/70 border-slate-200/80'
-                      }`}
+                    }`}
                   >
                     <div className="space-y-1">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-bold text-slate-900 text-xs">{alg.AllergenName}</span>
+                        <span className="font-bold text-slate-900 text-sm">{alg.AllergenName}</span>
                         <span
-                          className={`text-[10px] font-mono font-bold px-2 py-0.2 rounded-md ${isCustom
-                              ? 'bg-amber-200 text-amber-900'
-                              : 'bg-rose-100 text-rose-800'
-                            }`}
+                          className={`text-[11px] font-mono font-bold px-2 py-0.5 rounded-md ${
+                            isCustom
+                              ? 'bg-amber-100 text-amber-800 border border-amber-200'
+                              : 'bg-slate-200/70 text-slate-700'
+                          }`}
                         >
                           {alg.AllergenCode}
                         </span>
                         {isCustom && (
-                          <span className="text-[9px] font-black px-1.5 py-0.2 rounded bg-rose-600 text-white">
-                            User tự nhập • Cần duyệt
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-600 text-white">
+                            Cần duyệt
                           </span>
                         )}
                       </div>
-                      <p className="text-[11px] text-slate-500">
+                      <p className="text-xs text-slate-500">
                         {alg.Description || 'Chưa có mô tả chi tiết cơ chế dị ứng'}
                       </p>
                     </div>
 
-                    <div className="flex items-center gap-1 shrink-0">
+                    <div className="flex items-center gap-1.5 shrink-0">
                       <button
                         type="button"
                         onClick={() => {
@@ -662,22 +666,23 @@ export const IngredientManagementTable: React.FC = () => {
                           });
                           setIsAllergenModalOpen(true);
                         }}
-                        className={`px-2.5 py-1 rounded-lg text-[10px] font-bold border cursor-pointer flex items-center gap-1 ${isCustom
+                        className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer flex items-center gap-1 ${
+                          isCustom
                             ? 'bg-emerald-600 text-white border-emerald-600 hover:bg-emerald-700'
                             : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
-                          }`}
+                        }`}
                       >
-                        <Edit2 className="w-3 h-3" />
+                        <Edit2 className="w-3.5 h-3.5" />
                         <span>{isCustom ? 'Chuẩn hóa' : 'Sửa'}</span>
                       </button>
 
                       <button
                         type="button"
                         onClick={() => handleDeleteAllergen(alg.AllergenId, alg.AllergenName)}
-                        className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                        className="p-2 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
                         title="Xóa nhãn dị ứng"
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
+                        <Trash2 className="w-4 h-4" />
                       </button>
                     </div>
                   </div>
@@ -686,16 +691,16 @@ export const IngredientManagementTable: React.FC = () => {
             </div>
           </div>
 
-          {/* CỘT PHẢI (7/12): BẢNG QUY TẮC HOÁN ĐỔI NGUYÊN LIỆU THAY THẾ AN TOÀN (SMART ALLERGEN SWAP) */}
-          <div className="lg:col-span-7 bg-white rounded-3xl border border-slate-200/80 shadow-xs p-5 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
+          {/* CỘT PHẢI (7/12): BẢNG QUY TẮC HOÁN ĐỔI NGUYÊN LIỆU THAY THẾ */}
+          <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-6 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
               <div>
-                <h3 className="text-sm font-black text-slate-900 flex items-center gap-2">
+                <h3 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
                   <Repeat className="w-4 h-4 text-emerald-600" />
-                  Quy Tắc Đổi Nguyên Liệu Thay Thế An Toàn (Smart Allergen Swap)
+                  Quy Tắc Đổi Nguyên Liệu Thay Thế An Toàn
                 </h3>
-                <p className="text-[11px] text-slate-500 mt-0.5">
-                  Cấu hình cặp nguyên liệu thay thế khi User bấm nút <strong>"🔄 Đổi nguyên liệu an toàn"</strong> trên trang Kho Món Ăn
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Cấu hình cặp nguyên liệu thay thế tương đương dinh dưỡng khi người dùng gặp thành phần dị ứng.
                 </p>
               </div>
               <button
@@ -710,20 +715,20 @@ export const IngredientManagementTable: React.FC = () => {
                   });
                   setIsSubModalOpen(true);
                 }}
-                className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 shrink-0 cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 shrink-0 cursor-pointer"
               >
-                <Plus className="w-3.5 h-3.5" /> + Thêm Quy Tắc Đổi Món
+                <Plus className="w-4 h-4" /> Thêm Quy Tắc
               </button>
             </div>
 
-            {/* Bộ lọc theo Nhãn dị ứng + Gợi ý nhanh 1-Click */}
-            <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-50 p-3 rounded-2xl border border-slate-200/80">
-              <div className="flex items-center gap-2 text-xs">
-                <span className="font-bold text-slate-600">Lọc theo nhóm dị ứng:</span>
+            {/* Bộ lọc theo Nhãn dị ứng + Gợi ý nhanh */}
+            <div className="flex flex-wrap items-center justify-between gap-2.5 bg-slate-50/80 p-3.5 rounded-xl border border-slate-200/80">
+              <div className="flex items-center gap-2 text-xs sm:text-sm">
+                <span className="font-semibold text-slate-600">Nhóm dị ứng:</span>
                 <select
                   value={subFilterAllergenId}
                   onChange={(e) => setSubFilterAllergenId(e.target.value === 'ALL' ? 'ALL' : Number(e.target.value))}
-                  className="px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-800"
+                  className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs sm:text-sm font-semibold text-slate-800 outline-none"
                 >
                   <option value="ALL">Tất cả ({substitutions.length})</option>
                   {allergens.map((a) => (
@@ -758,7 +763,7 @@ export const IngredientManagementTable: React.FC = () => {
                         });
                         setIsSubModalOpen(true);
                       }}
-                      className="px-2.5 py-1 rounded-lg bg-white hover:bg-emerald-50 border border-slate-200 hover:border-emerald-300 text-[11px] font-bold text-slate-700 hover:text-emerald-700 cursor-pointer"
+                      className="px-2.5 py-1 rounded-lg bg-white hover:bg-emerald-50 border border-slate-200 hover:border-emerald-300 text-xs font-semibold text-slate-700 hover:text-emerald-700 cursor-pointer"
                     >
                       + Mẫu: {tpl.orig.split('/')[0].trim()} → {tpl.sub.split('/')[0].trim()}
                     </button>
@@ -769,7 +774,7 @@ export const IngredientManagementTable: React.FC = () => {
 
             <div className="space-y-3">
               {substitutions.filter((s) => subFilterAllergenId === 'ALL' || s.AllergenId === subFilterAllergenId).length === 0 ? (
-                <div className="p-8 text-center text-xs text-slate-400 italic">
+                <div className="p-10 text-center text-sm text-slate-400">
                   Chưa có quy tắc đổi nguyên liệu thay thế nào cho bộ lọc này.
                 </div>
               ) : (
@@ -778,15 +783,15 @@ export const IngredientManagementTable: React.FC = () => {
                   .map((sub) => (
                   <div
                     key={sub.SubstitutionId}
-                    className="p-4 rounded-2xl bg-slate-50/80 border border-slate-200/90 hover:border-emerald-300 transition-all space-y-2.5"
+                    className="p-4 rounded-2xl bg-slate-50/70 border border-slate-200/80 hover:border-emerald-300 transition-all space-y-3"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-rose-100 text-rose-800 border border-rose-200">
-                        <ShieldAlert className="w-3 h-3 text-rose-600" />
-                        Khi User dị ứng: {sub.AllergenName} ({sub.AllergenCode})
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200">
+                        <ShieldAlert className="w-3.5 h-3.5" />
+                        Dị ứng: {sub.AllergenName} ({sub.AllergenCode})
                       </span>
 
-                      <div className="flex items-center gap-1">
+                      <div className="flex items-center gap-1.5">
                         <button
                           type="button"
                           onClick={() => {
@@ -799,43 +804,43 @@ export const IngredientManagementTable: React.FC = () => {
                             });
                             setIsSubModalOpen(true);
                           }}
-                          className="p-1.5 rounded-lg text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 cursor-pointer"
+                          className="p-2 rounded-lg bg-white border border-slate-200 text-slate-600 hover:text-emerald-700 hover:border-emerald-200 cursor-pointer"
                         >
                           <Edit2 className="w-3.5 h-3.5" />
                         </button>
                         <button
                           type="button"
                           onClick={() => handleDeleteSubstitution(sub.SubstitutionId)}
-                          className="p-1.5 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                          className="p-2 rounded-lg bg-white border border-slate-200 text-slate-600 hover:text-rose-600 hover:border-rose-200 cursor-pointer"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-11 gap-2 items-center bg-white p-3 rounded-xl border border-slate-200/80">
+                    <div className="grid grid-cols-1 sm:grid-cols-11 gap-2 items-center bg-white p-3.5 rounded-xl border border-slate-200/80">
                       <div className="sm:col-span-5">
-                        <span className="text-[10px] text-rose-500 font-bold uppercase block">Nguyên liệu gây dị ứng</span>
-                        <span className="text-xs font-black text-rose-900 line-through">
-                          ⛔ {sub.OriginalIngredientName}
+                        <span className="text-[11px] text-rose-500 font-bold uppercase block">Nguyên liệu gây dị ứng</span>
+                        <span className="text-sm font-bold text-rose-900 line-through">
+                          {sub.OriginalIngredientName}
                         </span>
                       </div>
                       <div className="sm:col-span-1 flex justify-center">
-                        <div className="w-7 h-7 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center">
+                        <div className="w-8 h-8 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center">
                           <ArrowRight className="w-4 h-4" />
                         </div>
                       </div>
                       <div className="sm:col-span-5">
-                        <span className="text-[10px] text-emerald-600 font-bold uppercase block">Nguyên liệu thay thế an toàn</span>
-                        <span className="text-xs font-black text-emerald-800">
-                          ✅ {sub.SubstituteIngredientName}
+                        <span className="text-[11px] text-emerald-600 font-bold uppercase block">Nguyên liệu thay thế an toàn</span>
+                        <span className="text-sm font-bold text-emerald-800">
+                          {sub.SubstituteIngredientName}
                         </span>
                       </div>
                     </div>
 
                     {sub.NutritionComparison && (
-                      <div className="text-[11px] text-slate-600 flex items-center gap-1.5">
-                        <Sparkles className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                      <div className="text-xs text-slate-600 flex items-center gap-1.5">
+                        <Sparkles className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                         <span><strong>Đánh giá dinh dưỡng:</strong> {sub.NutritionComparison}</span>
                       </div>
                     )}

@@ -29,3 +29,7 @@ html.dark video,
 html.dark .no-dark-invert {
   filter: invert(1) hue-rotate(180deg);
 }
+html.dark .no-dark-invert img,
+html.dark .no-dark-invert video {
+  filter: none;
+}

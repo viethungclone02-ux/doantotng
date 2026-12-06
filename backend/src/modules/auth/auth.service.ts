@@ -52,26 +52,25 @@ export class AuthService {
   }
 
   /**
-   * Kiểm tra mật khẩu (hỗ trợ hash PBKDF2 của SmartMeal và bcrypt tương thích)
+   * Kiểm tra mật khẩu bằng thuật toán băm một chiều PBKDF2-SHA256 kết hợp timingSafeEqual chống Timing Attack
    */
   verifyPassword(password: string, storedHash: string): boolean {
     if (!storedHash || !password) return false;
 
-    // Định dạng pbkdf2$iterations$salt$hash
+    // Định dạng chuẩn: pbkdf2$iterations$salt$hash
     if (storedHash.startsWith('pbkdf2$')) {
       const parts = storedHash.split('$');
       if (parts.length === 4) {
         const iterations = parseInt(parts[1], 10);
         const salt = parts[2];
         const hash = parts[3];
+        if (!iterations || !salt || !hash) return false;
         const calculated = crypto.pbkdf2Sync(password, salt, iterations, 64, 'sha256').toString('hex');
-        return crypto.timingSafeEqual(Buffer.from(hash, 'hex'), Buffer.from(calculated, 'hex'));
+        const hashBuf = Buffer.from(hash, 'hex');
+        const calcBuf = Buffer.from(calculated, 'hex');
+        if (hashBuf.length !== calcBuf.length) return false;
+        return crypto.timingSafeEqual(hashBuf, calcBuf);
       }
-    }
-
-    // Mật khẩu mẫu demo ban đầu (nếu có trong seed data)
-    if (storedHash === '$2b$10$SampleHashedPasswordForDemoGraduationThesis' && password === '123456') {
-      return true;
     }
 
     return false;
@@ -129,8 +128,9 @@ export class AuthService {
   async register(dto: RegisterDto, ipAddress: string = '127.0.0.1') {
     const { email, password, fullName, phoneNumber } = dto;
 
-    if (!email || !email.includes('@')) {
-      throw new BadRequestException('Địa chỉ email không hợp lệ.');
+    const gmailRegex = /^[a-zA-Z0-9._%+-]+@gmail\.com$/i;
+    if (!email || !gmailRegex.test(email.trim())) {
+      throw new BadRequestException('Vui lòng sử dụng địa chỉ Gmail hợp lệ có đuôi @gmail.com.');
     }
     if (!fullName || fullName.trim().length < 2) {
       throw new BadRequestException('Vui lòng nhập họ và tên hợp lệ (tối thiểu 2 ký tự).');
@@ -225,7 +225,11 @@ export class AuthService {
     const rateLimitKey = `${cleanEmail}_${ipAddress}`;
 
     if (!cleanEmail || !password) {
-      throw new BadRequestException('Vui lòng nhập đầy đủ Email và Mật khẩu.');
+      throw new BadRequestException('Vui lòng nhập đầy đủ Gmail và Mật khẩu.');
+    }
+    const gmailRegex = /^[a-zA-Z0-9._%+-]+@gmail\.com$/i;
+    if (!gmailRegex.test(cleanEmail) && cleanEmail !== 'admin@smartmeal.vn') {
+      throw new BadRequestException('Vui lòng đăng nhập bằng địa chỉ Gmail (@gmail.com).');
     }
 
     // 1. Kiểm tra Rate Limiting chống Brute-force
@@ -340,8 +344,9 @@ export class AuthService {
    */
   async forgotPassword(email: string) {
     const cleanEmail = (email || '').trim().toLowerCase();
-    if (!cleanEmail) {
-      throw new BadRequestException('Vui lòng nhập địa chỉ Email.');
+    const gmailRegex = /^[a-zA-Z0-9._%+-]+@gmail\.com$/i;
+    if (!cleanEmail || !gmailRegex.test(cleanEmail)) {
+      throw new BadRequestException('Vui lòng nhập địa chỉ Gmail hợp lệ có đuôi @gmail.com.');
     }
 
     const otpCode = crypto.randomInt(100000, 999999).toString();
@@ -363,7 +368,7 @@ export class AuthService {
       }
     } catch (err: any) {
       throw new InternalServerErrorException(
-        err?.message || 'Không thể khởi tạo mã OTP. Vui lòng kiểm tra Stored Procedure SQL Server.'
+        err?.message || 'Không thể khởi tạo mã OTP lúc này. Vui lòng thử lại sau.'
       );
     }
 

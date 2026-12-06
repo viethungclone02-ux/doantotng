@@ -32,7 +32,7 @@ export interface RegisterParams {
 
 export const authService = {
   /**
-   * Gọi API đăng nhập kết nối Stored Procedure sp_LoginUser trong SQL Server
+   * Gọi API đăng nhập xác thực mật khẩu đã băm (PBKDF2-SHA256) từ Backend & SQL Server
    */
   async login(params: LoginParams): Promise<AuthResponse> {
     try {
@@ -53,48 +53,15 @@ export const authService = {
 
       return res;
     } catch (err: any) {
-      // Nếu kết nối backend bị từ chối (Backend chưa khởi động hoặc offline sandbox)
-      // Cung cấp xác thực dự phòng cho đúng 2 tài khoản mẫu trong SQL Server
-      const cleanEmail = params.email.trim().toLowerCase();
-      if (err.message && err.message.includes('Failed to fetch')) {
-        if (cleanEmail === 'admin@smartmeal.vn' && params.password === '123456') {
-          return {
-            success: true,
-            message: 'Đăng nhập Quản trị viên thành công (Chế độ offline)',
-            data: {
-              userId: 2,
-              email: 'admin@smartmeal.vn',
-              fullName: 'Quản Trị Viên SmartMeal',
-              phoneNumber: '0988888888',
-              role: 'Admin',
-              status: 'Active',
-              hasCompletedOnboarding: false,
-            },
-          };
-        }
-        if (cleanEmail === 'nguyenvanminh@gmail.com' && (params.password === '123456' || params.password === 'SmartMeal@2026')) {
-          return {
-            success: true,
-            message: 'Đăng nhập thành công (Chế độ offline)',
-            data: {
-              userId: 1,
-              email: 'nguyenvanminh@gmail.com',
-              fullName: 'Nguyễn Văn Minh',
-              phoneNumber: '0901234567',
-              role: 'User',
-              status: 'Active',
-              hasCompletedOnboarding: true,
-            },
-          };
-        }
-        throw new Error('Email hoặc mật khẩu không chính xác.');
+      if (err?.message && err.message.includes('Failed to fetch')) {
+        throw new Error('Không thể kết nối tới máy chủ xác thực. Vui lòng kiểm tra Backend API đang hoạt động.');
       }
       throw err;
     }
   },
 
   /**
-   * Gọi API đăng ký kết nối Stored Procedure sp_RegisterUser trong SQL Server
+   * Gọi API đăng ký tài khoản mới (mật khẩu được băm PBKDF2-SHA256 tại Backend trước khi lưu DB)
    */
   async register(params: RegisterParams): Promise<AuthResponse> {
     try {
@@ -116,24 +83,8 @@ export const authService = {
 
       return res;
     } catch (err: any) {
-      if (err.message && err.message.includes('Failed to fetch')) {
-        // Dự phòng offline
-        const cleanEmail = params.email.trim().toLowerCase();
-        if (cleanEmail === 'admin@smartmeal.vn' || cleanEmail === 'nguyenvanminh@gmail.com') {
-          throw new Error('Email này đã được đăng ký trong hệ thống.');
-        }
-        return {
-          success: true,
-          message: 'Đăng ký tài khoản SmartMeal VN thành công!',
-          data: {
-            userId: Date.now(),
-            email: cleanEmail,
-            fullName: params.fullName,
-            role: 'User',
-            status: 'Active',
-            hasCompletedOnboarding: false,
-          },
-        };
+      if (err?.message && err.message.includes('Failed to fetch')) {
+        throw new Error('Không thể kết nối tới máy chủ đăng ký. Vui lòng kiểm tra Backend API đang hoạt động.');
       }
       throw err;
     }

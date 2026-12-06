@@ -1,9 +1,9 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import {
-  Heart,
+  HeartPulse,
   Sparkles,
   ShieldAlert,
-  Receipt,
+  CalendarCheck,
   Mail,
   Lock,
   Eye,
@@ -11,23 +11,24 @@ import {
   User,
   Phone,
   ArrowRight,
+  ArrowLeft,
   Check,
   CheckCircle2,
   AlertCircle,
   Loader2,
   KeyRound,
-  ShieldCheck,
-  Flame,
-  HelpCircle,
-  X
+  ChevronDown
 } from 'lucide-react';
-import { authService, UserAccount } from '../../services/authService';
+import { UserAccount } from '../../services/authService';
 import { useApp } from '../../context/AppContext';
 import { ForgotPasswordModal } from './ForgotPasswordModal';
 
 interface AuthPageProps {
   initialMode?: 'login' | 'register';
-  onAuthSuccess?: (user: UserAccount, targetTab: 'bento-dashboard' | 'onboarding' | 'admin-recipes' | 'admin-dashboard') => void;
+  onAuthSuccess?: (
+    user: UserAccount,
+    targetTab: 'bento-dashboard' | 'onboarding' | 'admin-recipes' | 'admin-dashboard'
+  ) => void;
   onNavigateHome?: () => void;
 }
 
@@ -36,7 +37,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
   onAuthSuccess,
   onNavigateHome,
 }) => {
-  const { loginUser, registerUser, setAuthUser } = useApp();
+  const { loginUser, registerUser } = useApp();
   const [mode, setMode] = useState<'login' | 'register'>(initialMode);
 
   useEffect(() => {
@@ -50,6 +51,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
   const [loginPassword, setLoginPassword] = useState('');
   const [showLoginPassword, setShowLoginPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
+  const [showDemoAccounts, setShowDemoAccounts] = useState(false);
 
   // Form Đăng ký
   const [regFullName, setRegFullName] = useState('');
@@ -67,27 +69,31 @@ export const AuthPage: React.FC<AuthPageProps> = ({
 
   // Modal Quên mật khẩu
   const [isForgotModalOpen, setIsForgotModalOpen] = useState(false);
-  const [forgotEmail, setForgotEmail] = useState('');
-  const [forgotSuccess, setForgotSuccess] = useState(false);
 
-  // =========================================================================
-  // TÍNH TOÁN ĐỘ MẠNH CỦA MẬT KHẨU (4 CẤP ĐỘ)
-  // =========================================================================
+  // Chuẩn định dạng @gmail.com (cho phép tài khoản quản trị hệ thống admin@smartmeal.vn khi đăng nhập)
+  const GMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@gmail\.com$/i;
+  const isValidGmail = (val: string) => GMAIL_REGEX.test(val.trim());
+  const isValidLoginEmail = (val: string) => {
+    const clean = val.trim().toLowerCase();
+    return GMAIL_REGEX.test(clean) || clean === 'admin@smartmeal.vn';
+  };
+  const applyGmailDomain = (val: string) => {
+    const clean = val.trim();
+    if (!clean) return '@gmail.com';
+    const localPart = clean.split('@')[0];
+    return `${localPart}@gmail.com`;
+  };
+
+  // Tính toán độ mạnh mật khẩu (4 cấp độ)
   const passwordStrength = useMemo(() => {
     const pwd = regPassword;
     if (!pwd) return { score: 0, label: '', color: '', percent: 0 };
 
     let score = 0;
-    const hasMinLength = pwd.length >= 8;
-    const hasLower = /[a-z]/.test(pwd);
-    const hasUpper = /[A-Z]/.test(pwd);
-    const hasNumber = /[0-9]/.test(pwd);
-    const hasSpecial = /[^A-Za-z0-9]/.test(pwd);
-
-    if (hasMinLength) score += 1;
-    if (hasLower && hasUpper) score += 1;
-    if (hasNumber) score += 1;
-    if (hasSpecial) score += 1;
+    if (pwd.length >= 8) score += 1;
+    if (/[a-z]/.test(pwd) && /[A-Z]/.test(pwd)) score += 1;
+    if (/[0-9]/.test(pwd)) score += 1;
+    if (/[^A-Za-z0-9]/.test(pwd)) score += 1;
 
     switch (score) {
       case 1:
@@ -103,18 +109,16 @@ export const AuthPage: React.FC<AuthPageProps> = ({
     }
   }, [regPassword]);
 
-  // Kiểm tra tính hợp lệ của từng tiêu chí mật khẩu
   const passwordCriteria = useMemo(() => {
     const pwd = regPassword;
     return [
       { id: 'len', label: 'Tối thiểu 8 ký tự', valid: pwd.length >= 8 },
-      { id: 'case', label: 'Có cả chữ hoa & chữ thường', valid: /[a-z]/.test(pwd) && /[A-Z]/.test(pwd) },
-      { id: 'num', label: 'Có ít nhất 1 chữ số (0-9)', valid: /[0-9]/.test(pwd) },
-      { id: 'special', label: 'Có ký tự đặc biệt (!@#$%...)', valid: /[^A-Za-z0-9]/.test(pwd) },
+      { id: 'case', label: 'Chữ hoa & chữ thường', valid: /[a-z]/.test(pwd) && /[A-Z]/.test(pwd) },
+      { id: 'num', label: 'Ít nhất 1 chữ số (0-9)', valid: /[0-9]/.test(pwd) },
+      { id: 'special', label: 'Ký tự đặc biệt (!@#$...)', valid: /[^A-Za-z0-9]/.test(pwd) },
     ];
   }, [regPassword]);
 
-  // Điền nhanh tài khoản mẫu trong SQL Server để kiểm thử
   const handleQuickFill = (type: 'user' | 'admin') => {
     setErrorMessage(null);
     if (type === 'user') {
@@ -126,16 +130,30 @@ export const AuthPage: React.FC<AuthPageProps> = ({
     }
   };
 
-  // =========================================================================
-  // XỬ LÝ ĐĂNG NHẬP
-  // =========================================================================
+  const switchMode = (nextMode: 'login' | 'register') => {
+    setMode(nextMode);
+    setErrorMessage(null);
+    setSuccessMessage(null);
+    if (typeof window !== 'undefined') {
+      const targetPath = nextMode === 'login' ? '/login' : '/register';
+      if (window.location.pathname !== targetPath) {
+        window.history.replaceState({}, '', targetPath);
+      }
+    }
+  };
+
+  // Xử lý Đăng nhập
   const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
     setSuccessMessage(null);
 
     if (!loginEmail.trim()) {
-      setErrorMessage('Vui lòng nhập địa chỉ email của bạn.');
+      setErrorMessage('Vui lòng nhập địa chỉ Gmail của bạn.');
+      return;
+    }
+    if (!isValidLoginEmail(loginEmail)) {
+      setErrorMessage('Vui lòng nhập đúng định dạng @gmail.com (ví dụ: tenban@gmail.com).');
       return;
     }
     if (!loginPassword) {
@@ -153,22 +171,21 @@ export const AuthPage: React.FC<AuthPageProps> = ({
 
       setSuccessMessage(`Chào mừng ${user.fullName} đăng nhập thành công!`);
       const isFirstTime = !user.hasCompletedOnboarding && user.role !== 'Admin';
-      const targetTab: 'bento-dashboard' | 'onboarding' | 'admin-recipes' | 'admin-dashboard' = user.role === 'Admin'
-        ? 'admin-dashboard'
-        : isFirstTime
-          ? 'onboarding'
-          : 'bento-dashboard';
+      const targetTab: 'bento-dashboard' | 'onboarding' | 'admin-recipes' | 'admin-dashboard' =
+        user.role === 'Admin'
+          ? 'admin-dashboard'
+          : isFirstTime
+            ? 'onboarding'
+            : 'bento-dashboard';
       onAuthSuccess?.(user, targetTab);
     } catch (err: any) {
-      setErrorMessage(err.message || 'Email hoặc mật khẩu không chính xác.');
+      setErrorMessage(err.message || 'Gmail hoặc mật khẩu không chính xác.');
     } finally {
       setIsLoading(false);
     }
   };
 
-  // =========================================================================
-  // XỬ LÝ ĐĂNG KÝ
-  // =========================================================================
+  // Xử lý Đăng ký
   const handleRegisterSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
@@ -178,8 +195,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({
       setErrorMessage('Vui lòng nhập họ và tên của bạn.');
       return;
     }
-    if (!regEmail.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(regEmail.trim())) {
-      setErrorMessage('Vui lòng nhập địa chỉ email hợp lệ.');
+    if (!regEmail.trim() || !isValidGmail(regEmail)) {
+      setErrorMessage('Vui lòng nhập đúng định dạng Gmail có đuôi @gmail.com (ví dụ: tenban@gmail.com).');
       return;
     }
     if (regPassword.length < 8) {
@@ -205,7 +222,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({
       });
 
       setSuccessMessage('Đăng ký thành công! Đang chuyển hướng thiết lập hồ sơ dinh dưỡng ban đầu...');
-      const targetTab: 'bento-dashboard' | 'onboarding' | 'admin-recipes' | 'admin-dashboard' = user.role === 'Admin' ? 'admin-dashboard' : 'onboarding';
+      const targetTab: 'bento-dashboard' | 'onboarding' | 'admin-recipes' | 'admin-dashboard' =
+        user.role === 'Admin' ? 'admin-dashboard' : 'onboarding';
       onAuthSuccess?.(user, targetTab);
     } catch (err: any) {
       setErrorMessage(err.message || 'Không thể tạo tài khoản. Vui lòng kiểm tra lại thông tin.');
@@ -214,489 +232,538 @@ export const AuthPage: React.FC<AuthPageProps> = ({
     }
   };
 
-  // Xử lý gửi yêu cầu quên mật khẩu
-  const handleForgotSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!forgotEmail || !forgotEmail.includes('@')) return;
-    setForgotSuccess(true);
-  };
-
   return (
-    <div className="min-h-screen bg-slate-50 flex items-stretch">
-      {/* ========================================================================= */}
-      {/* CỘT TRÁI (45%): BRANDING, GIÁ TRỊ CỐT LÕI & GLASSMORPHISM CARDS           */}
-      {/* ========================================================================= */}
-      <div className="hidden lg:flex lg:w-[45%] bg-gradient-to-br from-emerald-600 via-teal-700 to-emerald-900 text-white relative overflow-hidden flex-col justify-between p-10 xl:p-14 select-none">
-        {/* Họa tiết vòng tròn gradient mờ phía sau */}
-        <div className="absolute -top-24 -left-24 w-96 h-96 bg-emerald-400/20 rounded-full blur-3xl pointer-events-none"></div>
-        <div className="absolute top-1/2 -right-32 w-80 h-80 bg-teal-300/15 rounded-full blur-3xl pointer-events-none"></div>
-        <div className="absolute -bottom-20 left-10 w-80 h-80 bg-indigo-500/20 rounded-full blur-3xl pointer-events-none"></div>
+    <div className="min-h-screen bg-[#F8FAFC] relative overflow-hidden flex flex-col justify-between px-4 py-6 sm:px-6 lg:px-8">
+      {/* Họa tiết chấm lưới & ánh sáng nền tinh tế đồng bộ với Landing Page */}
+      <div
+        className="absolute inset-0 opacity-[0.35] pointer-events-none"
+        style={{
+          backgroundImage: 'radial-gradient(#CBD5E1 1px, transparent 1px)',
+          backgroundSize: '24px 24px',
+        }}
+      />
+      <div className="absolute -top-32 -left-24 w-[480px] h-[480px] rounded-full bg-emerald-200/40 blur-3xl pointer-events-none" />
+      <div className="absolute -bottom-32 -right-24 w-[480px] h-[480px] rounded-full bg-teal-200/40 blur-3xl pointer-events-none" />
 
-        {/* HEADER CỘT TRÁI: LOGO SMARTMEAL VN */}
-        <div className="relative z-10">
-          <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-2xl bg-white/15 backdrop-blur-md border border-white/25 flex items-center justify-center shadow-lg shadow-emerald-950/20">
-              <Heart className="w-7 h-7 text-emerald-300 fill-emerald-300/40" />
-            </div>
-            <div>
-              <span className="text-2xl font-black tracking-tight text-white flex items-center gap-1.5">
-                SmartMeal <span className="text-emerald-300 font-extrabold text-sm px-2 py-0.5 rounded-full bg-white/10 border border-white/20">VN</span>
-              </span>
-              <p className="text-xs text-emerald-100 font-medium tracking-wide">
-                Ăn sạch • Tiết kiệm • Đa quốc gia
-              </p>
-            </div>
+      {/* THANH TOP BAR RỘNG RÃI */}
+      <div className="relative z-10 max-w-[1220px] w-full mx-auto flex items-center justify-between">
+        <button
+          type="button"
+          onClick={onNavigateHome}
+          className="flex items-center gap-3 cursor-pointer group"
+        >
+          <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center text-white shadow-md shadow-emerald-600/20 group-hover:scale-105 transition-transform">
+            <HeartPulse className="w-6 h-6" />
           </div>
-
-          <div className="mt-8">
-            <h1 className="text-2xl xl:text-3xl font-black leading-tight text-white drop-shadow-xs">
-              Biến từng đồng đi chợ thành từng gram dinh dưỡng tối ưu
-            </h1>
-            <p className="text-sm text-emerald-100/90 mt-2 font-normal leading-relaxed">
-              Giải pháp toàn diện kết hợp trí tuệ nhân tạo (AI) giúp tối ưu hóa chi tiêu thực phẩm, cân đối Calo/Macro thể hình và phòng chống dị ứng kép cho gia đình Việt.
-            </p>
-          </div>
-        </div>
-
-        {/* PHẦN GIỮA: 3 THẺ KÍNH MỜ (GLASSMORPHISM CARDS) GIỚI THIỆU TÍNH NĂNG ĐẮC GIÁ */}
-        <div className="relative z-10 space-y-3.5 my-8">
-          {/* Card 1: AI Thực đơn & Ăn chay */}
-          <div className="p-4 rounded-2xl bg-white/10 backdrop-blur-md border border-white/15 hover:bg-white/15 transition-all shadow-sm flex items-start gap-3.5 group">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white flex items-center justify-center shrink-0 shadow-md shadow-indigo-900/30 group-hover:scale-105 transition-transform">
-              <Sparkles className="w-5 h-5 text-indigo-100" />
-            </div>
-            <div className="flex-1 min-w-0">
-              <h3 className="text-xs font-bold text-white flex items-center gap-1.5">
-                AI Xếp Thực Đơn Gym & Ăn Chay Âm Lịch
-                <span className="text-[10px] bg-indigo-500/30 text-indigo-200 border border-indigo-300/30 px-1.5 py-0.2 rounded-full">Tự động</span>
-              </h3>
-              <p className="text-[11px] text-emerald-100/80 mt-1 leading-snug">
-                Tự động nhận diện Rằm, Mùng 1 để chuyển sang thực đơn chay giàu đạm thực vật (Đậu hũ, nấm, hạt).
-              </p>
-            </div>
-          </div>
-
-          {/* Card 2: Khóa cứng dị ứng */}
-          <div className="p-4 rounded-2xl bg-white/10 backdrop-blur-md border border-white/15 hover:bg-white/15 transition-all shadow-sm flex items-start gap-3.5 group">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-rose-500 to-red-600 text-white flex items-center justify-center shrink-0 shadow-md shadow-red-900/30 group-hover:scale-105 transition-transform">
-              <ShieldAlert className="w-5 h-5 text-white" />
-            </div>
-            <div className="flex-1 min-w-0">
-              <h3 className="text-xs font-bold text-white flex items-center gap-1.5">
-                Khóa Cứng Dị Ứng Thực Phẩm 3 Lớp An Toàn
-                <span className="text-[10px] bg-rose-500/30 text-rose-200 border border-rose-300/30 px-1.5 py-0.2 rounded-full">Zero-Error</span>
-              </h3>
-              <p className="text-[11px] text-emerald-100/80 mt-1 leading-snug">
-                Chặn triệt để mọi nguyên liệu dị ứng (Tôm, đậu phộng, nhộng tằm...) từ gợi ý đến công thức nấu nướng.
-              </p>
-            </div>
-          </div>
-
-          {/* Card 3: Quét hóa đơn OCR & So sánh giá chợ */}
-          <div className="p-4 rounded-2xl bg-white/10 backdrop-blur-md border border-white/15 hover:bg-white/15 transition-all shadow-sm flex items-start gap-3.5 group">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-500 to-emerald-600 text-white flex items-center justify-center shrink-0 shadow-md shadow-amber-900/30 group-hover:scale-105 transition-transform">
-              <Receipt className="w-5 h-5 text-white" />
-            </div>
-            <div className="flex-1 min-w-0">
-              <h3 className="text-xs font-bold text-white flex items-center gap-1.5">
-                Quét Hóa Đơn Siêu Thị (OCR) & So Sánh Giá Chợ
-                <span className="text-[10px] bg-emerald-500/30 text-emerald-200 border border-emerald-300/30 px-1.5 py-0.2 rounded-full">Tiết kiệm</span>
-              </h3>
-              <p className="text-[11px] text-emerald-100/80 mt-1 leading-snug">
-                Đối chiếu giá tức thì giữa WinMart, Bách Hóa Xanh và Chợ truyền thống để tối ưu chi phí từng bữa.
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {/* PHẦN DƯỚI: MINI PREVIEW KẾT QUẢ THỰC TẾ & LOGO ĐẠI HỌC LẠC HỒNG */}
-        <div className="relative z-10 pt-4 border-t border-white/15 space-y-3 text-xs">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-full bg-emerald-300/20 border border-emerald-300/30 flex items-center justify-center text-emerald-300 font-bold">
-                ✓
-              </div>
-              <div>
-                <p className="font-bold text-white text-xs">Tiết kiệm trung bình 350.000đ / tháng</p>
-                <p className="text-[11px] text-emerald-200/80">Đạt chuẩn 150g Đạm tinh khiết / ngày</p>
-              </div>
-            </div>
-            <span className="text-[11px] font-semibold text-emerald-300 bg-white/10 px-2.5 py-1 rounded-full border border-white/15">
-              Version 2.0
+          <div className="flex items-center gap-2">
+            <span className="text-xl sm:text-2xl font-black tracking-tight text-slate-900">SmartMeal</span>
+            <span className="text-xs font-extrabold uppercase px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+              VN
             </span>
           </div>
+        </button>
 
-          <div className="flex items-center gap-3 p-2.5 rounded-2xl bg-white/95 border border-white shadow-sm">
-            <img
-              src="/images/lhu-logo.png"
-              alt="Trường Đại học Lạc Hồng"
-              className="h-7 w-auto object-contain shrink-0"
-            />
-            <span className="text-[11px] font-bold text-slate-700 leading-tight">
-              Đồ án Tốt nghiệp • Khoa CNTT - Trường Đại học Lạc Hồng
-            </span>
-          </div>
-        </div>
+        {onNavigateHome && (
+          <button
+            type="button"
+            onClick={onNavigateHome}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/95 hover:bg-white border border-slate-200/90 text-sm font-bold text-slate-700 hover:text-emerald-700 shadow-xs transition-all cursor-pointer"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            <span>Trang chủ</span>
+          </button>
+        )}
       </div>
 
-      {/* ========================================================================= */}
-      {/* CỘT PHẢI (55%): FORM ĐĂNG NHẬP / ĐĂNG KÝ (RESPONSIVE TOÀN DIỆN)             */}
-      {/* ========================================================================= */}
-      <div className="w-full lg:w-[55%] flex flex-col justify-between p-6 sm:p-10 xl:p-14 overflow-y-auto">
-        {/* HEADER CỘT PHẢI: LOGO MOBILE & NÚT VỀ TRANG CHỦ */}
-        <div className="flex items-center justify-between mb-6">
-          <div className="flex items-center gap-2.5 lg:hidden">
-            <div className="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-md shadow-emerald-600/20">
-              <Heart className="w-5 h-5 text-white fill-white/30" />
-            </div>
-            <div>
-              <span className="text-lg font-black tracking-tight text-slate-800">
-                SmartMeal <span className="text-emerald-600 text-xs px-1.5 py-0.5 rounded-md bg-emerald-50 border border-emerald-200">VN</span>
+      {/* KHUNG TRUNG TÂM STUDIO CARD 2 CỘT RỘNG RÃI, DỄ ĐỌC */}
+      <div className="relative z-10 max-w-[1220px] min-h-[680px] w-full mx-auto my-6 bg-white rounded-[36px] border border-slate-200/80 shadow-[0_28px_70px_-15px_rgba(15,23,42,0.14)] overflow-hidden grid grid-cols-1 lg:grid-cols-12">
+        {/* =================================================================== */}
+        {/* CỘT TRÁI (5 CỘT): DARK EDITORIAL SHOWCASE & NHẬN DIỆN LHU           */}
+        {/* =================================================================== */}
+        <div className="hidden lg:flex lg:col-span-5 bg-gradient-to-br from-slate-900 via-[#0F172A] to-emerald-950 text-white p-11 xl:p-12 flex-col justify-between relative overflow-hidden select-none">
+          <div className="absolute -top-20 -right-20 w-72 h-72 rounded-full bg-emerald-500/20 blur-3xl pointer-events-none" />
+          <div className="absolute -bottom-24 -left-20 w-72 h-72 rounded-full bg-teal-400/15 blur-3xl pointer-events-none" />
+
+          {/* Header Cột Trái */}
+          <div className="relative z-10 space-y-4">
+            <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-xs font-bold text-emerald-300">
+              <Sparkles className="w-4 h-4" />
+              Trợ lý Dinh dưỡng &amp; Đi chợ AI
+            </span>
+            <h1 className="text-3xl xl:text-[32px] font-black leading-[1.22] tracking-tight text-white">
+              Tối ưu từng bữa ăn ngon, chuẩn Macro &amp; tiết kiệm ngân sách tuần.
+            </h1>
+            <p className="text-sm text-slate-300 leading-relaxed">
+              Đồng bộ xuyên suốt từ Thực đơn cá nhân hóa, Lịch ăn chay Âm lịch đến Lịch đi chợ trừ sẵn đồ trong Tủ lạnh thông minh.
+            </p>
+          </div>
+
+          {/* 3 Điểm Nhấn Rõ Ràng */}
+          <div className="relative z-10 space-y-3.5 my-8">
+            {[
+              {
+                icon: Sparkles,
+                iconBg: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30',
+                title: 'Thực đơn AI & Lịch Chay Âm lịch',
+                desc: 'Tự tính TDEE và nhắc món chay giàu đạm ngày Mùng 1, Rằm.',
+              },
+              {
+                icon: CalendarCheck,
+                iconBg: 'bg-teal-500/20 text-teal-300 border-teal-500/30',
+                title: 'Lên lịch đi chợ & Xuất PDF 1 chạm',
+                desc: 'Tự đối chiếu tồn Tủ lạnh ảo và so giá 3 chuỗi chợ/siêu thị.',
+              },
+              {
+                icon: ShieldAlert,
+                iconBg: 'bg-rose-500/20 text-rose-300 border-rose-500/30',
+                title: 'Khóa cứng dị ứng thực phẩm 3 lớp',
+                desc: 'Chặn tuyệt đối thành phần dị ứng cá nhân khỏi mọi gợi ý món.',
+              },
+            ].map((feat) => {
+              const Icon = feat.icon;
+              return (
+                <div
+                  key={feat.title}
+                  className="p-4 rounded-2xl bg-white/[0.06] border border-white/10 flex items-start gap-3.5"
+                >
+                  <div
+                    className={`w-11 h-11 rounded-xl border ${feat.iconBg} flex items-center justify-center shrink-0`}
+                  >
+                    <Icon className="w-5 h-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="text-sm font-bold text-white">{feat.title}</h3>
+                    <p className="text-xs text-slate-300/90 mt-1 leading-relaxed">{feat.desc}</p>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Huy Hiệu Học Thuật Trường Đại học Lạc Hồng */}
+          <div className="relative z-10 pt-5 border-t border-white/10">
+            <div className="flex items-center gap-3.5 p-3.5 rounded-2xl bg-white text-slate-800 shadow-md">
+              <img
+                src="/images/lhu-logo.png"
+                alt="Trường Đại học Lạc Hồng"
+                className="h-8 w-auto object-contain shrink-0"
+              />
+              <span className="text-xs font-bold text-slate-700 leading-snug">
+                Đồ án Tốt nghiệp • Khoa CNTT - Trường Đại học Lạc Hồng
               </span>
             </div>
           </div>
-
-          <div className="ml-auto">
-            {onNavigateHome && (
-              <button
-                type="button"
-                onClick={onNavigateHome}
-                className="text-xs font-semibold text-slate-500 hover:text-emerald-600 transition-colors flex items-center gap-1 cursor-pointer"
-              >
-                Về trang chủ
-                <ArrowRight className="w-3.5 h-3.5" />
-              </button>
-            )}
-          </div>
         </div>
 
-        {/* KHUNG TRUNG TÂM FORM: CHIA 2 TAB ĐĂNG NHẬP / ĐĂNG KÝ */}
-        <div className="max-w-md w-full mx-auto my-auto py-4">
-          {/* TAB SWITCHER */}
-          <div className="p-1 bg-slate-100/90 rounded-2xl flex items-center mb-7 border border-slate-200/60 shadow-2xs">
-            <button
-              type="button"
-              onClick={() => {
-                setMode('login');
-                setErrorMessage(null);
-                setSuccessMessage(null);
-                if (typeof window !== 'undefined' && window.location.pathname !== '/login') {
-                  window.history.replaceState({}, '', '/login');
-                }
-              }}
-              className={`flex-1 py-2.5 text-xs font-bold rounded-xl transition-all cursor-pointer ${mode === 'login'
-                  ? 'bg-white text-emerald-700 shadow-sm shadow-slate-200/50'
-                  : 'text-slate-500 hover:text-slate-800'
+        {/* =================================================================== */}
+        {/* CỘT PHẢI (7 CỘT): FORM ĐĂNG NHẬP / ĐĂNG KÝ KÍCH THƯỚC RỘNG THOÁNG   */}
+        {/* =================================================================== */}
+        <div className="lg:col-span-7 p-7 sm:p-12 xl:p-14 flex flex-col justify-center">
+          <div className="max-w-lg w-full mx-auto space-y-7">
+            {/* Chuyển Tab Đăng nhập / Đăng ký */}
+            <div className="p-1.5 bg-slate-100 rounded-2xl flex items-center border border-slate-200/70">
+              <button
+                type="button"
+                onClick={() => switchMode('login')}
+                className={`flex-1 py-3 text-sm font-extrabold rounded-xl transition-all cursor-pointer ${
+                  mode === 'login'
+                    ? 'bg-white text-slate-900 shadow-sm'
+                    : 'text-slate-500 hover:text-slate-800'
                 }`}
-            >
-              Đăng Nhập
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMode('register');
-                setErrorMessage(null);
-                setSuccessMessage(null);
-                if (typeof window !== 'undefined' && window.location.pathname !== '/register') {
-                  window.history.replaceState({}, '', '/register');
-                }
-              }}
-              className={`flex-1 py-2.5 text-xs font-bold rounded-xl transition-all cursor-pointer ${mode === 'register'
-                  ? 'bg-white text-emerald-700 shadow-sm shadow-slate-200/50'
-                  : 'text-slate-500 hover:text-slate-800'
+              >
+                Đăng Nhập
+              </button>
+              <button
+                type="button"
+                onClick={() => switchMode('register')}
+                className={`flex-1 py-3 text-sm font-extrabold rounded-xl transition-all cursor-pointer ${
+                  mode === 'register'
+                    ? 'bg-white text-slate-900 shadow-sm'
+                    : 'text-slate-500 hover:text-slate-800'
                 }`}
-            >
-              Đăng Ký Tài Khoản
-            </button>
-          </div>
-
-          {/* THÔNG BÁO LỖI (NẾU CÓ) */}
-          {errorMessage && (
-            <div className="mb-5 p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-start gap-2.5 animate-in fade-in duration-200">
-              <AlertCircle className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
-              <div className="flex-1 font-medium leading-relaxed">{errorMessage}</div>
+              >
+                Tạo Tài Khoản Mới
+              </button>
             </div>
-          )}
 
-          {/* THÔNG BÁO THÀNH CÔNG (NẾU CÓ) */}
-          {successMessage && (
-            <div className="mb-5 p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-start gap-2.5 animate-in fade-in duration-200">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-              <div className="flex-1 font-medium leading-relaxed">{successMessage}</div>
-            </div>
-          )}
-
-          {/* ========================================================================= */}
-          {/* TAB 1: FORM ĐĂNG NHẬP                                                    */}
-          {/* ========================================================================= */}
-          {mode === 'login' && (
-            <div className="space-y-6">
-              <div>
-                <h2 className="text-2xl font-black text-slate-800 tracking-tight">
-                  Chào mừng trở lại!
-                </h2>
-                <p className="text-xs text-slate-500 mt-1">
-                  Đăng nhập để tiếp tục quản lý ví chợ và thực đơn dinh dưỡng của bạn
-                </p>
+            {/* Thông báo lỗi / thành công */}
+            {errorMessage && (
+              <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-sm flex items-start gap-3 animate-in fade-in duration-200">
+                <AlertCircle className="w-5 h-5 text-rose-500 shrink-0 mt-0.5" />
+                <div className="flex-1 font-semibold leading-relaxed">{errorMessage}</div>
               </div>
+            )}
 
-              {/* KHỐI GỢI Ý ĐĂNG NHẬP NHANH (DEMO ACCOUNTS TỪ SQL SERVER) */}
-              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2">
-                <span className="text-[11px] font-bold text-slate-500 flex items-center gap-1">
-                  <KeyRound className="w-3.5 h-3.5 text-indigo-500" />
-                  Điền nhanh tài khoản dùng thử:
-                </span>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => handleQuickFill('user')}
-                    className="p-2 rounded-lg bg-white border border-slate-200 hover:border-emerald-500 hover:bg-emerald-50/50 text-left transition-all cursor-pointer group"
-                  >
-                    <span className="text-[10px] font-bold text-slate-700 block truncate group-hover:text-emerald-700">
-                      👤 Nguyễn Văn Minh
-                    </span>
-                    <span className="text-[10px] text-slate-400 block truncate">User Gym • mk: 123456</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleQuickFill('admin')}
-                    className="p-2 rounded-lg bg-white border border-slate-200 hover:border-indigo-500 hover:bg-indigo-50/50 text-left transition-all cursor-pointer group"
-                  >
-                    <span className="text-[10px] font-bold text-slate-700 block truncate group-hover:text-indigo-700">
-                      🛡️ Quản Trị Viên
-                    </span>
-                    <span className="text-[10px] text-slate-400 block truncate">Admin Portal • mk: 123456</span>
-                  </button>
-                </div>
+            {successMessage && (
+              <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm flex items-start gap-3 animate-in fade-in duration-200">
+                <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
+                <div className="flex-1 font-semibold leading-relaxed">{successMessage}</div>
               </div>
+            )}
 
-              <form onSubmit={handleLoginSubmit} className="space-y-4">
-                {/* Email */}
+            {/* =============================================================== */}
+            {/* FORM ĐĂNG NHẬP                                                  */}
+            {/* =============================================================== */}
+            {mode === 'login' && (
+              <div className="space-y-6">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                    Địa chỉ Email
-                  </label>
-                  <div className="relative">
-                    <Mail className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-                    <input
-                      type="email"
-                      value={loginEmail}
-                      onChange={(e) => setLoginEmail(e.target.value)}
-                      placeholder="minh.nguyen@gmail.com"
-                      required
-                      autoComplete="email"
-                      className="w-full pl-10 pr-3.5 py-2.5 text-xs bg-white border border-slate-200 rounded-xl focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none transition-all"
-                    />
+                  <h2 className="text-3xl sm:text-[32px] font-black text-slate-900 tracking-tight">
+                    Chào mừng trở lại
+                  </h2>
+                  <p className="text-sm text-slate-500 mt-1.5">
+                    Đăng nhập bằng Gmail để tiếp tục quản lý thực đơn và lịch đi chợ của bạn.
+                  </p>
+                </div>
+
+                <form onSubmit={handleLoginSubmit} noValidate className="space-y-5">
+                  {/* Ô nhập Gmail chuẩn @gmail.com */}
+                  <div>
+                    <div className="flex items-center justify-between mb-2">
+                      <label className="block text-sm font-bold text-slate-700">
+                        Địa chỉ Gmail
+                      </label>
+                      <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-lg border border-emerald-200/80">
+                        Định dạng @gmail.com
+                      </span>
+                    </div>
+                    <div className="relative">
+                      <Mail className="w-5 h-5 absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
+                      <input
+                        type="email"
+                        value={loginEmail}
+                        onChange={(e) => setLoginEmail(e.target.value)}
+                        placeholder="tenban@gmail.com"
+                        required
+                        autoComplete="email"
+                        className={`w-full pl-11 pr-32 py-3.5 text-sm sm:text-[15px] font-medium bg-slate-50/70 focus:bg-white border rounded-2xl outline-none transition-all ${
+                          loginEmail.trim() && !isValidLoginEmail(loginEmail)
+                            ? 'border-amber-400 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/15'
+                            : 'border-slate-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15'
+                        }`}
+                      />
+                      {isValidLoginEmail(loginEmail) ? (
+                        <span className="absolute right-3.5 top-1/2 -translate-y-1/2 inline-flex items-center gap-1 text-xs font-bold text-emerald-600 pointer-events-none">
+                          <CheckCircle2 className="w-4 h-4" />
+                          Hợp lệ
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          tabIndex={-1}
+                          onClick={() => setLoginEmail(applyGmailDomain(loginEmail))}
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 px-3 py-1.5 rounded-xl bg-white hover:bg-emerald-50 text-slate-600 hover:text-emerald-700 border border-slate-200 hover:border-emerald-200 text-xs font-bold shadow-2xs transition-colors cursor-pointer"
+                          title="Điền nhanh đuôi @gmail.com"
+                        >
+                          @gmail.com
+                        </button>
+                      )}
+                    </div>
+                    {loginEmail.trim() && loginEmail.includes('@') && !isValidLoginEmail(loginEmail) && (
+                      <p className="text-xs text-rose-500 font-medium mt-1.5">
+                        Vui lòng nhập đúng đuôi @gmail.com (VD: minh.nguyen@gmail.com).
+                      </p>
+                    )}
                   </div>
-                </div>
 
-                {/* Mật khẩu */}
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                    Mật khẩu
-                  </label>
-                  <div className="relative">
-                    <Lock className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-                    <input
-                      type={showLoginPassword ? 'text' : 'password'}
-                      value={loginPassword}
-                      onChange={(e) => setLoginPassword(e.target.value)}
-                      placeholder="••••••••"
-                      required
-                      autoComplete="current-password"
-                      className="w-full pl-10 pr-10 py-2.5 text-xs bg-white border border-slate-200 rounded-xl focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none transition-all"
-                    />
+                  {/* Mật khẩu */}
+                  <div>
+                    <label className="block text-sm font-bold text-slate-700 mb-2">
+                      Mật khẩu
+                    </label>
+                    <div className="relative">
+                      <Lock className="w-5 h-5 absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
+                      <input
+                        type={showLoginPassword ? 'text' : 'password'}
+                        value={loginPassword}
+                        onChange={(e) => setLoginPassword(e.target.value)}
+                        placeholder="Nhập mật khẩu của bạn"
+                        required
+                        autoComplete="current-password"
+                        className="w-full pl-11 pr-12 py-3.5 text-sm sm:text-[15px] font-medium bg-slate-50/70 focus:bg-white border border-slate-200 rounded-2xl focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 outline-none transition-all"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowLoginPassword((prev) => !prev)}
+                        className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors p-1 cursor-pointer"
+                        title={showLoginPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                      >
+                        {showLoginPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Ghi nhớ & Quên mật khẩu */}
+                  <div className="flex items-center justify-between text-sm pt-0.5">
+                    <label className="flex items-center gap-2.5 cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={rememberMe}
+                        onChange={(e) => setRememberMe(e.target.checked)}
+                        className="w-4 h-4 text-emerald-600 rounded-md border-slate-300 focus:ring-emerald-500 accent-emerald-600"
+                      />
+                      <span className="text-slate-600 font-medium">Duy trì đăng nhập</span>
+                    </label>
+
                     <button
                       type="button"
-                      onClick={() => setShowLoginPassword((prev) => !prev)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors p-0.5 cursor-pointer"
-                      title={showLoginPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                      onClick={() => setIsForgotModalOpen(true)}
+                      className="text-emerald-600 hover:text-emerald-700 font-bold hover:underline cursor-pointer"
                     >
-                      {showLoginPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      Quên mật khẩu?
                     </button>
                   </div>
-                </div>
 
-                {/* Ghi nhớ & Quên mật khẩu */}
-                <div className="flex items-center justify-between text-xs pt-1">
-                  <label className="flex items-center gap-2 cursor-pointer select-none">
-                    <input
-                      type="checkbox"
-                      checked={rememberMe}
-                      onChange={(e) => setRememberMe(e.target.checked)}
-                      className="w-4 h-4 text-emerald-600 rounded-md border-slate-300 focus:ring-emerald-500 accent-emerald-600"
-                    />
-                    <span className="text-slate-600 font-medium">Ghi nhớ đăng nhập</span>
-                  </label>
-
+                  {/* Nút Đăng Nhập */}
                   <button
-                    type="button"
-                    onClick={() => {
-                      setForgotEmail(loginEmail);
-                      setForgotSuccess(false);
-                      setIsForgotModalOpen(true);
-                    }}
-                    className="text-emerald-600 hover:text-emerald-700 font-semibold hover:underline cursor-pointer"
+                    type="submit"
+                    disabled={isLoading}
+                    className="w-full py-4 px-5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white text-sm sm:text-base font-extrabold shadow-lg shadow-emerald-600/20 transition-all flex items-center justify-center gap-2.5 cursor-pointer disabled:opacity-70 disabled:cursor-not-allowed"
                   >
-                    Quên mật khẩu?
+                    {isLoading ? (
+                      <>
+                        <Loader2 className="w-5 h-5 animate-spin" />
+                        <span>Đang xác thực tài khoản...</span>
+                      </>
+                    ) : (
+                      <>
+                        <span>Đăng Nhập Vào Hệ Thống</span>
+                        <ArrowRight className="w-5 h-5" />
+                      </>
+                    )}
                   </button>
-                </div>
+                </form>
 
-                {/* Nút Đăng Nhập */}
-                <button
-                  type="submit"
-                  disabled={isLoading}
-                  className="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white text-xs font-bold shadow-md shadow-emerald-600/20 hover:shadow-lg hover:shadow-emerald-600/30 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-70 disabled:cursor-not-allowed"
-                >
-                  {isLoading ? (
-                    <>
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                      <span>Đang xác thực thông tin...</span>
-                    </>
-                  ) : (
-                    <>
-                      <span>Đăng Nhập</span>
-                      <ArrowRight className="w-4 h-4" />
-                    </>
+                {/* Tài khoản dùng thử thu gọn tinh tế phục vụ Hội đồng chấm Đồ án */}
+                <div className="pt-4 border-t border-slate-100 space-y-3">
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="text-slate-500">
+                      Chưa có tài khoản?{' '}
+                      <button
+                        type="button"
+                        onClick={() => switchMode('register')}
+                        className="font-extrabold text-emerald-600 hover:text-emerald-700 hover:underline cursor-pointer"
+                      >
+                        Đăng ký ngay
+                      </button>
+                    </span>
+
+                    <button
+                      type="button"
+                      onClick={() => setShowDemoAccounts((prev) => !prev)}
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
+                    >
+                      <KeyRound className="w-3.5 h-3.5" />
+                      <span>Tài khoản mẫu</span>
+                      <ChevronDown
+                        className={`w-3.5 h-3.5 transition-transform ${showDemoAccounts ? 'rotate-180' : ''}`}
+                      />
+                    </button>
+                  </div>
+
+                  {showDemoAccounts && (
+                    <div className="grid grid-cols-2 gap-2.5 p-3 rounded-2xl bg-slate-50 border border-slate-200/80 animate-in fade-in duration-150">
+                      <button
+                        type="button"
+                        onClick={() => handleQuickFill('user')}
+                        className="p-2.5 rounded-xl bg-white border border-slate-200 hover:border-emerald-400 text-left transition-all cursor-pointer"
+                      >
+                        <span className="text-xs font-bold text-slate-800 block truncate">
+                          Nguyễn Văn Minh
+                        </span>
+                        <span className="text-[11px] text-slate-400 block truncate">
+                          nguyenvanminh@gmail.com
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleQuickFill('admin')}
+                        className="p-2.5 rounded-xl bg-white border border-slate-200 hover:border-indigo-400 text-left transition-all cursor-pointer"
+                      >
+                        <span className="text-xs font-bold text-slate-800 block truncate">
+                          Quản Trị Viên
+                        </span>
+                        <span className="text-[11px] text-slate-400 block truncate">
+                          admin@smartmeal.vn
+                        </span>
+                      </button>
+                    </div>
                   )}
-                </button>
-              </form>
-
-              {/* Chuyển sang Đăng ký */}
-              <div className="pt-4 border-t border-slate-100 text-center text-xs text-slate-500">
-                Chưa có tài khoản?{' '}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMode('register');
-                    setErrorMessage(null);
-                  }}
-                  className="font-bold text-emerald-600 hover:text-emerald-700 hover:underline cursor-pointer"
-                >
-                  Đăng ký miễn phí ngay
-                </button>
+                </div>
               </div>
-            </div>
-          )}
+            )}
 
-          {/* ========================================================================= */}
-          {/* TAB 2: FORM ĐĂNG KÝ                                                      */}
-          {/* ========================================================================= */}
-          {mode === 'register' && (
-            <div className="space-y-6">
-              <div>
-                <h2 className="text-2xl font-black text-slate-800 tracking-tight">
-                  Tạo tài khoản SmartMeal VN
-                </h2>
-                <p className="text-xs text-slate-500 mt-1">
-                  Chỉ mất 1 phút để bắt đầu hành trình ăn sạch & tiết kiệm
-                </p>
-              </div>
-
-              <form onSubmit={handleRegisterSubmit} className="space-y-3.5">
-                {/* Họ và tên */}
+            {/* =============================================================== */}
+            {/* FORM ĐĂNG KÝ                                                    */}
+            {/* =============================================================== */}
+            {mode === 'register' && (
+              <div className="space-y-5">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Họ và tên
-                  </label>
-                  <div className="relative">
-                    <User className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-                    <input
-                      type="text"
-                      value={regFullName}
-                      onChange={(e) => setRegFullName(e.target.value)}
-                      placeholder="Nguyễn Văn Minh"
-                      required
-                      className="w-full pl-10 pr-3.5 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none transition-all"
-                    />
-                  </div>
+                  <h2 className="text-3xl sm:text-[32px] font-black text-slate-900 tracking-tight">
+                    Tạo tài khoản mới
+                  </h2>
+                  <p className="text-sm text-slate-500 mt-1.5">
+                    Sử dụng địa chỉ Gmail để đồng bộ hồ sơ dinh dưỡng và nhận mã bảo mật OTP.
+                  </p>
                 </div>
 
-                {/* Email */}
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Địa chỉ Email
-                  </label>
-                  <div className="relative">
-                    <Mail className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-                    <input
-                      type="email"
-                      value={regEmail}
-                      onChange={(e) => setRegEmail(e.target.value)}
-                      placeholder="minh.nguyen@gmail.com"
-                      required
-                      autoComplete="email"
-                      className="w-full pl-10 pr-3.5 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none transition-all"
-                    />
-                  </div>
-                </div>
+                <form onSubmit={handleRegisterSubmit} noValidate className="space-y-4">
+                  {/* Họ tên & SĐT */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div>
+                      <label className="block text-sm font-bold text-slate-700 mb-1.5">
+                        Họ và tên
+                      </label>
+                      <div className="relative">
+                        <User className="w-5 h-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                        <input
+                          type="text"
+                          value={regFullName}
+                          onChange={(e) => setRegFullName(e.target.value)}
+                          placeholder="Nguyễn Văn Minh"
+                          required
+                          className="w-full pl-11 pr-3.5 py-3 text-sm font-medium bg-slate-50/70 focus:bg-white border border-slate-200 rounded-2xl focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 outline-none transition-all"
+                        />
+                      </div>
+                    </div>
 
-                {/* Số điện thoại (tùy chọn) */}
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Số điện thoại <span className="text-[10px] text-slate-400 font-normal">(tùy chọn)</span>
-                  </label>
-                  <div className="relative">
-                    <Phone className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-                    <input
-                      type="tel"
-                      value={regPhone}
-                      onChange={(e) => setRegPhone(e.target.value)}
-                      placeholder="0901234567"
-                      className="w-full pl-10 pr-3.5 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none transition-all"
-                    />
-                  </div>
-                </div>
-
-                {/* Mật khẩu */}
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Mật khẩu
-                  </label>
-                  <div className="relative">
-                    <Lock className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-                    <input
-                      type={showRegPassword ? 'text' : 'password'}
-                      value={regPassword}
-                      onChange={(e) => setRegPassword(e.target.value)}
-                      placeholder="Tối thiểu 8 ký tự..."
-                      required
-                      autoComplete="new-password"
-                      className="w-full pl-10 pr-10 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none transition-all"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowRegPassword((prev) => !prev)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors p-0.5 cursor-pointer"
-                    >
-                      {showRegPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                    </button>
+                    <div>
+                      <label className="block text-sm font-bold text-slate-700 mb-1.5">
+                        Số điện thoại <span className="text-xs text-slate-400 font-normal">(tùy chọn)</span>
+                      </label>
+                      <div className="relative">
+                        <Phone className="w-5 h-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                        <input
+                          type="tel"
+                          value={regPhone}
+                          onChange={(e) => setRegPhone(e.target.value)}
+                          placeholder="0901234567"
+                          className="w-full pl-11 pr-3.5 py-3 text-sm font-medium bg-slate-50/70 focus:bg-white border border-slate-200 rounded-2xl focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 outline-none transition-all"
+                        />
+                      </div>
+                    </div>
                   </div>
 
-                  {/* THANH ĐO ĐỘ MẠNH CỦA MẬT KHẨU (4 CẤP ĐỘ) */}
+                  {/* Địa chỉ Gmail */}
+                  <div>
+                    <div className="flex items-center justify-between mb-1.5">
+                      <label className="block text-sm font-bold text-slate-700">
+                        Địa chỉ Gmail
+                      </label>
+                      <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-lg border border-emerald-200/80">
+                        Định dạng @gmail.com
+                      </span>
+                    </div>
+                    <div className="relative">
+                      <Mail className="w-5 h-5 absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
+                      <input
+                        type="email"
+                        value={regEmail}
+                        onChange={(e) => setRegEmail(e.target.value)}
+                        placeholder="tenban@gmail.com"
+                        required
+                        autoComplete="email"
+                        className={`w-full pl-11 pr-32 py-3 text-sm font-medium bg-slate-50/70 focus:bg-white border rounded-2xl outline-none transition-all ${
+                          regEmail.trim() && !isValidGmail(regEmail)
+                            ? 'border-amber-400 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/15'
+                            : 'border-slate-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15'
+                        }`}
+                      />
+                      {isValidGmail(regEmail) ? (
+                        <span className="absolute right-3.5 top-1/2 -translate-y-1/2 inline-flex items-center gap-1 text-xs font-bold text-emerald-600 pointer-events-none">
+                          <CheckCircle2 className="w-4 h-4" />
+                          Hợp lệ
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          tabIndex={-1}
+                          onClick={() => setRegEmail(applyGmailDomain(regEmail))}
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 px-3 py-1.5 rounded-xl bg-white hover:bg-emerald-50 text-slate-600 hover:text-emerald-700 border border-slate-200 hover:border-emerald-200 text-xs font-bold shadow-2xs transition-colors cursor-pointer"
+                          title="Điền nhanh đuôi @gmail.com"
+                        >
+                          @gmail.com
+                        </button>
+                      )}
+                    </div>
+                    {regEmail.trim() && regEmail.includes('@') && !isValidGmail(regEmail) && (
+                      <p className="text-xs text-rose-500 font-medium mt-1.5">
+                        Chỉ hỗ trợ tài khoản đuôi @gmail.com (VD: minh.nguyen@gmail.com).
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Mật khẩu & Xác nhận mật khẩu */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div>
+                      <label className="block text-sm font-bold text-slate-700 mb-1.5">
+                        Mật khẩu
+                      </label>
+                      <div className="relative">
+                        <Lock className="w-5 h-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                        <input
+                          type={showRegPassword ? 'text' : 'password'}
+                          value={regPassword}
+                          onChange={(e) => setRegPassword(e.target.value)}
+                          placeholder="Tối thiểu 8 ký tự"
+                          required
+                          autoComplete="new-password"
+                          className="w-full pl-11 pr-10 py-3 text-sm font-medium bg-slate-50/70 focus:bg-white border border-slate-200 rounded-2xl focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 outline-none transition-all"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowRegPassword((prev) => !prev)}
+                          className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5 cursor-pointer"
+                        >
+                          {showRegPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-sm font-bold text-slate-700 mb-1.5">
+                        Nhập lại mật khẩu
+                      </label>
+                      <div className="relative">
+                        <Lock className="w-5 h-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                        <input
+                          type={showRegPassword ? 'text' : 'password'}
+                          value={regConfirmPassword}
+                          onChange={(e) => setRegConfirmPassword(e.target.value)}
+                          placeholder="Xác nhận mật khẩu"
+                          required
+                          autoComplete="new-password"
+                          className={`w-full pl-11 pr-3.5 py-3 text-sm font-medium bg-slate-50/70 focus:bg-white border rounded-2xl outline-none transition-all ${
+                            regConfirmPassword && regConfirmPassword !== regPassword
+                              ? 'border-rose-400 focus:border-rose-500 ring-2 ring-rose-500/15'
+                              : 'border-slate-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15'
+                          }`}
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Thanh đo độ mạnh mật khẩu */}
                   {regPassword.length > 0 && (
-                    <div className="mt-2 space-y-1.5 animate-in fade-in duration-150">
-                      <div className="flex items-center justify-between text-[11px]">
-                        <span className="text-slate-500 font-medium">Độ mạnh mật khẩu:</span>
+                    <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200/70 space-y-2">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="text-slate-500 font-medium">Độ an toàn mật khẩu:</span>
                         <span className={`font-bold ${passwordStrength.color.split(' ')[1]}`}>
                           {passwordStrength.label}
                         </span>
                       </div>
-                      <div className="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden">
+                      <div className="w-full bg-slate-200/80 h-2 rounded-full overflow-hidden">
                         <div
                           className={`h-full transition-all duration-300 rounded-full ${passwordStrength.color.split(' ')[0]}`}
                           style={{ width: `${passwordStrength.percent}%` }}
-                        ></div>
+                        />
                       </div>
-
-                      {/* Checklist 4 tiêu chí an toàn */}
-                      <div className="grid grid-cols-2 gap-1 pt-1">
+                      <div className="grid grid-cols-2 gap-1.5 pt-0.5">
                         {passwordCriteria.map((c) => (
-                          <div key={c.id} className="flex items-center gap-1.5 text-[10px]">
+                          <div key={c.id} className="flex items-center gap-1.5 text-xs">
                             {c.valid ? (
-                              <Check className="w-3 h-3 text-emerald-600 shrink-0 stroke-[3]" />
+                              <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0 stroke-[3]" />
                             ) : (
-                              <span className="w-1.5 h-1.5 rounded-full bg-slate-300 shrink-0 ml-0.5 mr-1"></span>
+                              <span className="w-1.5 h-1.5 rounded-full bg-slate-300 shrink-0 ml-1 mr-1" />
                             )}
                             <span className={c.valid ? 'text-emerald-700 font-semibold' : 'text-slate-400'}>
                               {c.label}
@@ -706,111 +773,79 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                       </div>
                     </div>
                   )}
-                </div>
 
-                {/* Xác nhận Mật khẩu */}
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Xác nhận lại mật khẩu
-                  </label>
-                  <div className="relative">
-                    <Lock className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-                    <input
-                      type={showRegPassword ? 'text' : 'password'}
-                      value={regConfirmPassword}
-                      onChange={(e) => setRegConfirmPassword(e.target.value)}
-                      placeholder="Nhập lại mật khẩu..."
-                      required
-                      autoComplete="new-password"
-                      className={`w-full pl-10 pr-3.5 py-2 text-xs bg-white border rounded-xl outline-none transition-all ${regConfirmPassword && regConfirmPassword !== regPassword
-                          ? 'border-rose-400 focus:border-rose-500 ring-2 ring-rose-500/20'
-                          : 'border-slate-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20'
-                        }`}
-                    />
-                  </div>
-                  {regConfirmPassword && regConfirmPassword !== regPassword && (
-                    <p className="text-[11px] text-rose-500 font-medium mt-1">
-                      Mật khẩu xác nhận chưa khớp.
-                    </p>
-                  )}
-                </div>
-
-                {/* Điều khoản sử dụng */}
-                <div className="pt-1">
-                  <label className="flex items-start gap-2.5 cursor-pointer select-none">
+                  {/* Điều khoản */}
+                  <label className="flex items-start gap-2.5 cursor-pointer select-none pt-0.5">
                     <input
                       type="checkbox"
                       checked={agreeTerms}
                       onChange={(e) => setAgreeTerms(e.target.checked)}
-                      className="w-4 h-4 mt-0.5 text-emerald-600 rounded-md border-slate-300 focus:ring-emerald-500 accent-emerald-600 shrink-0"
+                      className="w-4 h-4 mt-1 text-emerald-600 rounded-md border-slate-300 focus:ring-emerald-500 accent-emerald-600 shrink-0"
                     />
-                    <span className="text-[11px] text-slate-600 leading-snug">
-                      Tôi đồng ý với{' '}
-                      <span className="text-emerald-600 font-semibold hover:underline">
-                        Điều khoản sử dụng
-                      </span>{' '}
-                      và{' '}
-                      <span className="text-emerald-600 font-semibold hover:underline">
-                        Chính sách bảo mật dữ liệu sức khỏe/dị ứng
-                      </span>{' '}
-                      của SmartMeal VN.
+                    <span className="text-xs sm:text-[13px] text-slate-600 leading-relaxed">
+                      Tôi đồng ý với <strong className="text-slate-800">Điều khoản sử dụng</strong> và{' '}
+                      <strong className="text-slate-800">Chính sách bảo mật hồ sơ sức khỏe</strong> của SmartMeal VN.
                     </span>
                   </label>
+
+                  {/* Nút Đăng Ký */}
+                  <button
+                    type="submit"
+                    disabled={isLoading}
+                    className="w-full py-4 px-5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white text-sm sm:text-base font-extrabold shadow-lg shadow-emerald-600/20 transition-all flex items-center justify-center gap-2.5 cursor-pointer disabled:opacity-70 disabled:cursor-not-allowed"
+                  >
+                    {isLoading ? (
+                      <>
+                        <Loader2 className="w-5 h-5 animate-spin" />
+                        <span>Đang khởi tạo tài khoản...</span>
+                      </>
+                    ) : (
+                      <>
+                        <span>Hoàn Tất Đăng Ký &amp; Thiết Lập Hồ Sơ</span>
+                        <ArrowRight className="w-5 h-5" />
+                      </>
+                    )}
+                  </button>
+                </form>
+
+                <div className="pt-3.5 border-t border-slate-100 text-center text-sm text-slate-500">
+                  Đã có tài khoản?{' '}
+                  <button
+                    type="button"
+                    onClick={() => switchMode('login')}
+                    className="font-extrabold text-emerald-600 hover:text-emerald-700 hover:underline cursor-pointer"
+                  >
+                    Đăng nhập ngay
+                  </button>
                 </div>
-
-                {/* Nút Đăng Ký */}
-                <button
-                  type="submit"
-                  disabled={isLoading}
-                  className="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white text-xs font-bold shadow-md shadow-emerald-600/20 hover:shadow-lg hover:shadow-emerald-600/30 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-70 disabled:cursor-not-allowed mt-2"
-                >
-                  {isLoading ? (
-                    <>
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                      <span>Đang khởi tạo tài khoản & ví ngân sách...</span>
-                    </>
-                  ) : (
-                    <>
-                      <span>Đăng Ký & Thiết Lập Hồ Sơ Dinh Dưỡng</span>
-                      <ArrowRight className="w-4 h-4" />
-                    </>
-                  )}
-                </button>
-              </form>
-
-              {/* Chuyển sang Đăng nhập */}
-              <div className="pt-3 border-t border-slate-100 text-center text-xs text-slate-500">
-                Đã có tài khoản?{' '}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMode('login');
-                    setErrorMessage(null);
-                  }}
-                  className="font-bold text-emerald-600 hover:text-emerald-700 hover:underline cursor-pointer"
-                >
-                  Đăng nhập ngay
-                </button>
               </div>
-            </div>
-          )}
-        </div>
-
-        {/* FOOTER BẢN QUYỀN */}
-        <div className="text-center text-[11px] text-slate-400 mt-6">
-          © 2026 SmartMeal VN. Hệ thống quản lý thực đơn dinh dưỡng & chi tiêu đi chợ thông minh.
+            )}
+          </div>
         </div>
       </div>
 
-      {/* ========================================================================= */}
-      {/* MODAL QUÊN MẬT KHẨU (3 BƯỚC OTP QUA GMAIL)                              */}
-      {/* ========================================================================= */}
+      {/* FOOTER NHỎ DƯỚI ĐÁY TRANG */}
+      <div className="relative z-10 max-w-[1220px] w-full mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-400">
+        <div className="flex lg:hidden items-center gap-2 bg-white px-3 py-1 rounded-xl border border-slate-200/80 text-slate-600 font-semibold">
+          <img
+            src="/images/lhu-logo.png"
+            alt="Trường Đại học Lạc Hồng"
+            className="h-5 w-auto object-contain shrink-0"
+          />
+          <span>Đồ án Tốt nghiệp • Khoa CNTT - ĐH Lạc Hồng</span>
+        </div>
+        <span className="mx-auto sm:mx-0">
+          © 2026 SmartMeal VN • Hệ thống quản lý thực đơn dinh dưỡng &amp; đi chợ thông minh.
+        </span>
+      </div>
+
+      {/* MODAL QUÊN MẬT KHẨU (3 BƯỚC OTP QUA GMAIL) */}
       <ForgotPasswordModal
         isOpen={isForgotModalOpen}
         initialEmail={loginEmail}
         onClose={() => setIsForgotModalOpen(false)}
         onSuccessLoginRedirect={(resetEmail) => {
-          setMode('login');
+          switchMode('login');
           setLoginEmail(resetEmail);
           setLoginPassword('');
           setSuccessMessage('Đặt lại mật khẩu thành công! Vui lòng đăng nhập bằng mật khẩu mới.');

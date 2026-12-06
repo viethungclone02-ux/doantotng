@@ -9,13 +9,17 @@ build/
 
 # Environment variables & Secrets (TUYỆT ĐỐI KHÔNG COMMIT LÊN GITHUB)
 .env
+.env.*
 .env.local
 .env.development.local
 .env.test.local
 .env.production.local
 *.env
 backend/.env
+backend/.env.*
 backend/*.env
+*.key
+*.pem
 !.env.example
 !backend/.env.example
 

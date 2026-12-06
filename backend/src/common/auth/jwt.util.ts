@@ -7,7 +7,13 @@ export interface JwtPayload {
   [key: string]: any;
 }
 
-export const JWT_SECRET = process.env.JWT_SECRET || 'SMARTMEAL_VN_JWT_SECRET_KEY_GRADUATION_PROJECT_2026';
+// Khóa dự phòng ngẫu nhiên theo phiên chạy nếu môi trường dev chưa khai báo JWT_SECRET trong .env (không hardcode khóa tĩnh)
+const EPHEMERAL_DEV_SECRET = crypto.randomBytes(32).toString('hex');
+
+function getJwtSecret(): string {
+  const envSecret = process.env.JWT_SECRET?.trim();
+  return envSecret && envSecret.length > 0 ? envSecret : EPHEMERAL_DEV_SECRET;
+}
 
 function base64UrlEncode(str: string): string {
   return Buffer.from(str)
@@ -42,7 +48,7 @@ export function signJwt(payload: JwtPayload, expiresInSeconds: number = 7 * 24 *
   const payloadB64 = base64UrlEncode(JSON.stringify(fullPayload));
 
   const signature = crypto
-    .createHmac('sha256', JWT_SECRET)
+    .createHmac('sha256', getJwtSecret())
     .update(`${headerB64}.${payloadB64}`)
     .digest('base64')
     .replace(/=/g, '')
@@ -61,7 +67,7 @@ export function verifyJwt(token: string): JwtPayload | null {
   const [headerB64, payloadB64, signature] = parts;
 
   const expectedSignature = crypto
-    .createHmac('sha256', JWT_SECRET)
+    .createHmac('sha256', getJwtSecret())
     .update(`${headerB64}.${payloadB64}`)
     .digest('base64')
     .replace(/=/g, '')
@@ -83,7 +89,6 @@ export function verifyJwt(token: string): JwtPayload | null {
     const payloadJson = base64UrlDecode(payloadB64);
     const payload = JSON.parse(payloadJson) as JwtPayload & { exp?: number };
 
-    // Kiểm tra hết hạn token
     if (payload.exp && Math.floor(Date.now() / 1000) > payload.exp) {
       return null;
     }

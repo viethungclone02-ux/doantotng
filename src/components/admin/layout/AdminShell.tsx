@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { AdminSidebar, AdminTabType } from './AdminSidebar';
+import { AdminSidebar } from './AdminSidebar';
 import { AdminHeader } from './AdminHeader';
 
 interface AdminShellProps {
@@ -23,7 +23,7 @@ export const AdminShell: React.FC<AdminShellProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-slate-100/70 text-slate-800 antialiased font-sans">
+    <div className="min-h-screen bg-[#F8FAFC] text-slate-800 antialiased font-sans">
       {/* Sidebar Admin Cố định */}
       <AdminSidebar
         activeTab={activeTab}
@@ -40,9 +40,9 @@ export const AdminShell: React.FC<AdminShellProps> = ({
         onSwitchToUserView={onSwitchToUserView}
       />
 
-      {/* Nội dung chính Admin */}
-      <main className="pl-0 lg:pl-[270px] pt-16 pb-12 min-h-screen transition-all duration-300">
-        <div className="p-3 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
+      {/* Khu vực nội dung chính Admin rộng rãi cho bảng dữ liệu */}
+      <main className="pl-0 lg:pl-[280px] pt-16 pb-12 min-h-screen transition-all duration-300">
+        <div className="p-4 sm:p-6 lg:p-8 max-w-[1400px] mx-auto space-y-6">
           {children}
         </div>
       </main>

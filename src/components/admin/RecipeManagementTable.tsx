@@ -416,39 +416,34 @@ export const RecipeManagementTable: React.FC = () => {
         </div>
       )}
 
-      {/* Header quản trị chuyên biệt */}
-      <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-black uppercase tracking-wider">
-              Quản Trị Kho Món Chung (SQL Live)
-            </span>
-            <span className="text-[11px] text-slate-500 flex items-center gap-1">
-              <Database className="w-3.5 h-3.5 text-emerald-600" />
-              Đồng bộ tức thì sang Giao diện User
-            </span>
+      {/* Header quản trị đồng bộ */}
+      <div className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="flex items-start gap-3.5">
+          <div className="w-11 h-11 rounded-2xl bg-emerald-50 border border-emerald-100 text-emerald-600 flex items-center justify-center shrink-0">
+            <UtensilsCrossed className="w-5 h-5" />
           </div>
-          <h1 className="text-xl font-black text-slate-900 mt-1 flex items-center gap-2">
-            <UtensilsCrossed className="w-5 h-5 text-indigo-600" />
-            Quản Lý Kho Món Ăn & Công Thức Chuẩn
-          </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Admin quản lý kho món chung (tài khoản User mới tạo sẽ thấy toàn bộ kho này; món AI gợi ý riêng từng User vẫn tách biệt ở kho riêng của User).
-          </p>
+          <div>
+            <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
+              Kho Món Ăn &amp; Công Thức Chuẩn
+            </h1>
+            <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+              Quản lý danh mục món ăn dùng chung toàn hệ thống, định lượng dinh dưỡng Macro và hướng dẫn chế biến.
+            </p>
+          </div>
         </div>
 
         <div className="flex items-center gap-2.5 shrink-0">
           <button
             onClick={loadRecipes}
             disabled={isLoading}
-            className="px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+            className="px-4 py-2.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin text-emerald-600' : ''}`} />
             Làm mới
           </button>
           <button
             onClick={openCreateModal}
-            className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-emerald-600 hover:from-indigo-500 hover:to-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-md cursor-pointer"
+            className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold flex items-center gap-2 shadow-sm cursor-pointer transition-colors"
           >
             <Sparkles className="w-4 h-4" />
             Thêm Món Mới (AI Hỗ Trợ)
@@ -458,49 +453,49 @@ export const RecipeManagementTable: React.FC = () => {
 
       {/* 4 Thẻ KPI Kho Món */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white rounded-2xl p-4 border border-slate-200 flex items-center justify-between">
+        <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-2xs flex items-center justify-between">
           <div>
-            <p className="text-[11px] font-bold text-slate-500 uppercase">Tổng Món Kho Chung</p>
-            <p className="text-2xl font-black text-slate-900 mt-0.5">{stats.total}</p>
+            <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Tổng Số Món</p>
+            <p className="text-2xl sm:text-3xl font-black text-slate-900 mt-1">{stats.total}</p>
           </div>
-          <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+          <div className="w-11 h-11 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center">
             <UtensilsCrossed className="w-5 h-5" />
           </div>
         </div>
-        <div className="bg-white rounded-2xl p-4 border border-slate-200 flex items-center justify-between">
+        <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-2xs flex items-center justify-between">
           <div>
-            <p className="text-[11px] font-bold text-slate-500 uppercase">Món Giàu Đạm (Gym)</p>
-            <p className="text-2xl font-black text-indigo-700 mt-0.5">{stats.gym}</p>
+            <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Giàu Đạm (Gym)</p>
+            <p className="text-2xl sm:text-3xl font-black text-teal-700 mt-1">{stats.gym}</p>
           </div>
-          <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+          <div className="w-11 h-11 rounded-xl bg-teal-50 text-teal-600 border border-teal-100 flex items-center justify-center">
             <Dumbbell className="w-5 h-5" />
           </div>
         </div>
-        <div className="bg-white rounded-2xl p-4 border border-slate-200 flex items-center justify-between">
+        <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-2xs flex items-center justify-between">
           <div>
-            <p className="text-[11px] font-bold text-slate-500 uppercase">Món Chay (Âm Lịch)</p>
-            <p className="text-2xl font-black text-emerald-700 mt-0.5">{stats.veg}</p>
+            <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Món Chay</p>
+            <p className="text-2xl sm:text-3xl font-black text-emerald-700 mt-1">{stats.veg}</p>
           </div>
-          <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+          <div className="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-100 flex items-center justify-center">
             <Leaf className="w-5 h-5" />
           </div>
         </div>
-        <div className="bg-white rounded-2xl p-4 border border-slate-200 flex items-center justify-between">
+        <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-2xs flex items-center justify-between">
           <div>
-            <p className="text-[11px] font-bold text-slate-500 uppercase">Giá TB / Khẩu Phần</p>
-            <p className="text-2xl font-black text-amber-700 mt-0.5">{formatVND(stats.avgCost)}</p>
+            <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Chi Phí TB / Phần</p>
+            <p className="text-2xl sm:text-3xl font-black text-amber-700 mt-1">{formatVND(stats.avgCost)}</p>
           </div>
-          <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+          <div className="w-11 h-11 rounded-xl bg-amber-50 text-amber-600 border border-amber-100 flex items-center justify-center">
             <Coins className="w-5 h-5" />
           </div>
         </div>
       </div>
 
       {/* Bộ lọc + Bảng dữ liệu quản trị */}
-      <div className="bg-white rounded-3xl border border-slate-200 shadow-xs overflow-hidden">
-        <div className="p-4 border-b border-slate-100 flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
-          <div className="relative flex-1 max-w-md">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs overflow-hidden">
+        <div className="p-4 sm:p-5 border-b border-slate-100 flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
+          <div className="relative flex-1 max-w-lg">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={search}
@@ -508,19 +503,19 @@ export const RecipeManagementTable: React.FC = () => {
                 setSearch(e.target.value);
                 setPage(1);
               }}
-              placeholder="Tìm tên món, mã món, hoặc tên nguyên liệu..."
-              className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              placeholder="Tìm tên món, mã món hoặc nguyên liệu..."
+              className="w-full pl-10 pr-3.5 py-2.5 text-sm rounded-xl bg-slate-50/80 focus:bg-white border border-slate-200 focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15"
             />
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2.5">
             <select
               value={mealFilter}
               onChange={(e) => {
                 setMealFilter(e.target.value);
                 setPage(1);
               }}
-              className="px-3 py-2 text-xs font-semibold rounded-xl border border-slate-200 bg-slate-50 text-slate-700"
+              className="px-3.5 py-2.5 text-sm font-semibold rounded-xl border border-slate-200 bg-slate-50/80 text-slate-700 outline-none focus:border-emerald-500 cursor-pointer"
             >
               <option value="ALL">Tất cả bữa ăn</option>
               <option value="Breakfast">Bữa Sáng</option>
@@ -535,7 +530,7 @@ export const RecipeManagementTable: React.FC = () => {
                 setDietFilter(e.target.value);
                 setPage(1);
               }}
-              className="px-3 py-2 text-xs font-semibold rounded-xl border border-slate-200 bg-slate-50 text-slate-700"
+              className="px-3.5 py-2.5 text-sm font-semibold rounded-xl border border-slate-200 bg-slate-50/80 text-slate-700 outline-none focus:border-emerald-500 cursor-pointer"
             >
               <option value="ALL">Tất cả chế độ</option>
               <option value="GYM">Giàu Đạm Gym (≥25g)</option>
@@ -546,106 +541,106 @@ export const RecipeManagementTable: React.FC = () => {
         </div>
 
         {loadError && (
-          <div className="p-4 m-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold">
+          <div className="p-4 m-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm font-semibold">
             {loadError}
           </div>
         )}
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
+          <table className="w-full text-left text-xs sm:text-sm">
             <thead>
-              <tr className="bg-slate-50 border-b border-slate-200 text-[10px] font-black uppercase tracking-wider text-slate-500">
-                <th className="py-3 px-4">Mã / Tên Món Ăn</th>
-                <th className="py-3 px-3">Bữa Ăn</th>
-                <th className="py-3 px-3">Macro (Kcal / P / C / F)</th>
-                <th className="py-3 px-3">Chi Phí Chợ</th>
-                <th className="py-3 px-3">Thời Gian & NL</th>
-                <th className="py-3 px-4 text-right">Thao Tác Quản Trị</th>
+              <tr className="bg-slate-50/90 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                <th className="py-3.5 px-4">Món Ăn</th>
+                <th className="py-3.5 px-3">Bữa Ăn</th>
+                <th className="py-3.5 px-3">Dinh Dưỡng (Macro)</th>
+                <th className="py-3.5 px-3">Chi Phí Dự Kiến</th>
+                <th className="py-3.5 px-3">Chế Biến</th>
+                <th className="py-3.5 px-4 text-right">Thao Tác</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {isLoading ? (
                 <tr>
-                  <td colSpan={6} className="py-12 text-center text-slate-400">
-                    <Loader2 className="w-5 h-5 animate-spin mx-auto mb-2 text-indigo-600" />
-                    Đang tải danh mục món ăn từ MS SQL Server...
+                  <td colSpan={6} className="py-14 text-center text-slate-400 text-sm">
+                    <Loader2 className="w-5 h-5 animate-spin mx-auto mb-2 text-emerald-600" />
+                    Đang tải danh sách món ăn...
                   </td>
                 </tr>
               ) : pagedRecipes.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-12 text-center text-slate-400 italic">
-                    Không tìm thấy món ăn nào phù hợp bộ lọc trong SQL Server.
+                  <td colSpan={6} className="py-14 text-center text-slate-400 text-sm">
+                    Không tìm thấy món ăn nào phù hợp với bộ lọc hiện tại.
                   </td>
                 </tr>
               ) : (
                 pagedRecipes.map((r) => (
                   <tr key={r.id} className="hover:bg-slate-50/80 transition-colors">
-                    <td className="py-3 px-4">
+                    <td className="py-3.5 px-4">
                       <div className="flex items-center gap-2">
-                        <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 font-bold">
+                        <span className="font-mono text-xs px-2 py-0.5 rounded-md bg-slate-100 text-slate-500 font-bold">
                           #{r.id}
                         </span>
                         <span className="font-bold text-slate-900">{r.name}</span>
                       </div>
                       <div className="flex items-center gap-1.5 mt-1">
-                        <span className="text-[10px] text-slate-400 font-mono">{r.code}</span>
+                        <span className="text-xs text-slate-400 font-mono">{r.code}</span>
                         {r.isVegetarian && (
-                          <span className="text-[10px] px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-700 font-bold">
+                          <span className="text-[11px] px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold">
                             Chay
                           </span>
                         )}
                         {r.protein >= 25 && (
-                          <span className="text-[10px] px-1.5 py-0.2 rounded bg-indigo-100 text-indigo-700 font-bold">
+                          <span className="text-[11px] px-2 py-0.5 rounded-md bg-teal-50 text-teal-700 border border-teal-200 font-semibold">
                             Gym
                           </span>
                         )}
                       </div>
                     </td>
-                    <td className="py-3 px-3">
-                      <span className="px-2 py-1 rounded-lg bg-slate-100 text-slate-700 font-bold text-[11px]">
+                    <td className="py-3.5 px-3">
+                      <span className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-semibold text-xs">
                         {MEAL_LABELS[r.mealType] || r.mealType}
                       </span>
                     </td>
-                    <td className="py-3 px-3">
-                      <div className="font-black text-slate-800">{r.calories} kcal</div>
-                      <div className="text-[10px] text-slate-500 font-mono">
+                    <td className="py-3.5 px-3">
+                      <div className="font-bold text-slate-800">{r.calories} kcal</div>
+                      <div className="text-xs text-slate-500 font-mono">
                         P:{r.protein}g • C:{r.carbs}g • F:{r.fat}g
                       </div>
                     </td>
-                    <td className="py-3 px-3 font-black text-emerald-700 whitespace-nowrap">
+                    <td className="py-3.5 px-3 font-extrabold text-emerald-700 whitespace-nowrap">
                       {formatVND(r.cost)}
                     </td>
-                    <td className="py-3 px-3 text-slate-600">
-                      <div className="flex items-center gap-1 text-[11px]">
-                        <Clock className="w-3 h-3 text-slate-400" />
+                    <td className="py-3.5 px-3 text-slate-600">
+                      <div className="flex items-center gap-1 text-xs font-medium">
+                        <Clock className="w-3.5 h-3.5 text-slate-400" />
                         {r.cookingTimeMinutes} phút
                       </div>
-                      <div className="text-[10px] text-slate-400">
+                      <div className="text-xs text-slate-400">
                         {r.ingredients.length} nguyên liệu
                       </div>
                     </td>
-                    <td className="py-3 px-4">
+                    <td className="py-3.5 px-4">
                       <div className="flex items-center justify-end gap-1.5">
                         <button
                           onClick={() => setViewRecipe(r)}
                           title="Xem công thức"
-                          className="p-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer"
+                          className="p-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer transition-colors"
                         >
-                          <Eye className="w-3.5 h-3.5" />
+                          <Eye className="w-4 h-4" />
                         </button>
                         <button
                           onClick={() => openEditModal(r)}
                           title="Chỉnh sửa món ăn"
-                          className="p-2 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 cursor-pointer"
+                          className="p-2 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 cursor-pointer transition-colors"
                         >
-                          <Edit3 className="w-3.5 h-3.5" />
+                          <Edit3 className="w-4 h-4" />
                         </button>
                         <button
                           onClick={() => handleDeleteRecipe(r)}
                           title="Xóa món ăn"
-                          className="p-2 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 cursor-pointer"
+                          className="p-2 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 cursor-pointer transition-colors"
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
+                          <Trash2 className="w-4 h-4" />
                         </button>
                       </div>
                     </td>
@@ -657,15 +652,15 @@ export const RecipeManagementTable: React.FC = () => {
         </div>
 
         {/* Phân trang */}
-        <div className="px-4 py-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+        <div className="px-5 py-3.5 border-t border-slate-100 flex items-center justify-between text-xs sm:text-sm text-slate-500">
           <span>
-            Hiển thị <b>{pagedRecipes.length}</b> / <b>{filteredRecipes.length}</b> món ăn
+            Hiển thị <b className="text-slate-800">{pagedRecipes.length}</b> / <b className="text-slate-800">{filteredRecipes.length}</b> món ăn
           </span>
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-2">
             <button
               disabled={page <= 1}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="px-3 py-1.5 rounded-lg border border-slate-200 disabled:opacity-40 font-bold hover:bg-slate-50 cursor-pointer"
+              className="px-3.5 py-1.5 rounded-xl border border-slate-200 disabled:opacity-40 font-semibold hover:bg-slate-50 cursor-pointer"
             >
               Trước
             </button>
@@ -675,7 +670,7 @@ export const RecipeManagementTable: React.FC = () => {
             <button
               disabled={page >= totalPages}
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              className="px-3 py-1.5 rounded-lg border border-slate-200 disabled:opacity-40 font-bold hover:bg-slate-50 cursor-pointer"
+              className="px-3.5 py-1.5 rounded-xl border border-slate-200 disabled:opacity-40 font-semibold hover:bg-slate-50 cursor-pointer"
             >
               Sau
             </button>
@@ -687,42 +682,42 @@ export const RecipeManagementTable: React.FC = () => {
       {viewRecipe && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl max-w-2xl w-full max-h-[85vh] overflow-y-auto shadow-2xl border border-slate-200">
-            <div className="p-5 border-b border-slate-100 flex items-center justify-between sticky top-0 bg-white z-10">
+            <div className="p-6 border-b border-slate-100 flex items-center justify-between sticky top-0 bg-white z-10">
               <div>
-                <span className="text-[10px] font-mono font-bold text-indigo-600">{viewRecipe.code}</span>
-                <h2 className="text-lg font-black text-slate-900">{viewRecipe.name}</h2>
+                <span className="text-xs font-mono font-bold text-emerald-600">{viewRecipe.code}</span>
+                <h2 className="text-xl font-black text-slate-900">{viewRecipe.name}</h2>
               </div>
               <button onClick={() => setViewRecipe(null)} className="p-2 rounded-xl hover:bg-slate-100 cursor-pointer">
                 <X className="w-5 h-5 text-slate-500" />
               </button>
             </div>
-            <div className="p-5 space-y-5 text-xs">
-              <div className="grid grid-cols-4 gap-2">
-                <div className="p-3 rounded-xl bg-slate-50 text-center">
-                  <div className="text-[10px] text-slate-400 font-bold">CALO</div>
-                  <div className="text-sm font-black text-slate-900">{viewRecipe.calories} kcal</div>
+            <div className="p-6 space-y-5 text-sm">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70 text-center">
+                  <div className="text-[11px] text-slate-500 font-bold">CALO</div>
+                  <div className="text-base font-black text-slate-900 mt-0.5">{viewRecipe.calories} kcal</div>
                 </div>
-                <div className="p-3 rounded-xl bg-indigo-50 text-center">
-                  <div className="text-[10px] text-indigo-500 font-bold">ĐẠM</div>
-                  <div className="text-sm font-black text-indigo-700">{viewRecipe.protein}g</div>
+                <div className="p-3.5 rounded-xl bg-teal-50 border border-teal-100 text-center">
+                  <div className="text-[11px] text-teal-600 font-bold">ĐẠM</div>
+                  <div className="text-base font-black text-teal-800 mt-0.5">{viewRecipe.protein}g</div>
                 </div>
-                <div className="p-3 rounded-xl bg-amber-50 text-center">
-                  <div className="text-[10px] text-amber-600 font-bold">CARB / BÉO</div>
-                  <div className="text-sm font-black text-amber-700">{viewRecipe.carbs}g / {viewRecipe.fat}g</div>
+                <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-100 text-center">
+                  <div className="text-[11px] text-amber-600 font-bold">CARB / BÉO</div>
+                  <div className="text-base font-black text-amber-800 mt-0.5">{viewRecipe.carbs}g / {viewRecipe.fat}g</div>
                 </div>
-                <div className="p-3 rounded-xl bg-emerald-50 text-center">
-                  <div className="text-[10px] text-emerald-600 font-bold">CHI PHÍ</div>
-                  <div className="text-sm font-black text-emerald-700">{formatVND(viewRecipe.cost)}</div>
+                <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-100 text-center">
+                  <div className="text-[11px] text-emerald-600 font-bold">CHI PHÍ</div>
+                  <div className="text-base font-black text-emerald-800 mt-0.5">{formatVND(viewRecipe.cost)}</div>
                 </div>
               </div>
 
               <div>
-                <h3 className="font-black text-slate-800 mb-2">Nguyên liệu ({viewRecipe.ingredients.length})</h3>
+                <h3 className="font-bold text-slate-900 mb-2">Nguyên liệu ({viewRecipe.ingredients.length})</h3>
                 {viewRecipe.ingredients.length > 0 ? (
                   <ul className="space-y-1.5">
                     {viewRecipe.ingredients.map((ing, i) => (
-                      <li key={i} className="flex justify-between p-2 rounded-lg bg-slate-50 border border-slate-100">
-                        <span className="font-bold text-slate-800">{ing.name}</span>
+                      <li key={i} className="flex justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-100 text-xs sm:text-sm">
+                        <span className="font-semibold text-slate-800">{ing.name}</span>
                         <span className="font-mono text-slate-600">
                           {ing.amount} {ing.unit} {ing.notes ? `(${ing.notes})` : ''}
                         </span>
@@ -735,11 +730,11 @@ export const RecipeManagementTable: React.FC = () => {
               </div>
 
               <div>
-                <h3 className="font-black text-slate-800 mb-2 flex items-center gap-1.5">
+                <h3 className="font-bold text-slate-900 mb-2 flex items-center gap-1.5">
                   <ChefHat className="w-4 h-4 text-emerald-600" />
                   Hướng dẫn chế biến
                 </h3>
-                <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 whitespace-pre-line leading-relaxed text-slate-700">
+                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 whitespace-pre-line leading-relaxed text-slate-700 text-xs sm:text-sm">
                   {viewRecipe.instructions || 'Chưa có hướng dẫn nấu.'}
                 </div>
               </div>
@@ -751,9 +746,9 @@ export const RecipeManagementTable: React.FC = () => {
                     setViewRecipe(null);
                     openEditModal(target);
                   }}
-                  className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold flex items-center gap-1.5 cursor-pointer"
+                  className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold flex items-center gap-2 cursor-pointer"
                 >
-                  <Edit3 className="w-3.5 h-3.5" />
+                  <Edit3 className="w-4 h-4" />
                   Chỉnh sửa món này
                 </button>
               </div>
@@ -766,83 +761,83 @@ export const RecipeManagementTable: React.FC = () => {
       {isFormOpen && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl max-w-3xl w-full max-h-[90vh] overflow-y-auto shadow-2xl border border-slate-200">
-            <div className="p-5 border-b border-slate-100 flex items-center justify-between sticky top-0 bg-white z-10">
-              <h2 className="text-base font-black text-slate-900 flex items-center gap-2">
-                <Plus className="w-5 h-5 text-indigo-600" />
-                {editingId ? `Chỉnh Sửa Món Ăn #${editingId}` : 'Thêm Món Ăn Mới Vào Kho SQL'}
+            <div className="p-6 border-b border-slate-100 flex items-center justify-between sticky top-0 bg-white z-10">
+              <h2 className="text-lg font-black text-slate-900 flex items-center gap-2">
+                <Plus className="w-5 h-5 text-emerald-600" />
+                {editingId ? `Chỉnh sửa món ăn #${editingId}` : 'Thêm món ăn mới vào kho chung'}
               </h2>
               <button onClick={() => setIsFormOpen(false)} className="p-2 rounded-xl hover:bg-slate-100 cursor-pointer">
                 <X className="w-5 h-5 text-slate-500" />
               </button>
             </div>
 
-            <form onSubmit={handleSaveRecipe} className="p-5 space-y-5 text-xs">
+            <form onSubmit={handleSaveRecipe} className="p-6 space-y-5 text-sm">
               {/* Khung Trợ Lý AI Soạn Công Thức Nhanh cho Admin */}
-              <div className="p-4 rounded-2xl bg-gradient-to-r from-indigo-50 to-emerald-50 border border-indigo-200 space-y-2.5">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200 space-y-2.5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
-                    <div className="font-black text-indigo-900 flex items-center gap-1.5">
-                      <Sparkles className="w-4 h-4 text-indigo-600" />
-                      Trợ Lý AI Soạn Công Thức & Định Giá Chợ Tự Động
+                    <div className="font-bold text-slate-900 flex items-center gap-1.5">
+                      <Sparkles className="w-4 h-4 text-emerald-600" />
+                      Trợ Lý AI Soạn Công Thức &amp; Định Giá Tự Động
                     </div>
-                    <p className="text-[11px] text-slate-600">
-                      Bấm thẳng nút AI (có thể để trống tên món) để Gemini AI tự tạo 1 món ăn có thật chưa trùng kho, tự tính Calo/Macro, nguyên liệu chi tiết, các bước nấu & giá chợ SQL.
+                    <p className="text-xs text-slate-600 mt-0.5">
+                      Bấm nút AI để tự động đề xuất 1 món ăn thực tế chưa trùng kho kèm định lượng Macro, nguyên liệu và các bước nấu.
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={handleAiGenerate}
                     disabled={isAiGenerating}
-                    className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white font-bold flex items-center gap-1.5 shrink-0 shadow-sm cursor-pointer"
+                    className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 shrink-0 shadow-sm cursor-pointer"
                   >
-                    {isAiGenerating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
+                    {isAiGenerating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
                     {isAiGenerating ? 'AI đang soạn...' : 'AI Tự Soạn Công Thức'}
                   </button>
                 </div>
                 {aiSourceNote && (
-                  <div className="text-[11px] font-semibold text-emerald-700 bg-white/80 px-3 py-1.5 rounded-lg border border-emerald-200">
+                  <div className="text-xs font-semibold text-emerald-700 bg-white px-3 py-1.5 rounded-lg border border-emerald-200">
                     ✓ {aiSourceNote}
                   </div>
                 )}
               </div>
 
               {/* Thông tin cơ bản */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="sm:col-span-2">
-                  <label className="block font-bold text-slate-700 mb-1">Tên món ăn *</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1.5">Tên món ăn *</label>
                   <input
                     type="text"
                     required
                     value={form.recipeName}
                     onChange={(e) => setForm({ ...form, recipeName: e.target.value })}
                     placeholder="VD: Cơm gạo lứt ức gà áp chảo sốt tiêu đen..."
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50/60 focus:bg-white focus:border-emerald-500 outline-none"
                   />
                 </div>
 
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Loại bữa ăn</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1.5">Loại bữa ăn</label>
                   <select
                     value={form.mealType}
                     onChange={(e) => setForm({ ...form, mealType: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50/60 focus:bg-white focus:border-emerald-500 outline-none"
                   >
-                    <option value="Breakfast">Bữa Sáng (Breakfast)</option>
-                    <option value="Lunch">Bữa Trưa (Lunch)</option>
-                    <option value="Dinner">Bữa Tối (Dinner)</option>
-                    <option value="Snack">Bữa Phụ (Snack)</option>
+                    <option value="Breakfast">Bữa Sáng</option>
+                    <option value="Lunch">Bữa Trưa</option>
+                    <option value="Dinner">Bữa Tối</option>
+                    <option value="Snack">Bữa Phụ</option>
                   </select>
                 </div>
 
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Giá dự kiến 1 khẩu phần (VNĐ) *</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1.5">Giá dự kiến 1 khẩu phần (VNĐ) *</label>
                   <input
                     type="number"
                     min={0}
                     step={500}
                     value={form.estimatedCostVND}
                     onChange={(e) => setForm({ ...form, estimatedCostVND: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 font-bold text-emerald-700"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50/60 focus:bg-white font-bold text-emerald-700 outline-none"
                   />
                 </div>
               </div>
@@ -850,71 +845,71 @@ export const RecipeManagementTable: React.FC = () => {
               {/* Macro & Thời gian */}
               <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Calo (kcal)</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Calo (kcal)</label>
                   <input
                     type="number"
                     min={0}
                     value={form.totalCalories}
                     onChange={(e) => setForm({ ...form, totalCalories: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50/60 focus:bg-white outline-none"
                   />
                 </div>
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Đạm (g)</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Đạm (g)</label>
                   <input
                     type="number"
                     min={0}
                     value={form.totalProteinG}
                     onChange={(e) => setForm({ ...form, totalProteinG: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50/60 focus:bg-white outline-none"
                   />
                 </div>
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Carb (g)</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Carb (g)</label>
                   <input
                     type="number"
                     min={0}
                     value={form.totalCarbsG}
                     onChange={(e) => setForm({ ...form, totalCarbsG: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50/60 focus:bg-white outline-none"
                   />
                 </div>
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Béo (g)</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Béo (g)</label>
                   <input
                     type="number"
                     min={0}
                     value={form.totalFatG}
                     onChange={(e) => setForm({ ...form, totalFatG: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50/60 focus:bg-white outline-none"
                   />
                 </div>
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Phút nấu</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Phút nấu</label>
                   <input
                     type="number"
                     min={1}
                     value={form.cookingTimeMinutes}
                     onChange={(e) => setForm({ ...form, cookingTimeMinutes: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50/60 focus:bg-white outline-none"
                   />
                 </div>
               </div>
 
-              <label className="inline-flex items-center gap-2 font-bold text-emerald-800 cursor-pointer">
+              <label className="inline-flex items-center gap-2 text-xs sm:text-sm font-bold text-emerald-800 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={form.isVegetarian}
                   onChange={(e) => setForm({ ...form, isVegetarian: e.target.checked })}
                   className="w-4 h-4 rounded accent-emerald-600"
                 />
-                <span>Đây là món Chay (dùng cho ngày Mùng 1 / Rằm Âm Lịch)</span>
+                <span>Món Chay (phù hợp lịch ăn chay Mùng 1 &amp; Rằm Âm lịch)</span>
               </label>
 
               {/* Danh sách Nguyên liệu */}
-              <div className="space-y-2">
+              <div className="space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <label className="font-bold text-slate-700">Nguyên liệu định lượng</label>
+                  <label className="text-xs font-bold text-slate-700">Nguyên liệu định lượng</label>
                   <button
                     type="button"
                     onClick={() =>
@@ -923,16 +918,16 @@ export const RecipeManagementTable: React.FC = () => {
                         ingredients: [...prev.ingredients, { name: '', amount: 100, unit: 'g', notes: '' }],
                       }))
                     }
-                    className="text-indigo-600 hover:text-indigo-700 font-bold flex items-center gap-1 cursor-pointer"
+                    className="text-xs text-emerald-600 hover:text-emerald-700 font-bold flex items-center gap-1 cursor-pointer"
                   >
-                    <PlusCircle className="w-3.5 h-3.5" />
-                    Thêm dòng
+                    <PlusCircle className="w-4 h-4" />
+                    Thêm dòng nguyên liệu
                   </button>
                 </div>
 
                 <div className="space-y-2">
                   {form.ingredients.map((ing, idx) => (
-                    <div key={idx} className="grid grid-cols-12 gap-2 items-center">
+                    <div key={idx} className="grid grid-cols-12 gap-2 items-center text-xs sm:text-sm">
                       <input
                         type="text"
                         placeholder="Tên nguyên liệu"
@@ -942,7 +937,7 @@ export const RecipeManagementTable: React.FC = () => {
                           next[idx] = { ...next[idx], name: e.target.value };
                           setForm({ ...form, ingredients: next });
                         }}
-                        className="col-span-5 px-2.5 py-1.5 rounded-lg border border-slate-300"
+                        className="col-span-5 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50/60 focus:bg-white outline-none"
                       />
                       <input
                         type="number"
@@ -953,7 +948,7 @@ export const RecipeManagementTable: React.FC = () => {
                           next[idx] = { ...next[idx], amount: e.target.value };
                           setForm({ ...form, ingredients: next });
                         }}
-                        className="col-span-2 px-2.5 py-1.5 rounded-lg border border-slate-300"
+                        className="col-span-2 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50/60 focus:bg-white outline-none"
                       />
                       <input
                         type="text"
@@ -964,7 +959,7 @@ export const RecipeManagementTable: React.FC = () => {
                           next[idx] = { ...next[idx], unit: e.target.value };
                           setForm({ ...form, ingredients: next });
                         }}
-                        className="col-span-2 px-2.5 py-1.5 rounded-lg border border-slate-300"
+                        className="col-span-2 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50/60 focus:bg-white outline-none"
                       />
                       <input
                         type="text"
@@ -975,7 +970,7 @@ export const RecipeManagementTable: React.FC = () => {
                           next[idx] = { ...next[idx], notes: e.target.value };
                           setForm({ ...form, ingredients: next });
                         }}
-                        className="col-span-2 px-2.5 py-1.5 rounded-lg border border-slate-300"
+                        className="col-span-2 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50/60 focus:bg-white outline-none"
                       />
                       <button
                         type="button"
@@ -983,9 +978,9 @@ export const RecipeManagementTable: React.FC = () => {
                           if (form.ingredients.length <= 1) return;
                           setForm({ ...form, ingredients: form.ingredients.filter((_, i) => i !== idx) });
                         }}
-                        className="col-span-1 p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg cursor-pointer"
+                        className="col-span-1 p-2 text-rose-500 hover:bg-rose-50 rounded-xl cursor-pointer"
                       >
-                        <Trash2 className="w-3.5 h-3.5 mx-auto" />
+                        <Trash2 className="w-4 h-4 mx-auto" />
                       </button>
                     </div>
                   ))}
@@ -994,32 +989,32 @@ export const RecipeManagementTable: React.FC = () => {
 
               {/* Hướng dẫn nấu */}
               <div>
-                <label className="block font-bold text-slate-700 mb-1">Hướng dẫn chế biến từng bước *</label>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">Hướng dẫn chế biến từng bước *</label>
                 <textarea
                   rows={4}
                   required
                   value={form.cookingInstructions}
                   onChange={(e) => setForm({ ...form, cookingInstructions: e.target.value })}
                   placeholder="Bước 1: Sơ chế...&#10;Bước 2: Chế biến..."
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50/60 focus:bg-white focus:border-emerald-500 outline-none"
                 />
               </div>
 
-              <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+              <div className="flex justify-end gap-2.5 pt-3 border-t border-slate-100">
                 <button
                   type="button"
                   onClick={() => setIsFormOpen(false)}
-                  className="px-4 py-2 rounded-xl border border-slate-200 font-bold text-slate-600 hover:bg-slate-50 cursor-pointer"
+                  className="px-5 py-2.5 rounded-xl border border-slate-200 font-bold text-slate-600 hover:bg-slate-50 cursor-pointer"
                 >
-                  Hủy
+                  Hủy bỏ
                 </button>
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-bold flex items-center gap-1.5 shadow-sm cursor-pointer"
+                  className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-bold flex items-center gap-2 shadow-sm cursor-pointer"
                 >
                   {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-                  {editingId ? 'Lưu Thay Đổi Vào SQL' : 'Lưu Món Mới Vào Kho SQL'}
+                  {editingId ? 'Lưu thay đổi' : 'Lưu món ăn mới'}
                 </button>
               </div>
             </form>
