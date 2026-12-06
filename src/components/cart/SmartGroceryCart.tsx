@@ -600,7 +600,7 @@ export const SmartGroceryCart: React.FC<SmartGroceryCartProps> = ({ onNavigateTo
             onClick={loadGroceryData}
             disabled={isLoading}
             className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors cursor-pointer"
-            title="Đồng bộ lại từ Database SQL Server"
+            title="Làm mới danh sách giá"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin text-emerald-600' : ''}`} />
           </button>

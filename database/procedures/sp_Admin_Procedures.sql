@@ -451,47 +451,61 @@ CREATE PROCEDURE sp_Admin_GetAuditLogs_Paged
     @Search NVARCHAR(100) = NULL,
     @EntityName NVARCHAR(50) = NULL,
     @Action NVARCHAR(50) = NULL,
+    @FromDate DATETIME2 = NULL,
+    @ToDate DATETIME2 = NULL,
     @Page INT = 1,
     @PageSize INT = 15
 AS
 BEGIN
     SET NOCOUNT ON;
 
+    SET @Page = CASE WHEN ISNULL(@Page, 1) < 1 THEN 1 ELSE @Page END;
+    SET @PageSize = CASE WHEN ISNULL(@PageSize, 15) < 1 THEN 15 WHEN @PageSize > 100 THEN 100 ELSE @PageSize END;
+
     DECLARE @Offset INT = (@Page - 1) * @PageSize;
     DECLARE @CleanSearch NVARCHAR(100) = NULL;
     IF @Search IS NOT NULL AND LTRIM(RTRIM(@Search)) <> ''
-        SET @CleanSearch = '%' + LTRIM(RTRIM(@Search)) + '%';
+        SET @CleanSearch = N'%' + LTRIM(RTRIM(@Search)) + N'%';
 
     DECLARE @TotalCount INT;
     SELECT @TotalCount = COUNT(*)
     FROM Audit_Logs l
     LEFT JOIN Users u ON l.UserId = u.UserId
-    WHERE (@CleanSearch IS NULL OR l.Action LIKE @CleanSearch OR l.EntityName LIKE @CleanSearch OR u.FullName LIKE @CleanSearch OR u.Email LIKE @CleanSearch)
+    WHERE (@CleanSearch IS NULL OR l.Action LIKE @CleanSearch OR l.EntityName LIKE @CleanSearch
+           OR l.EntityId LIKE @CleanSearch OR u.FullName LIKE @CleanSearch OR u.Email LIKE @CleanSearch
+           OR l.OldValues LIKE @CleanSearch OR l.NewValues LIKE @CleanSearch OR l.IpAddress LIKE @CleanSearch)
       AND (@EntityName IS NULL OR @EntityName = '' OR @EntityName = 'ALL' OR l.EntityName = @EntityName)
-      AND (@Action IS NULL OR @Action = '' OR @Action = 'ALL' OR l.Action = @Action);
+      AND (@Action IS NULL OR @Action = '' OR @Action = 'ALL' OR l.Action LIKE N'%' + @Action + N'%')
+      AND (@FromDate IS NULL OR l.LoggedAt >= @FromDate)
+      AND (@ToDate IS NULL OR l.LoggedAt < @ToDate);
 
-    SELECT 
+    SELECT
         l.LogId,
         l.UserId,
         ISNULL(u.FullName, N'Hệ thống / Ẩn danh') AS UserFullName,
         ISNULL(u.Email, 'system') AS UserEmail,
+        ISNULL(u.Role, 'System') AS ActorRole,
         l.Action,
         l.EntityName,
         l.EntityId,
         l.OldValues,
         l.NewValues,
-        l.IpAddress,
+        NULLIF(l.IpAddress, '') AS IpAddress,
         l.LoggedAt,
         @TotalCount AS TotalCount,
         @Page AS CurrentPage,
         @PageSize AS PageSize,
-        CEILING(CAST(@TotalCount AS FLOAT) / CAST(CASE WHEN @PageSize = 0 THEN 1 ELSE @PageSize END AS FLOAT)) AS TotalPages
+        CASE WHEN @TotalCount = 0 THEN 0 ELSE CEILING(CAST(@TotalCount AS DECIMAL(18,2)) / @PageSize) END AS TotalPages
     FROM Audit_Logs l
     LEFT JOIN Users u ON l.UserId = u.UserId
-    WHERE (@CleanSearch IS NULL OR l.Action LIKE @CleanSearch OR l.EntityName LIKE @CleanSearch OR u.FullName LIKE @CleanSearch OR u.Email LIKE @CleanSearch)
+    WHERE (@CleanSearch IS NULL OR l.Action LIKE @CleanSearch OR l.EntityName LIKE @CleanSearch
+           OR l.EntityId LIKE @CleanSearch OR u.FullName LIKE @CleanSearch OR u.Email LIKE @CleanSearch
+           OR l.OldValues LIKE @CleanSearch OR l.NewValues LIKE @CleanSearch OR l.IpAddress LIKE @CleanSearch)
       AND (@EntityName IS NULL OR @EntityName = '' OR @EntityName = 'ALL' OR l.EntityName = @EntityName)
-      AND (@Action IS NULL OR @Action = '' OR @Action = 'ALL' OR l.Action = @Action)
-    ORDER BY l.LoggedAt DESC
+      AND (@Action IS NULL OR @Action = '' OR @Action = 'ALL' OR l.Action LIKE N'%' + @Action + N'%')
+      AND (@FromDate IS NULL OR l.LoggedAt >= @FromDate)
+      AND (@ToDate IS NULL OR l.LoggedAt < @ToDate)
+    ORDER BY l.LoggedAt DESC, l.LogId DESC
     OFFSET @Offset ROWS
     FETCH NEXT @PageSize ROWS ONLY;
 END;

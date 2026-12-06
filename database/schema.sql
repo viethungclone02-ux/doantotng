@@ -221,10 +221,16 @@ CREATE TABLE Audit_Logs (
     LoggedAt DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
 );
 
--- =========================================================================================
--- ĐÁNH INDEX TỐI ƯU HÓA TRUY VẤN TÌM KIẾM, SẮP XẾP VÀ BỘ LỌC
--- =========================================================================================
+-- Chỉ mục tối ưu hóa truy vấn tìm kiếm, sắp xếp và bộ lọc
 CREATE NONCLUSTERED INDEX IX_Ingredients_Search ON Ingredients (Category, IsVegetarian, IsDeleted) INCLUDE (IngredientName, AveragePriceVND);
+CREATE NONCLUSTERED INDEX IX_AuditLogs_FilterSort
+    ON Audit_Logs (LoggedAt DESC, LogId DESC)
+    INCLUDE (UserId, Action, EntityName, EntityId, IpAddress);
+CREATE NONCLUSTERED INDEX IX_AuditLogs_EntityActionDate
+    ON Audit_Logs (EntityName, Action, LoggedAt DESC, LogId DESC)
+    INCLUDE (UserId, EntityId, IpAddress);
+
+-- Chỉ mục tối ưu hóa tìm kiếm và sắp xếp các phân hệ khác
 CREATE NONCLUSTERED INDEX IX_Recipes_Search ON Recipes (MealType, IsVegetarian, IsDeleted) INCLUDE (RecipeName, TotalCalories, TotalProteinG, EstimatedCostVND);
 CREATE NONCLUSTERED INDEX IX_Pantry_Expiry ON Virtual_Pantry_Items (UserId, Compartment, IsFinished, ExpiryDate);
 CREATE NONCLUSTERED INDEX IX_MealPlanItems_Date ON Meal_Plan_Items (PlanId, MealDate, MealSession);

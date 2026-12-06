@@ -3,6 +3,7 @@ import { useApp } from '../../context/AppContext';
 import {
   LayoutDashboard,
   UtensilsCrossed,
+  CalendarCheck,
   ShoppingBag,
   Refrigerator,
   Wallet,
@@ -43,6 +44,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
       icon: UtensilsCrossed,
       badge: 'Gym Clean',
       badgeColor: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    },
+    {
+      id: 'shopping-scheduler',
+      label: 'Lên Lịch Đi Chợ',
+      icon: CalendarCheck,
+      badge: 'Mới',
+      badgeColor: 'bg-teal-50 text-teal-700 border-teal-200',
     },
     {
       id: 'price-compare',
@@ -102,10 +110,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
         />
       )}
 
-      <aside className={`fixed top-0 left-0 bottom-0 w-[260px] bg-white border-r border-slate-200/80 z-50 flex flex-col justify-between select-none shadow-xl lg:shadow-sm transform transition-transform duration-300 ease-in-out ${isOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
+      <aside className={`fixed top-0 left-0 bottom-0 w-[280px] bg-white border-r border-slate-200/80 z-50 flex flex-col select-none shadow-xl lg:shadow-sm transform transition-transform duration-300 ease-in-out ${isOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
         }`}>
         {/* Brand Logo Header */}
-        <div>
+        <div className="shrink-0">
           <div className="h-16 px-5 border-b border-slate-100 flex items-center justify-between">
             <div className="flex items-center gap-2.5">
               <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-emerald-600 flex items-center justify-center text-white shadow-md shadow-emerald-500/20">
@@ -144,66 +152,77 @@ export const Sidebar: React.FC<SidebarProps> = ({
               ></div>
             </div>
           </div>
+        </div>
 
-          {/* Main Navigation */}
-          <nav className="px-3 space-y-1">
-            <p className="px-3 pt-2 pb-1 text-[11px] font-semibold tracking-wider uppercase text-slate-500">
-              Menu Quản Lý
-            </p>
-            {navigationItems.map((item) => {
-              const Icon = item.icon;
-              const isActive = activeTab === item.id;
+        {/* Main Navigation (giữ nguyên kích thước rộng rãi như giao diện gốc, cuộn mượt độc lập không đẩy mất Footer) */}
+        <nav className="flex-1 min-h-0 overflow-y-auto px-3 pb-2 space-y-1">
+          <p className="px-3 pt-2 pb-1 text-[11px] font-semibold tracking-wider uppercase text-slate-500">
+            Menu Quản Lý
+          </p>
+          {navigationItems.map((item) => {
+            const Icon = item.icon;
+            const isActive = activeTab === item.id;
 
-              if (item.isAiSpecial) {
-                return (
-                  <button
-                    key={item.id}
-                    onClick={() => handleNavClick(item.id)}
-                    className={`w-full group relative flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all ${isActive
-                      ? 'bg-gradient-to-r from-indigo-500 to-violet-600 text-white shadow-md shadow-indigo-500/25'
-                      : 'text-slate-700 hover:bg-violet-50/70 hover:text-indigo-600'
-                      }`}
-                  >
-                    <div className="flex items-center gap-3">
-                      <Icon className={`w-4 h-4 ${isActive ? 'text-white' : 'text-indigo-500 group-hover:scale-110 transition-transform'}`} />
-                      <span className="font-semibold">{item.label}</span>
-                    </div>
-                    {item.badge && (
-                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${isActive ? 'bg-white/20 text-white border-white/30' : item.badgeColor
-                        }`}>
-                        {item.badge}
-                      </span>
-                    )}
-                  </button>
-                );
-              }
-
+            if (item.isAiSpecial) {
               return (
                 <button
                   key={item.id}
                   onClick={() => handleNavClick(item.id)}
-                  className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors ${isActive
-                    ? 'bg-emerald-50 text-emerald-700 font-semibold'
-                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                  className={`w-full group relative flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all cursor-pointer ${isActive
+                    ? 'bg-gradient-to-r from-indigo-500 to-violet-600 text-white shadow-md shadow-indigo-500/25'
+                    : 'text-slate-700 hover:bg-violet-50/70 hover:text-indigo-600'
                     }`}
                 >
-                  <div className="flex items-center gap-3">
-                    <Icon className={`w-4 h-4 ${isActive ? 'text-emerald-600' : 'text-slate-500'}`} />
-                    <span>{item.label}</span>
+                  <div className="flex items-center gap-3 text-left">
+                    <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-white' : 'text-indigo-500 group-hover:scale-110 transition-transform'}`} />
+                    <span className="font-semibold">{item.label}</span>
                   </div>
                   {item.badge && (
-                    <span className={`text-[10px] font-medium px-2 py-0.5 rounded-md border ${item.badgeColor}`}>
+                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border shrink-0 whitespace-nowrap ${isActive ? 'bg-white/20 text-white border-white/30' : item.badgeColor
+                      }`}>
                       {item.badge}
                     </span>
                   )}
                 </button>
               );
-            })}
-          </nav>
-        </div>
+            }
 
-        {/* Footer / Account & Nút Đăng xuất */}
-        <div className="p-3 border-t border-slate-100 space-y-2">
+            return (
+              <button
+                key={item.id}
+                onClick={() => handleNavClick(item.id)}
+                className={`w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors cursor-pointer ${isActive
+                  ? 'bg-emerald-50 text-emerald-700 font-semibold'
+                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                  }`}
+              >
+                <div className="flex items-center gap-3 text-left">
+                  <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-emerald-600' : 'text-slate-500'}`} />
+                  <span>{item.label}</span>
+                </div>
+                {item.badge && (
+                  <span className={`text-[10px] font-medium px-2 py-0.5 rounded-md border shrink-0 whitespace-nowrap ${item.badgeColor}`}>
+                    {item.badge}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* Footer cố định đáy Sidebar: Logo LHU + Tài khoản + Nút Đăng xuất luôn hiển thị 100% */}
+        <div className="shrink-0 p-3 border-t border-slate-100 bg-white space-y-2">
+          <div className="px-2.5 py-1.5 rounded-xl bg-white border border-slate-200/80 flex items-center gap-2">
+            <img
+              src="/images/lhu-logo.png"
+              alt="Trường Đại học Lạc Hồng"
+              className="h-5 w-auto object-contain shrink-0"
+            />
+            <span className="text-[10px] font-semibold text-slate-500 leading-tight truncate">
+              Đồ án TN • Khoa CNTT - LHU
+            </span>
+          </div>
+
           {currentUser?.role === 'Admin' && (
             <button
               type="button"

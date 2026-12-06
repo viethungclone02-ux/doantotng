@@ -495,22 +495,11 @@ export const VirtualPantry: React.FC = () => {
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              {isLiveBackend ? (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
-                  <Database className="w-3 h-3 text-emerald-600" />
-                  Live SQL Server (sp_Get_Pantry_Items)
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-medium bg-amber-100 text-amber-800 border border-amber-300">
-                  Bộ nhớ đệm an toàn
-                </span>
-              )}
-
               <button
                 onClick={loadPantryFromBackend}
                 disabled={isLoading}
                 className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors cursor-pointer"
-                title="Đồng bộ lại từ Database SQL Server"
+                title="Làm mới dữ liệu tủ lạnh"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin text-emerald-600' : ''}`} />
               </button>

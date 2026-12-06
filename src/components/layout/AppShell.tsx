@@ -75,7 +75,7 @@ export const AppShell: React.FC<AppShellProps> = ({
       />
 
       {/* Khu vực nội dung chính - Responsive cho tất cả kích thước màn hình */}
-      <main className="pl-0 lg:pl-[260px] pt-16 pb-24 md:pb-8 min-h-screen transition-all duration-300">
+      <main className="pl-0 lg:pl-[280px] pt-16 pb-24 md:pb-8 min-h-screen transition-all duration-300">
         <div className="p-3 sm:p-5 lg:p-8 max-w-7xl mx-auto space-y-6">
           {children}
         </div>

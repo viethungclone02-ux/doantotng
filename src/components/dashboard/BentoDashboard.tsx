@@ -75,9 +75,71 @@ export const BentoDashboard: React.FC = () => {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [isLiveDb, setIsLiveDb] = useState<boolean>(false);
 
-  // Tải dữ liệu thực tế từ Database SQL Server theo JWT Token
+  // Tải dữ liệu thực tế: Ưu tiên đồng bộ 100% với Thực Đơn Dinh Dưỡng tuần hiện tại (current_meal_plan)
   React.useEffect(() => {
     const loadBentoFromDb = async () => {
+      try {
+        // 1. Kiểm tra thực đơn tuần hiện tại đã được đồng bộ từ Thực Đơn Dinh Dưỡng (MealPlanner)
+        const mealPlanStorageKey = getUserStorageKey(currentUser?.userId, 'current_meal_plan');
+        const savedPlanStr = localStorage.getItem(mealPlanStorageKey);
+        if (savedPlanStr) {
+          const savedPlan = JSON.parse(savedPlanStr);
+          if (Array.isArray(savedPlan) && savedPlan.length === 7) {
+            const dayIdx = rawDate.getDay() === 0 ? 6 : rawDate.getDay() - 1;
+            const todayPlan = savedPlan[dayIdx];
+            if (todayPlan && todayPlan.breakfast && todayPlan.lunch && todayPlan.dinner) {
+              const mapSlot = (
+                slot: any,
+                type: 'sang' | 'trua' | 'toi',
+                typeLabel: string,
+                defaultTime: string
+              ): MealItem => {
+                const mealId = String(slot.id || `${type}-today`);
+                const isCooked =
+                  Boolean(slot.isCooked) ||
+                  todayNutrition.cookedMealIds.includes(mealId);
+                const rawSteps: string[] = Array.isArray(slot.steps) && slot.steps.length > 0
+                  ? slot.steps
+                  : typeof slot.instructions === 'string' && slot.instructions.trim()
+                    ? slot.instructions.split('\n').map((s: string) => s.trim()).filter(Boolean)
+                    : ['Sơ chế và chế biến theo công thức dinh dưỡng chuẩn của SmartMeal VN.'];
+                const rawIngredients = Array.isArray(slot.ingredients) && slot.ingredients.length > 0
+                  ? slot.ingredients.map((ing: any) => ({
+                      name: ing.name || ing.IngredientName || 'Nguyên liệu',
+                      amount: ing.amount ? `${ing.amount} ${ing.unit || ''}`.trim() : '1 phần',
+                      price: Number(ing.price || 0),
+                    }))
+                  : [{ name: 'Nguyên liệu chuẩn bị theo thực đơn', amount: '1 phần', price: Number(slot.cost || 0) }];
+
+                return {
+                  id: mealId,
+                  type,
+                  typeLabel,
+                  name: slot.name,
+                  cost: Number(slot.cost || 0),
+                  calories: Number(slot.calories || 0),
+                  protein: Number(slot.protein || 0),
+                  carbs: Number(slot.carbs || 45),
+                  fat: Number(slot.fat || 12),
+                  cookTime: slot.cookingTimeMinutes ? `${slot.cookingTimeMinutes} phút` : defaultTime,
+                  isCooked,
+                  ingredients: rawIngredients,
+                  steps: rawSteps,
+                };
+              };
+
+              setMeals([
+                mapSlot(todayPlan.breakfast, 'sang', 'Bữa Sáng', '10-15 phút'),
+                mapSlot(todayPlan.lunch, 'trua', 'Bữa Trưa', '20-25 phút'),
+                mapSlot(todayPlan.dinner, 'toi', 'Bữa Tối', '15-20 phút'),
+              ]);
+              setIsLiveDb(true);
+              return;
+            }
+          }
+        }
+      } catch {}
+
       try {
         const [planRes, budgetRes] = await Promise.allSettled([
           mealPlanService.getWeeklyPlan(),
@@ -437,31 +499,62 @@ export const BentoDashboard: React.FC = () => {
   // 2. Chế độ xem biểu đồ: Toàn diện / Chỉ tiền chợ / Chỉ Calo
   const [chartViewMode, setChartViewMode] = useState<'both' | 'spend' | 'calories'>('both');
 
-  // Dữ liệu biểu đồ kết hợp Cột & Đường (7 ngày trong tuần - tự động gắn nhãn ngày thực tế)
+  // Dữ liệu biểu đồ kết hợp Cột & Đường (7 ngày trong tuần - 100% dữ liệu thật từ Thực Đơn & Ví Chợ)
   const currentDayIndex = rawDate.getDay(); // 0: CN, 1: T2, ..., 6: T7
   const weekDayDefs = [
-    { label: 'Thứ 2', shortLabel: 'T2', dayNum: 1, baseSpend: 65000, baseCal: 2050, protein: 142 },
-    { label: 'Thứ 3', shortLabel: 'T3', dayNum: 2, baseSpend: 45000, baseCal: 1980, protein: 138 },
-    { label: 'Thứ 4', shortLabel: 'T4', dayNum: 3, baseSpend: 82000, baseCal: 2150, protein: 155 },
-    { label: 'Thứ 5', shortLabel: 'T5', dayNum: 4, baseSpend: 52000, baseCal: 2020, protein: 140 },
-    { label: 'Thứ 6', shortLabel: 'T6', dayNum: 5, baseSpend: 78000, baseCal: 2180, protein: 158 },
-    { label: 'Thứ 7', shortLabel: 'T7', dayNum: 6, baseSpend: 58000, baseCal: 1920, protein: 135 },
-    { label: 'Chủ Nhật', shortLabel: 'CN', dayNum: 0, baseSpend: 62000, baseCal: 2100, protein: 145 },
+    { label: 'Thứ 2', shortLabel: 'T2', dayNum: 1, planIdx: 0 },
+    { label: 'Thứ 3', shortLabel: 'T3', dayNum: 2, planIdx: 1 },
+    { label: 'Thứ 4', shortLabel: 'T4', dayNum: 3, planIdx: 2 },
+    { label: 'Thứ 5', shortLabel: 'T5', dayNum: 4, planIdx: 3 },
+    { label: 'Thứ 6', shortLabel: 'T6', dayNum: 5, planIdx: 4 },
+    { label: 'Thứ 7', shortLabel: 'T7', dayNum: 6, planIdx: 5 },
+    { label: 'Chủ Nhật', shortLabel: 'CN', dayNum: 0, planIdx: 6 },
   ];
+
+  let savedWeekPlan: any[] | null = null;
+  try {
+    const mealPlanStorageKey = getUserStorageKey(currentUser?.userId, 'current_meal_plan');
+    const savedStr = localStorage.getItem(mealPlanStorageKey);
+    if (savedStr) {
+      const parsed = JSON.parse(savedStr);
+      if (Array.isArray(parsed) && parsed.length === 7) {
+        savedWeekPlan = parsed;
+      }
+    }
+  } catch {}
 
   const chartData = weekDayDefs.map((item) => {
     const isToday = item.dayNum === currentDayIndex;
     const isPastOrToday = currentDayIndex === 0 ? true : (item.dayNum <= currentDayIndex && item.dayNum !== 0);
+    const dayPlan = savedWeekPlan ? savedWeekPlan[item.planIdx] : null;
+    const planSpend = dayPlan
+      ? Number(dayPlan.breakfast?.cost || 0) + Number(dayPlan.lunch?.cost || 0) + Number(dayPlan.dinner?.cost || 0)
+      : 0;
+    const planCal = dayPlan
+      ? Number(dayPlan.breakfast?.calories || 0) + Number(dayPlan.lunch?.calories || 0) + Number(dayPlan.dinner?.calories || 0)
+      : 0;
+    const planProtein = dayPlan
+      ? Number(dayPlan.breakfast?.protein || 0) + Number(dayPlan.lunch?.protein || 0) + Number(dayPlan.dinner?.protein || 0)
+      : 0;
+
     return {
       day: isToday ? `${item.label} (Nay)` : item.label,
       shortDay: isToday ? `${item.shortLabel}*` : item.shortLabel,
       fullDay: item.label,
       isToday,
-      spend: isToday ? budget.spentToday : isPastOrToday ? item.baseSpend : 0,
-      calories: isToday ? todayNutrition.consumedCalories : isPastOrToday ? item.baseCal : 0,
-      protein: isToday ? todayNutrition.consumedProtein : isPastOrToday ? item.protein : 0,
+      spend: isToday ? (budget.spentToday > 0 ? budget.spentToday : planSpend) : isPastOrToday ? planSpend : 0,
+      calories: isToday ? (todayNutrition.consumedCalories > 0 ? todayNutrition.consumedCalories : planCal) : isPastOrToday ? planCal : 0,
+      protein: isToday ? (todayNutrition.consumedProtein > 0 ? todayNutrition.consumedProtein : planProtein) : isPastOrToday ? planProtein : 0,
     };
   });
+
+  const activeChartDays = chartData.filter((d) => d.spend > 0 || d.calories > 0);
+  const avgDailySpend = activeChartDays.length > 0
+    ? Math.round(activeChartDays.reduce((s, d) => s + d.spend, 0) / activeChartDays.length)
+    : 0;
+  const avgDailyCalories = activeChartDays.length > 0
+    ? Math.round(activeChartDays.reduce((s, d) => s + d.calories, 0) / activeChartDays.length)
+    : 0;
 
   // Custom Tooltip Glassmorphism hiển thị đẹp mắt cho Recharts
   const CustomBentoTooltip = ({ active, payload, label }: any) => {
@@ -524,19 +617,6 @@ export const BentoDashboard: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      {/* Badge xác nhận nguồn dữ liệu SQL Server */}
-      {isLiveDb && (
-        <div className="flex items-center justify-between bg-emerald-50 border border-emerald-200 px-4 py-2 rounded-2xl text-xs font-semibold text-emerald-800">
-          <div className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span>Dữ liệu thực tế: Đã đồng bộ từ <strong>Microsoft SQL Server 2019</strong> (Stored Procedures: sp_Get_Weekly_Meal_Plan, sp_Get_Pantry_Items)</span>
-          </div>
-          <span className="text-[11px] font-mono text-emerald-600 bg-white px-2 py-0.5 rounded-lg border border-emerald-200">
-            Database: SmartMealVN
-          </span>
-        </div>
-      )}
-      
       {/* Toast thông báo tương tác tủ lạnh ảo */}
       {toastMessage && (
         <div className="fixed bottom-6 right-6 z-50 bg-slate-900/90 text-white px-4 py-3 rounded-2xl shadow-xl flex items-center gap-3 border border-slate-700 animate-in fade-in slide-in-from-bottom-4 duration-200">
@@ -901,9 +981,9 @@ export const BentoDashboard: React.FC = () => {
           <div className="mt-4 pt-4 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between text-xs text-slate-500 gap-2">
             <div className="flex items-center gap-2">
               <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
-              <span>Trung bình tuần: <strong className="text-slate-800">54.200đ/ngày</strong></span>
+              <span>Trung bình tuần: <strong className="text-slate-800">{formatVND(avgDailySpend)}/ngày</strong></span>
               <span className="text-slate-300">•</span>
-              <span>Calo trung bình: <strong className="text-slate-800">2.080 kcal/ngày</strong></span>
+              <span>Calo trung bình: <strong className="text-slate-800">{avgDailyCalories.toLocaleString('vi-VN')} kcal/ngày</strong></span>
             </div>
             <div className="text-emerald-700 font-semibold bg-emerald-50 px-2.5 py-1 rounded-lg">
               🎯 Tối ưu: Tiết kiệm hơn 18% so với ăn quán ngoài

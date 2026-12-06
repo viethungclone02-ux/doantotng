@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   adminService,
   AuditLogItem,
@@ -28,38 +28,64 @@ export const AuditLogTable: React.FC = () => {
   const [search, setSearch] = useState('');
   const [selectedEntity, setSelectedEntity] = useState('ALL');
   const [selectedAction, setSelectedAction] = useState('ALL');
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(15);
   const [totalCount, setTotalCount] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
 
+  const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const requestIdRef = useRef(0);
+
   // Modal Chi Tiết Log
   const [selectedLog, setSelectedLog] = useState<AuditLogItem | null>(null);
 
   const loadData = async () => {
+    const requestId = ++requestIdRef.current;
     setIsLoading(true);
     try {
       const res = await adminService.getAuditLogs({
         search: search.trim() || undefined,
         entityName: selectedEntity !== 'ALL' ? selectedEntity : undefined,
         action: selectedAction !== 'ALL' ? selectedAction : undefined,
+        fromDate: fromDate || undefined,
+        toDate: toDate || undefined,
         page: currentPage,
         pageSize,
       });
 
+      if (requestId !== requestIdRef.current) return;
       setLogs(res.data || []);
       setTotalCount(res.pagination?.totalCount || 0);
-      setTotalPages(res.pagination?.totalPages || 1);
+      setTotalPages(Math.max(1, res.pagination?.totalPages || 1));
     } catch (err) {
-      console.error(err);
+      if (requestId === requestIdRef.current) console.error(err);
     } finally {
-      setIsLoading(false);
+      if (requestId === requestIdRef.current) setIsLoading(false);
     }
   };
 
   useEffect(() => {
-    loadData();
-  }, [search, selectedEntity, selectedAction, currentPage, pageSize]);
+    if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
+    searchDebounceRef.current = setTimeout(() => {
+      loadData();
+    }, search.trim() ? 350 : 0);
+    return () => {
+      if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
+    };
+  }, [search, selectedEntity, selectedAction, fromDate, toDate, currentPage, pageSize]);
+
+  const formatAuditDate = (value?: string) => {
+    if (!value) return '—';
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return 'Không xác định';
+    return new Intl.DateTimeFormat('vi-VN', {
+      timeZone: 'Asia/Ho_Chi_Minh',
+      dateStyle: 'short',
+      timeStyle: 'medium',
+    }).format(date);
+  };
 
   const getActionBadgeColor = (action: string) => {
     if (action.includes('SUCCESS') || action.includes('CREATE')) {
@@ -108,7 +134,7 @@ export const AuditLogTable: React.FC = () => {
 
       {/* 2. Thanh Tìm Kiếm & Bộ Lọc 4 Tiêu Chí */}
       <div className="bg-white p-4 rounded-3xl border border-slate-200/80 shadow-xs space-y-3">
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
           {/* Tìm kiếm */}
           <div className="relative">
             <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -168,6 +194,55 @@ export const AuditLogTable: React.FC = () => {
               <option value="RESET_PASSWORD">🔑 RESET_PASSWORD (Đặt lại mật khẩu)</option>
             </select>
           </div>
+
+          {/* Lọc theo thời gian */}
+          <label>
+            <span className="sr-only">Từ ngày</span>
+            <input
+              type="date"
+              value={fromDate}
+              max={toDate || undefined}
+              onChange={(e) => {
+                setFromDate(e.target.value);
+                setCurrentPage(1);
+              }}
+              title="Từ ngày (giờ Việt Nam)"
+              className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 outline-hidden"
+            />
+          </label>
+          <label>
+            <span className="sr-only">Đến ngày</span>
+            <input
+              type="date"
+              value={toDate}
+              min={fromDate || undefined}
+              onChange={(e) => {
+                setToDate(e.target.value);
+                setCurrentPage(1);
+              }}
+              title="Đến ngày (giờ Việt Nam)"
+              className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 outline-hidden"
+            />
+          </label>
+        </div>
+        <div className="flex items-center justify-between gap-3 text-[11px] text-slate-500">
+          <span>Lọc theo ngày sử dụng múi giờ Việt Nam (UTC+7).</span>
+          {(search || selectedEntity !== 'ALL' || selectedAction !== 'ALL' || fromDate || toDate) && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearch('');
+                setSelectedEntity('ALL');
+                setSelectedAction('ALL');
+                setFromDate('');
+                setToDate('');
+                setCurrentPage(1);
+              }}
+              className="font-bold text-emerald-700 hover:text-emerald-900"
+            >
+              Xóa bộ lọc
+            </button>
+          )}
         </div>
       </div>
 
@@ -207,7 +282,7 @@ export const AuditLogTable: React.FC = () => {
                       <div className="font-mono font-bold text-slate-800">#{log.LogId}</div>
                       <div className="text-[10px] text-slate-400 flex items-center gap-1">
                         <Clock className="w-3 h-3" />
-                        {new Date(log.LoggedAt).toLocaleString('vi-VN')}
+                        {formatAuditDate(log.LoggedAt)}
                       </div>
                     </td>
 
@@ -304,7 +379,7 @@ export const AuditLogTable: React.FC = () => {
 
             <div className="space-y-3 text-xs">
               <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1">
-                <p>• Thời gian: <strong>{new Date(selectedLog.LoggedAt).toLocaleString('vi-VN')}</strong></p>
+                <p>• Thời gian: <strong>{formatAuditDate(selectedLog.LoggedAt)}</strong></p>
                 <p>• Người thao tác: <strong>{selectedLog.UserFullName}</strong> ({selectedLog.UserEmail})</p>
                 <p>• Hành vi: <span className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold border ${getActionBadgeColor(selectedLog.Action)}`}>{selectedLog.Action}</span></p>
                 <p>• Thực thể: <strong>{selectedLog.EntityName}</strong> {selectedLog.EntityId ? `(#${selectedLog.EntityId})` : ''}</p>

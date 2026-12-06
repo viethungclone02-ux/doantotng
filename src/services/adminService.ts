@@ -485,6 +485,8 @@ export const adminService = {
     search?: string;
     entityName?: string;
     action?: string;
+    fromDate?: string;
+    toDate?: string;
     page?: number;
     pageSize?: number;
   }): Promise<PagedResponse<AuditLogItem>> {
@@ -492,8 +494,10 @@ export const adminService = {
     if (params.search) query.append('search', params.search);
     if (params.entityName && params.entityName !== 'ALL') query.append('entityName', params.entityName);
     if (params.action && params.action !== 'ALL') query.append('action', params.action);
-    if (params.page) query.append('page', String(params.page));
-    if (params.pageSize) query.append('pageSize', String(params.pageSize));
+    if (params.fromDate) query.append('fromDate', params.fromDate);
+    if (params.toDate) query.append('toDate', params.toDate);
+    if (params.page !== undefined) query.append('page', String(params.page));
+    if (params.pageSize !== undefined) query.append('pageSize', String(params.pageSize));
 
     try {
       return await fetchApi<PagedResponse<AuditLogItem>>(`/admin/audit-logs?${query.toString()}`);
@@ -501,7 +505,7 @@ export const adminService = {
       return {
         success: true,
         data: [],
-        pagination: { totalCount: 0, currentPage: 1, pageSize: 15, totalPages: 0 },
+        pagination: { totalCount: 0, currentPage: 1, pageSize: params.pageSize || 15, totalPages: 0 },
       };
     }
   },

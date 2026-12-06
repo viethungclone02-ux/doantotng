@@ -550,7 +550,7 @@ export const AllergyAndPreferenceSelector: React.FC<AllergyAndPreferenceSelector
                   )}
                   {item.ingredientId && (
                     <span className="text-[9px] bg-white text-rose-700 px-1 py-0.2 rounded font-semibold border border-rose-200">
-                      Nguyên liệu DB
+                      Đã khóa an toàn
                     </span>
                   )}
                   <button
@@ -741,7 +741,7 @@ export const AllergyAndPreferenceSelector: React.FC<AllergyAndPreferenceSelector
             {isSaving ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin" />
-                <span>Đang lưu vào SQL Server...</span>
+                <span>Đang lưu thiết lập...</span>
               </>
             ) : (
               <>

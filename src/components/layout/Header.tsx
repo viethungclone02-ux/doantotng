@@ -12,6 +12,7 @@ import {
   X,
   HeartPulse,
   Sun,
+  Moon,
   ChevronDown,
   CheckCircle2,
   Refrigerator,
@@ -38,6 +39,22 @@ export const Header: React.FC<HeaderProps> = ({
   onToggleMobileMenu
 }) => {
   const { pantrySummary, currentUser, userProfile } = useApp();
+
+  // Chế độ Sáng / Tối (Dark / Light Mode)
+  const [isDarkMode, setIsDarkMode] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('smartmeal_theme') === 'dark';
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', isDarkMode);
+    try {
+      localStorage.setItem('smartmeal_theme', isDarkMode ? 'dark' : 'light');
+    } catch {}
+  }, [isDarkMode]);
 
   // Modal Lịch Vạn Niên & Nhịp Sinh Học
   const [isCalendarModalOpen, setIsCalendarModalOpen] = useState(false);
@@ -197,9 +214,9 @@ export const Header: React.FC<HeaderProps> = ({
 
   return (
     <>
-      <header className="fixed top-0 left-0 lg:left-[260px] right-0 h-16 bg-white/95 backdrop-blur-md border-b border-slate-200/80 z-30 px-2.5 sm:px-6 flex items-center justify-between shadow-xs">
+      <header className="fixed top-0 left-0 lg:left-[280px] right-0 h-16 bg-white/95 backdrop-blur-md border-b border-slate-200/80 z-30 px-2.5 sm:px-5 flex items-center justify-between gap-2 shadow-xs">
         {/* Cụm 1: Lịch Dương/Âm & Đồng Hồ Thời Gian Thực */}
-        <div className="flex items-center gap-1.5 sm:gap-4 overflow-hidden">
+        <div className="flex items-center gap-1.5 sm:gap-3 min-w-0 flex-1 overflow-hidden">
           {/* Nút mở Menu trên Mobile / Tablet */}
           <button
             onClick={onToggleMobileMenu}
@@ -210,60 +227,61 @@ export const Header: React.FC<HeaderProps> = ({
             <Menu className="w-5 h-5" />
           </button>
 
-          {/* Lịch Dương - Âm & Đồng Hồ Thực (Có thể click mở Modal chi tiết) */}
+          {/* Lịch Dương - Âm & Đồng Hồ Thực (Gọn trên 1 hàng, không tràn xuống dưới) */}
           <button
             onClick={() => setIsCalendarModalOpen(true)}
-            className="flex items-center gap-1.5 sm:gap-3 p-1 sm:p-1.5 rounded-xl hover:bg-slate-100/80 transition-all text-left cursor-pointer group"
+            className="flex items-center gap-2 sm:gap-2.5 px-2 py-1 rounded-xl hover:bg-slate-100/80 transition-all text-left cursor-pointer group min-w-0 shrink-0 max-w-full"
             title="Nhấn để xem Lịch Vạn Niên & Nhịp Sinh Học Dinh Dưỡng"
           >
-            <div className="hidden sm:flex w-9 h-9 rounded-xl bg-emerald-50 border border-emerald-100 items-center justify-center text-emerald-600 shrink-0 group-hover:scale-105 transition-transform">
+            <div className="hidden sm:flex w-8 h-8 rounded-xl bg-emerald-50 border border-emerald-100 items-center justify-center text-emerald-600 shrink-0 group-hover:scale-105 transition-transform">
               <Calendar className="w-4 h-4" />
             </div>
 
-            <div>
-              <div className="flex items-center gap-1.5 sm:gap-2">
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5 whitespace-nowrap">
                 {/* Giờ thời gian thực */}
-                <span className="inline-flex items-center gap-1 font-mono text-[11px] sm:text-xs font-black text-emerald-800 bg-emerald-100/70 px-1.5 sm:px-2 py-0.5 rounded-md border border-emerald-200/60 shadow-2xs">
-                  <Clock className="w-3 h-3 text-emerald-600 animate-spin" style={{ animationDuration: '60s' }} />
+                <span className="inline-flex items-center gap-1 font-mono text-[11px] sm:text-xs font-black text-emerald-800 bg-emerald-100/70 px-1.5 sm:px-2 py-0.5 rounded-md border border-emerald-200/60 shrink-0">
+                  <Clock className="w-3 h-3 text-emerald-600 animate-spin shrink-0" style={{ animationDuration: '60s' }} />
                   {timeStr}
                 </span>
 
-                {/* Ngày Dương lịch: Rút gọn trên mobile */}
-                <span className="text-xs font-bold text-slate-800 hidden sm:inline">
+                {/* Ngày Dương lịch */}
+                <span className="text-xs font-bold text-slate-800 hidden sm:inline whitespace-nowrap">
                   {solarDateStr}
                 </span>
-                <span className="text-[11px] font-bold text-slate-800 sm:hidden">
+                <span className="text-[11px] font-bold text-slate-800 sm:hidden whitespace-nowrap">
                   {shortDayOfWeek}, {shortDateStr}
                 </span>
 
-                <span className="hidden md:inline w-1 h-1 rounded-full bg-slate-300"></span>
-
                 {/* Ngày Âm lịch tự động chuyển đổi */}
-                <span className="hidden md:inline text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200/60">
-                  Tức {lunar.lunarDateStr}
+                <span className="hidden md:inline text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200/60 whitespace-nowrap shrink-0">
+                  {lunar.lunarDateStr}
                 </span>
 
                 {/* Huy hiệu đặc biệt nếu là ngày Mùng 1 hoặc Rằm ăn chay */}
                 {lunar.isVegetarianDay && (
-                  <span className="text-[10px] font-bold text-amber-800 bg-amber-100 px-1.5 sm:px-2 py-0.5 rounded-full border border-amber-300 animate-bounce">
-                    🌱 {lunar.vegetarianReason}
+                  <span className="hidden xl:inline text-[10px] font-bold text-amber-800 bg-amber-100 px-2 py-0.5 rounded-full border border-amber-300 whitespace-nowrap shrink-0">
+                    🌱 Ngày Chay
                   </span>
                 )}
 
-                <ChevronDown className="w-3 h-3 text-slate-400 group-hover:text-emerald-600 transition-colors hidden sm:inline" />
+                <ChevronDown className="w-3 h-3 text-slate-400 group-hover:text-emerald-600 transition-colors hidden sm:inline shrink-0" />
               </div>
 
-              <p className="hidden lg:block text-[11px] text-slate-500 mt-0.5">
+              <p className="hidden lg:block text-[11px] text-slate-500 mt-0.5 truncate max-w-[320px] xl:max-w-[380px]">
                 {lunar.canChiYear} • Tiết {lunar.solarTerm} • {lunar.circadianTip.timeSlotName} ({lunar.circadianTip.organ})
               </p>
             </div>
           </button>
 
-          {/* Nhãn cảnh báo nhanh: Đang bật lọc dị ứng */}
+          {/* Nhãn cảnh báo nhanh: Đang bật lọc dị ứng (tự cắt gọn nếu dài để không ép vỡ đồng hồ) */}
           {activeAllergies && activeAllergies.length > 0 && (
-            <div className="hidden lg:flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-50 border border-rose-200/80 text-rose-700 text-xs font-semibold shadow-2xs">
-              <ShieldAlert className="w-3.5 h-3.5 text-rose-500 animate-pulse" />
-              <span>Đang lọc dị ứng: {activeAllergies.join(', ')}</span>
+            <div
+              className="hidden xl:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-rose-50 border border-rose-200/80 text-rose-700 text-[11px] font-semibold min-w-0 max-w-[210px] 2xl:max-w-[280px]"
+              title={`Đang lọc dị ứng: ${activeAllergies.join(', ')}`}
+            >
+              <ShieldAlert className="w-3.5 h-3.5 text-rose-500 shrink-0" />
+              <span className="truncate">Lọc dị ứng: {activeAllergies.join(', ')}</span>
             </div>
           )}
         </div>
@@ -320,6 +338,16 @@ export const Header: React.FC<HeaderProps> = ({
             <Sparkles className="w-3.5 h-3.5 text-indigo-100 animate-pulse" />
             <span className="hidden sm:inline">Hỏi AI</span>
             <span className="text-[10px] opacity-80 bg-white/20 px-1.5 py-0.5 rounded ml-0.5 hidden md:inline">Ctrl+K</span>
+          </button>
+
+          {/* Nút chuyển Chế độ Sáng / Tối */}
+          <button
+            type="button"
+            onClick={() => setIsDarkMode((prev) => !prev)}
+            className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl border border-slate-200 flex items-center justify-center text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
+            title={isDarkMode ? 'Chuyển sang Chế độ Sáng' : 'Chuyển sang Chế độ Tối'}
+          >
+            {isDarkMode ? <Sun className="w-4 h-4 text-amber-500" /> : <Moon className="w-4 h-4" />}
           </button>
 
           {/* Nút chuông thông báo (Kết nối trực tiếp với Admin & Cảnh báo cá nhân) */}

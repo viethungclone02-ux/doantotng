@@ -22,6 +22,7 @@ import { UserManagementTable } from './components/admin/UserManagementTable';
 import { AuditLogTable } from './components/admin/AuditLogTable';
 import { SystemNotificationAndConfigManager } from './components/admin/SystemNotificationAndConfigManager';
 import { LandingPage } from './components/landing/LandingPage';
+import { ShoppingScheduler } from './components/grocery/ShoppingScheduler';
 import { Sparkles, CheckCircle2, ChevronRight, Lock, ArrowLeft } from 'lucide-react';
 
 export type AppTabType =
@@ -36,6 +37,7 @@ export type AppTabType =
   | 'budget-history'
   | 'virtual-pantry'
   | 'smart-cart'
+  | 'shopping-scheduler'
   | 'recipe-detail'
   | 'meal-planner'
   | 'bento-dashboard'
@@ -56,6 +58,7 @@ const VALID_TABS: AppTabType[] = [
   'budget-history',
   'virtual-pantry',
   'smart-cart',
+  'shopping-scheduler',
   'recipe-detail',
   'meal-planner',
   'bento-dashboard',
@@ -408,6 +411,11 @@ const AppContent: React.FC = () => {
 
         {/* 3. Giao diện 5: Giỏ hàng đi chợ */}
         {activeTab === 'smart-cart' && <SmartGroceryCart onNavigateToTab={(tab) => setActiveTab(tab as AppTabType)} />}
+
+        {/* 3B. Phân hệ mới: Lên Lịch Đi Chợ Chủ Động (3 Bước + Xuất PDF + Lịch sử) */}
+        {activeTab === 'shopping-scheduler' && (
+          <ShoppingScheduler onNavigateToTab={(tab) => handleSelectTab(tab)} />
+        )}
 
         {/* 4. Giao diện 4: Chi tiết công thức nấu ăn */}
         {activeTab === 'recipe-detail' && <RecipeDetailView />}

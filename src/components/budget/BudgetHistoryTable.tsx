@@ -295,13 +295,6 @@ export const BudgetHistoryTable: React.FC = () => {
 
       </div>
 
-      {isLiveDb && (
-        <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold w-fit">
-          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span>Dữ liệu thực tế từ Database SQL Server: Bảng <strong>Budget_Transactions</strong></span>
-        </div>
-      )}
-
       {/* ===================== BẢNG LỊCH SỬ CHI TIÊU ĐI CHỢ HOẶC TRẠNG THÁI TRỐNG ===================== */}
       {transactions.length === 0 ? (
         <div className="bg-white rounded-3xl p-8 sm:p-14 border border-dashed border-slate-300 text-center max-w-2xl mx-auto shadow-xs my-6 animate-in fade-in duration-300">

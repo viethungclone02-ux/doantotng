@@ -69,6 +69,47 @@ export interface CheckoutGroceryPayload {
   items: CheckoutItemPayload[];
 }
 
+export interface SchedulePreviewRecipeInput {
+  recipeId?: number;
+  servings: number;
+  dishName?: string;
+  scheduledDate?: string;
+  ingredients?: Array<{
+    name: string;
+    amount: number;
+    unit: string;
+  }>;
+}
+
+export interface ShoppingScheduleItem {
+  scheduleItemId?: number;
+  ingredientId?: number | null;
+  ingredientName: string;
+  category: string;
+  unit: string;
+  neededQuantityG: number;
+  inPantryQuantityG: number;
+  customQuantityG: number;
+  unitPriceVND: number;
+  estimatedCostVND: number;
+  cheapestStoreCode?: string;
+  isChecked: boolean;
+}
+
+export interface ShoppingScheduleRecord {
+  scheduleId: number;
+  scheduleTitle: string;
+  startDate: string;
+  endDate: string;
+  totalEstimatedCost: number;
+  status: 'PLANNED' | 'COMPLETED' | 'CANCELLED';
+  completedAt?: string | null;
+  createdAt: string;
+  checkedItemsCount: number;
+  selectedRecipes: any[];
+  items: ShoppingScheduleItem[];
+}
+
 export const groceryService = {
   /**
    * Lấy danh sách nguyên liệu và so sánh giá 3 nơi từ Stored Procedure sp_Get_Smart_Grocery_List
@@ -97,6 +138,80 @@ export const groceryService = {
     }>('/grocery/checkout', {
       method: 'POST',
       body: JSON.stringify(payload),
+    });
+  },
+
+  async previewSchedule(recipes: SchedulePreviewRecipeInput[]) {
+    return fetchApi<{
+      success: boolean;
+      data: {
+        items: ShoppingScheduleItem[];
+        totalEstimatedCost: number;
+      };
+    }>('/grocery/schedules/preview', {
+      method: 'POST',
+      body: JSON.stringify({ recipes }),
+    });
+  },
+
+  async saveSchedule(payload: {
+    scheduleTitle: string;
+    startDate: string;
+    endDate: string;
+    selectedRecipes: any[];
+    totalEstimatedCost: number;
+    items: ShoppingScheduleItem[];
+  }) {
+    return fetchApi<{
+      success: boolean;
+      message: string;
+      data: { scheduleId: number };
+    }>('/grocery/schedules', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async getSchedules(params: {
+    search?: string;
+    status?: string;
+    sortBy?: string;
+    sortOrder?: 'ASC' | 'DESC';
+    page?: number;
+    pageSize?: string;
+  }) {
+    const q = new URLSearchParams();
+    if (params.search) q.append('search', params.search);
+    if (params.status && params.status !== 'ALL') q.append('status', params.status);
+    if (params.sortBy) q.append('sortBy', params.sortBy);
+    if (params.sortOrder) q.append('sortOrder', params.sortOrder);
+    if (params.page) q.append('page', String(params.page));
+    if (params.pageSize) q.append('pageSize', params.pageSize);
+
+    return fetchApi<{
+      success: boolean;
+      data: ShoppingScheduleRecord[];
+      pagination: {
+        totalRecords: number;
+        totalPages: number;
+        currentPage: number;
+        pageSize: string;
+      };
+    }>(`/grocery/schedules?${q.toString()}`);
+  },
+
+  async completeSchedule(scheduleId: number) {
+    return fetchApi<{
+      success: boolean;
+      message: string;
+      data?: {
+        ScheduleId: number;
+        PantryItemsAdded: number;
+        TotalSpentVND: number;
+        TransactionId?: number;
+      };
+    }>(`/grocery/schedules/${scheduleId}/complete`, {
+      method: 'POST',
     });
   },
 };

@@ -270,7 +270,8 @@ ${budgetSection}
 
 7. QUY TẮC PHẢN HỒI BẮT BUỘC:
 - Luôn kiểm tra 2 lớp an toàn dị ứng trước khi trả lời.
-- Tính toán Calo & Macro chuẩn Gym dựa trên nguyên liệu thật.
+- MỌI MÓN ĂN GỢI Ý BẮT BUỘC PHẢI LÀ MÓN ĂN CÓ THẬT NGOÀI ĐỜI, PHỔ BIẾN, NẤU ĐƯỢC VÀ ĂN NGON (món Việt Nam, cơm gia đình, đặc sản vùng miền hoặc món Á/Âu quen thuộc). TUYỆT ĐỐI KHÔNG TỰ CHẾ MÓN ẢO, KHÔNG GHÉP NGUYÊN LIỆU KỲ QUẶC KHÔNG AI ĂN.
+- Nguyên liệu và công thức nấu phải cụ thể, hợp lý về khẩu vị thực tế; tính toán Calo & Macro chuẩn dựa trên nguyên liệu thật.
 - Gợi ý giá tiền sát thực tế chợ Việt (WinMart, Bách Hóa Xanh, Chợ truyền thống).
 - Trả lời bằng tiếng Việt thân thiện, súc tích, định dạng Markdown rõ ràng.
 `;

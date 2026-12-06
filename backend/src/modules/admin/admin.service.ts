@@ -15,6 +15,22 @@ export class AdminService {
     return `pbkdf2$10000$${salt}$${hash}`;
   }
 
+  private normalizeAuditDate(value?: string, endOfDay = false): string | null {
+    if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+    const [year, month, day] = value.split('-').map(Number);
+    const date = new Date(Date.UTC(year, month - 1, day));
+    if (
+      Number.isNaN(date.getTime()) ||
+      date.getUTCFullYear() !== year ||
+      date.getUTCMonth() !== month - 1 ||
+      date.getUTCDate() !== day
+    ) return null;
+    // Bộ lọc nhập theo ngày Việt Nam; Audit_Logs lưu UTC nên quy đổi UTC+7.
+    date.setUTCHours(date.getUTCHours() - 7);
+    if (endOfDay) date.setUTCDate(date.getUTCDate() + 1);
+    return date.toISOString();
+  }
+
   /**
    * Ghi nhật ký kiểm toán thực tế vào bảng Audit_Logs kèm địa chỉ IP thật
    */
@@ -901,6 +917,8 @@ export class AdminService {
     search?: string;
     entityName?: string;
     action?: string;
+    fromDate?: string;
+    toDate?: string;
     page?: number;
     pageSize?: number;
   }) {
@@ -910,6 +928,8 @@ export class AdminService {
     const search = params.search?.trim() || null;
     const entityName = params.entityName && params.entityName !== 'ALL' ? params.entityName.trim() : null;
     const action = params.action && params.action !== 'ALL' ? params.action.trim() : null;
+    const fromDate = this.normalizeAuditDate(params.fromDate, false);
+    const toDate = this.normalizeAuditDate(params.toDate, true);
 
     try {
       const rows = await this.dataSource.query(
@@ -917,72 +937,53 @@ export class AdminService {
           @Search = @0,
           @EntityName = @1,
           @Action = @2,
-          @Page = @3,
-          @PageSize = @4`,
-        [search, entityName, action, page, pageSize]
+          @FromDate = @3,
+          @ToDate = @4,
+          @Page = @5,
+          @PageSize = @6`,
+        [search, entityName, action, fromDate, toDate, page, pageSize]
       );
 
       const totalCount = rows.length > 0 ? Number(rows[0].TotalCount || rows.length) : 0;
-      const totalPages = rows.length > 0 ? Number(rows[0].TotalPages || Math.max(1, Math.ceil(totalCount / pageSize))) : 1;
+      const totalPages = rows.length > 0 ? Number(rows[0].TotalPages || Math.max(1, Math.ceil(totalCount / pageSize))) : Math.max(1, Math.ceil(totalCount / pageSize));
 
       return {
         success: true,
         data: rows,
-        pagination: {
-          totalCount,
-          currentPage: page,
-          pageSize,
-          totalPages,
-        },
+        pagination: { totalCount, currentPage: page, pageSize, totalPages },
       };
     } catch {
-      // Fallback truy vấn trực tiếp bảng Audit_Logs (100% dữ liệu thật từ MS SQL Server)
+      const dateFilter = `
+           AND (@3 IS NULL OR l.LoggedAt >= @3)
+           AND (@4 IS NULL OR l.LoggedAt < @4)`;
       const countRes = await this.dataSource.query(
         `SELECT COUNT(*) AS TotalCount
          FROM Audit_Logs l
          LEFT JOIN Users u ON l.UserId = u.UserId
-         WHERE (@0 IS NULL OR u.FullName LIKE N'%' + @0 + N'%' OR u.Email LIKE N'%' + @0 + N'%' OR l.NewValues LIKE N'%' + @0 + N'%' OR l.Action LIKE N'%' + @0 + N'%' OR l.IpAddress LIKE N'%' + @0 + N'%')
+         WHERE (@0 IS NULL OR u.FullName LIKE N'%' + @0 + N'%' OR u.Email LIKE N'%' + @0 + N'%' OR l.NewValues LIKE N'%' + @0 + N'%' OR l.OldValues LIKE N'%' + @0 + N'%' OR l.Action LIKE N'%' + @0 + N'%' OR l.EntityName LIKE N'%' + @0 + N'%' OR l.IpAddress LIKE '%' + @0 + '%')
            AND (@1 IS NULL OR l.EntityName = @1)
-           AND (@2 IS NULL OR l.Action LIKE N'%' + @2 + N'%')`,
-        [search, entityName, action]
+           AND (@2 IS NULL OR l.Action LIKE N'%' + @2 + N'%')${dateFilter}`,
+        [search, entityName, action, fromDate, toDate]
       );
       const totalCount = Number(countRes[0]?.TotalCount || 0);
       const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
-
       const rows = await this.dataSource.query(
-        `SELECT
-           l.LogId,
-           l.UserId,
-           ISNULL(u.FullName, N'Hệ thống') AS UserFullName,
-           ISNULL(u.Email, 'system@smartmeal.vn') AS UserEmail,
+        `SELECT l.LogId, l.UserId,
+           ISNULL(u.FullName, N'Hệ thống / Ẩn danh') AS UserFullName,
+           ISNULL(u.Email, 'system') AS UserEmail,
            ISNULL(u.Role, 'System') AS ActorRole,
-           l.Action,
-           l.EntityName,
-           l.EntityId,
-           l.OldValues,
-           l.NewValues,
-           ISNULL(NULLIF(l.IpAddress, ''), '127.0.0.1') AS IpAddress,
-           l.LoggedAt
+           l.Action, l.EntityName, l.EntityId, l.OldValues, l.NewValues,
+           NULLIF(l.IpAddress, '') AS IpAddress, l.LoggedAt
          FROM Audit_Logs l
          LEFT JOIN Users u ON l.UserId = u.UserId
-         WHERE (@0 IS NULL OR u.FullName LIKE N'%' + @0 + N'%' OR u.Email LIKE N'%' + @0 + N'%' OR l.NewValues LIKE N'%' + @0 + N'%' OR l.Action LIKE N'%' + @0 + N'%' OR l.IpAddress LIKE N'%' + @0 + N'%')
+         WHERE (@0 IS NULL OR u.FullName LIKE N'%' + @0 + N'%' OR u.Email LIKE N'%' + @0 + N'%' OR l.NewValues LIKE N'%' + @0 + N'%' OR l.OldValues LIKE N'%' + @0 + N'%' OR l.Action LIKE N'%' + @0 + N'%' OR l.EntityName LIKE N'%' + @0 + N'%' OR l.IpAddress LIKE '%' + @0 + '%')
            AND (@1 IS NULL OR l.EntityName = @1)
-           AND (@2 IS NULL OR l.Action LIKE N'%' + @2 + N'%')
+           AND (@2 IS NULL OR l.Action LIKE N'%' + @2 + N'%')${dateFilter}
          ORDER BY l.LoggedAt DESC, l.LogId DESC
-         OFFSET @3 ROWS FETCH NEXT @4 ROWS ONLY`,
-        [search, entityName, action, offset, pageSize]
+         OFFSET @5 ROWS FETCH NEXT @6 ROWS ONLY`,
+        [search, entityName, action, fromDate, toDate, offset, pageSize]
       );
-
-      return {
-        success: true,
-        data: rows,
-        pagination: {
-          totalCount,
-          currentPage: page,
-          pageSize,
-          totalPages,
-        },
-      };
+      return { success: true, data: rows, pagination: { totalCount, currentPage: page, pageSize, totalPages } };
     }
   }
 
@@ -1369,7 +1370,7 @@ export class AdminService {
 ${dishTaskInstruction}
 
 Yêu cầu BẮT BUỘC:
-1. Món ăn PHẢI CÓ THẬT, ăn ngon, nguyên liệu rõ ràng cụ thể (KHÔNG viết chung chung kiểu "Thịt nạc / Ức gà / Cá tươi" hay "Rau củ theo mùa" — phải ghi rõ tên cụ thể như "Ức gà phi lê", "Cải thìa", "Cà chua bi", "Nấm hương tươi"...).
+1. Món ăn PHẢI CÓ THẬT 100% NGOÀI ĐỜI, phổ biến, ăn ngon, nấu được tại nhà. TUYỆT ĐỐI KHÔNG tự chế món ảo, không ghép nguyên liệu kỳ quặc không hợp khẩu vị. Nguyên liệu phải cụ thể (KHÔNG viết chung chung kiểu "Thịt nạc / Ức gà / Cá tươi" hay "Rau củ theo mùa" — phải ghi rõ tên cụ thể như "Thịt ba chỉ", "Cải thìa", "Cà chua", "Nấm hương tươi"...).
 2. Định lượng nguyên liệu thực tế cho 1 khẩu phần người trưởng thành (đơn vị g, ml, quả, củ, thìa...).
 3. Tính toán chỉ số dinh dưỡng (totalCalories, totalProteinG, totalCarbsG, totalFatG) CHÍNH XÁC theo bảng thành phần thực phẩm Việt Nam cho tổng nguyên liệu đã liệt kê (totalCalories xấp xỉ totalProteinG*4 + totalCarbsG*4 + totalFatG*9).
 4. Tính chi phí 1 khẩu phần (estimatedCostVND) hợp lý sát giá chợ Việt Nam 2026 (làm tròn hàng nghìn, tham chiếu giá SQL: ${priceRefText || 'Ức gà 90k/kg, Trứng 3.5k/quả, Thịt heo 135k/kg, Rau xanh 20k/kg'}).

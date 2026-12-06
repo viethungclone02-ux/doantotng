@@ -109,7 +109,7 @@ const FAQ_ITEMS = [
   },
   {
     q: 'Cơ chế khóa cứng dị ứng 3 lớp có chặn được món tôi tự gõ tay không?',
-    a: 'Có. Ngoài danh mục dị ứng có sẵn trong SQL Server (Tôm, Đậu phộng, Trứng, Sữa...), mọi từ khóa dị ứng bạn tự nhập tay đều được lọc ở tầng API, thực đơn AI và kho công thức để loại bỏ hoàn toàn nguy cơ ăn nhầm.',
+    a: 'Có. Ngoài danh mục dị ứng chuẩn (Tôm, Đậu phộng, Trứng, Sữa...), mọi từ khóa dị ứng bạn tự nhập tay đều được lọc ở mọi thực đơn AI và kho công thức để loại bỏ hoàn toàn nguy cơ ăn nhầm.',
   },
   {
     q: 'Tính năng tự động ăn chay lịch Âm hoạt động ra sao?',
@@ -360,7 +360,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 </div>
                 <div className="flex items-center gap-1.5 text-slate-500">
                   <CheckCircle2 className="w-4 h-4 text-[#10B981] shrink-0" />
-                  <span>Đồng bộ SQL Server thời gian thực</span>
+                  <span>Đồng bộ dữ liệu thời gian thực</span>
                 </div>
               </div>
             </div>
@@ -851,9 +851,16 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               <span className="font-extrabold text-[#0F172A]">SmartMeal VN</span>
             </div>
             <span className="hidden sm:inline text-slate-300">•</span>
-            <p className="text-xs text-slate-500">
-              Hệ thống quản lý chi tiêu đi chợ &amp; dinh dưỡng Gym tích hợp AI (Đồ án Tốt nghiệp 2026).
-            </p>
+            <div className="flex items-center gap-2.5 bg-white px-3 py-1.5 rounded-xl border border-slate-200/80 shadow-sm">
+              <img
+                src="/images/lhu-logo.png"
+                alt="Trường Đại học Lạc Hồng"
+                className="h-7 w-auto object-contain shrink-0"
+              />
+              <span className="text-[11px] font-semibold text-slate-600 leading-tight">
+                Đồ án Tốt nghiệp • Khoa CNTT - Trường Đại học Lạc Hồng
+              </span>
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center justify-center gap-5 text-xs font-semibold text-slate-600">

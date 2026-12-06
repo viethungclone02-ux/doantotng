@@ -875,7 +875,7 @@ export const ReceiptScannerModal: React.FC<ReceiptScannerModalProps> = ({
                 {isSyncing ? (
                   <>
                     <RefreshCw className="w-5 h-5 text-emerald-200 animate-spin" />
-                    <span>Đang lưu vào SQL Server Database & Cập nhật Bản Đồ Giá...</span>
+                    <span>Đang lưu hóa đơn &amp; cập nhật sổ chi tiêu...</span>
                   </>
                 ) : (
                   <>

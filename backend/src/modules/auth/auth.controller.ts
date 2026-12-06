@@ -25,4 +25,31 @@ export class AuthController {
     const clientIp = (req.headers['x-forwarded-for'] as string) || ip || '127.0.0.1';
     return this.authService.login(body, clientIp);
   }
+
+  /**
+   * API Yêu cầu gửi mã OTP Quên mật khẩu qua Gmail
+   * POST /auth/forgot-password
+   */
+  @Post('forgot-password')
+  async forgotPassword(@Body('email') email: string) {
+    return this.authService.forgotPassword(email);
+  }
+
+  /**
+   * API Xác thực mã OTP 6 số
+   * POST /auth/verify-otp
+   */
+  @Post('verify-otp')
+  async verifyOtp(@Body() body: { email: string; otp: string }) {
+    return this.authService.verifyOtp(body.email, body.otp);
+  }
+
+  /**
+   * API Đặt lại mật khẩu mới bằng OTP
+   * POST /auth/reset-password
+   */
+  @Post('reset-password')
+  async resetPassword(@Body() body: { email: string; otp: string; newPassword: string }) {
+    return this.authService.resetPasswordWithOtp(body.email, body.otp, body.newPassword);
+  }
 }

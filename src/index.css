@@ -18,3 +18,14 @@
     scrollbar-width: none;
   }
 }
+
+/* Chế độ Tối (Dark Mode) toàn hệ thống - giữ nguyên màu ảnh/logo */
+html.dark {
+  filter: invert(0.92) hue-rotate(180deg);
+  background-color: #0f172a;
+}
+html.dark img,
+html.dark video,
+html.dark .no-dark-invert {
+  filter: invert(1) hue-rotate(180deg);
+}

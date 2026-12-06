@@ -211,13 +211,13 @@ const defaultUserProfile: UserProfileState = {
 };
 
 const defaultBudget: AppBudgetState = {
-  weeklyBudget: 600000,
-  dailyCap: 90000,
-  remainingWeek: 820000,
-  spentToday: 58000,
-  spentWeek: 380000,
-  spentMonth: 2180000,
-  totalBudgetMonth: 3000000,
+  weeklyBudget: 0,
+  dailyCap: 0,
+  remainingWeek: 0,
+  spentToday: 0,
+  spentWeek: 0,
+  spentMonth: 0,
+  totalBudgetMonth: 0,
 };
 
 const defaultPantrySummary: PantrySummaryState = {

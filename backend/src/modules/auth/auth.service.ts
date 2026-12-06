@@ -9,6 +9,7 @@ import {
 import { DataSource } from 'typeorm';
 import * as crypto from 'crypto';
 import { signJwt } from '../../common/auth/jwt.util';
+import { MailService } from './mail.service';
 
 export interface RegisterDto {
   email: string;
@@ -35,7 +36,10 @@ export class AuthService {
   private readonly MAX_ATTEMPTS = 5;
   private readonly LOCKOUT_WINDOW_MS = 15 * 60 * 1000; // 15 phút
 
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(
+    private readonly dataSource: DataSource,
+    private readonly mailService: MailService,
+  ) {}
 
   /**
    * Băm mật khẩu chuẩn PBKDF2 (SHA-256 với Salt ngẫu nhiên 16 bytes và 10.000 vòng lặp)
@@ -325,5 +329,110 @@ export class AuthService {
     } catch {
       // Bỏ qua lỗi log audit để không gây crash ứng dụng
     }
+  }
+
+  private hashOtp(otp: string): string {
+    return crypto.createHash('sha256').update(otp.trim()).digest('hex');
+  }
+
+  /**
+   * Bước 1: Tạo OTP 6 số, lưu hash vào SQL qua sp_CreatePasswordResetOtp và gửi qua Gmail SMTP
+   */
+  async forgotPassword(email: string) {
+    const cleanEmail = (email || '').trim().toLowerCase();
+    if (!cleanEmail) {
+      throw new BadRequestException('Vui lòng nhập địa chỉ Email.');
+    }
+
+    const otpCode = crypto.randomInt(100000, 999999).toString();
+    const otpHash = this.hashOtp(otpCode);
+    const expiresAt = new Date(Date.now() + 5 * 60 * 1000); // Hết hạn sau 5 phút
+
+    try {
+      const rows = await this.dataSource.query(
+        `EXEC sp_CreatePasswordResetOtp @Email = @0, @OtpHash = @1, @ExpiresAt = @2`,
+        [cleanEmail, otpHash, expiresAt]
+      );
+
+      if (rows?.[0]?.UserExists === 1) {
+        await this.mailService.sendPasswordResetOtpEmail(
+          cleanEmail,
+          rows[0].FullName || '',
+          otpCode
+        );
+      }
+    } catch (err: any) {
+      throw new InternalServerErrorException(
+        err?.message || 'Không thể khởi tạo mã OTP. Vui lòng kiểm tra Stored Procedure SQL Server.'
+      );
+    }
+
+    return {
+      success: true,
+      message: 'Nếu email tồn tại trong hệ thống, mã xác thực OTP 6 số đã được gửi tới Gmail của bạn.',
+    };
+  }
+
+  /**
+   * Bước 2: Kiểm tra mã OTP hợp lệ qua sp_VerifyPasswordResetOtp
+   */
+  async verifyOtp(email: string, otp: string) {
+    const cleanEmail = (email || '').trim().toLowerCase();
+    const cleanOtp = (otp || '').trim();
+    if (!cleanEmail || cleanOtp.length !== 6) {
+      throw new BadRequestException('Vui lòng nhập đầy đủ Email và mã OTP 6 chữ số.');
+    }
+
+    const otpHash = this.hashOtp(cleanOtp);
+    const rows = await this.dataSource.query(
+      `EXEC sp_VerifyPasswordResetOtp @Email = @0, @OtpHash = @1`,
+      [cleanEmail, otpHash]
+    );
+
+    const result = rows?.[0];
+    if (!result || result.IsValid !== 1) {
+      throw new BadRequestException(result?.Message || 'Mã OTP không hợp lệ hoặc đã hết hạn.');
+    }
+
+    return {
+      success: true,
+      message: result.Message || 'Xác thực OTP thành công.',
+    };
+  }
+
+  /**
+   * Bước 3: Xác thực lại OTP và đặt lại mật khẩu mới qua sp_ResetPasswordWithOtp
+   */
+  async resetPasswordWithOtp(email: string, otp: string, newPassword: string) {
+    const cleanEmail = (email || '').trim().toLowerCase();
+    const cleanOtp = (otp || '').trim();
+    if (!cleanEmail || cleanOtp.length !== 6) {
+      throw new BadRequestException('Thông tin Email hoặc mã OTP không hợp lệ.');
+    }
+    if (!newPassword || newPassword.length < 6) {
+      throw new BadRequestException('Mật khẩu mới phải có ít nhất 6 ký tự.');
+    }
+
+    const otpHash = this.hashOtp(cleanOtp);
+    const verifyRows = await this.dataSource.query(
+      `EXEC sp_VerifyPasswordResetOtp @Email = @0, @OtpHash = @1`,
+      [cleanEmail, otpHash]
+    );
+
+    const verifyResult = verifyRows?.[0];
+    if (!verifyResult || verifyResult.IsValid !== 1 || !verifyResult.OtpID) {
+      throw new BadRequestException(verifyResult?.Message || 'Mã OTP không hợp lệ hoặc đã hết hạn.');
+    }
+
+    const newPasswordHash = this.hashPassword(newPassword);
+    await this.dataSource.query(
+      `EXEC sp_ResetPasswordWithOtp @Email = @0, @NewPasswordHash = @1, @OtpID = @2`,
+      [cleanEmail, newPasswordHash, verifyResult.OtpID]
+    );
+
+    return {
+      success: true,
+      message: 'Đặt lại mật khẩu thành công! Bạn có thể đăng nhập bằng mật khẩu mới.',
+    };
   }
 }

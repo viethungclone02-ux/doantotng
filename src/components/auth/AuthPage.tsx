@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { authService, UserAccount } from '../../services/authService';
 import { useApp } from '../../context/AppContext';
+import { ForgotPasswordModal } from './ForgotPasswordModal';
 
 interface AuthPageProps {
   initialMode?: 'login' | 'register';
@@ -308,20 +309,33 @@ export const AuthPage: React.FC<AuthPageProps> = ({
           </div>
         </div>
 
-        {/* PHẦN DƯỚI: MINI PREVIEW KẾT QUẢ THỰC TẾ */}
-        <div className="relative z-10 pt-4 border-t border-white/15 flex items-center justify-between text-xs">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-full bg-emerald-300/20 border border-emerald-300/30 flex items-center justify-center text-emerald-300 font-bold">
-              ✓
+        {/* PHẦN DƯỚI: MINI PREVIEW KẾT QUẢ THỰC TẾ & LOGO ĐẠI HỌC LẠC HỒNG */}
+        <div className="relative z-10 pt-4 border-t border-white/15 space-y-3 text-xs">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-full bg-emerald-300/20 border border-emerald-300/30 flex items-center justify-center text-emerald-300 font-bold">
+                ✓
+              </div>
+              <div>
+                <p className="font-bold text-white text-xs">Tiết kiệm trung bình 350.000đ / tháng</p>
+                <p className="text-[11px] text-emerald-200/80">Đạt chuẩn 150g Đạm tinh khiết / ngày</p>
+              </div>
             </div>
-            <div>
-              <p className="font-bold text-white text-xs">Tiết kiệm trung bình 350.000đ / tháng</p>
-              <p className="text-[11px] text-emerald-200/80">Đạt chuẩn 150g Đạm tinh khiết / ngày</p>
-            </div>
+            <span className="text-[11px] font-semibold text-emerald-300 bg-white/10 px-2.5 py-1 rounded-full border border-white/15">
+              Version 2.0
+            </span>
           </div>
-          <span className="text-[11px] font-semibold text-emerald-300 bg-white/10 px-2.5 py-1 rounded-full border border-white/15">
-            Version 2.0
-          </span>
+
+          <div className="flex items-center gap-3 p-2.5 rounded-2xl bg-white/95 border border-white shadow-sm">
+            <img
+              src="/images/lhu-logo.png"
+              alt="Trường Đại học Lạc Hồng"
+              className="h-7 w-auto object-contain shrink-0"
+            />
+            <span className="text-[11px] font-bold text-slate-700 leading-tight">
+              Đồ án Tốt nghiệp • Khoa CNTT - Trường Đại học Lạc Hồng
+            </span>
+          </div>
         </div>
       </div>
 
@@ -430,7 +444,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
               <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2">
                 <span className="text-[11px] font-bold text-slate-500 flex items-center gap-1">
                   <KeyRound className="w-3.5 h-3.5 text-indigo-500" />
-                  Điền nhanh tài khoản kiểm thử (Từ SQL Server):
+                  Điền nhanh tài khoản dùng thử:
                 </span>
                 <div className="grid grid-cols-2 gap-2">
                   <button
@@ -789,85 +803,19 @@ export const AuthPage: React.FC<AuthPageProps> = ({
       </div>
 
       {/* ========================================================================= */}
-      {/* MODAL QUÊN MẬT KHẨU                                                      */}
+      {/* MODAL QUÊN MẬT KHẨU (3 BƯỚC OTP QUA GMAIL)                              */}
       {/* ========================================================================= */}
-      {isForgotModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-md w-full p-6 animate-in zoom-in-95 duration-200 relative">
-            <button
-              onClick={() => setIsForgotModalOpen(false)}
-              className="absolute top-4 right-4 text-slate-400 hover:text-slate-600 p-1 rounded-full hover:bg-slate-100 transition-colors cursor-pointer"
-            >
-              <X className="w-4 h-4" />
-            </button>
-
-            <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mb-4">
-              <KeyRound className="w-6 h-6" />
-            </div>
-
-            <h3 className="text-lg font-black text-slate-800">
-              Khôi phục mật khẩu
-            </h3>
-            <p className="text-xs text-slate-500 mt-1 mb-5">
-              Nhập địa chỉ email đăng ký tài khoản của bạn. Chúng tôi sẽ gửi mã xác thực OTP để tạo mật khẩu mới.
-            </p>
-
-            {forgotSuccess ? (
-              <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs space-y-2">
-                <div className="flex items-center gap-2 font-bold text-sm">
-                  <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
-                  Đã gửi email khôi phục!
-                </div>
-                <p className="text-[11px] text-emerald-700 leading-relaxed">
-                  Vui lòng kiểm tra hộp thư đến của <strong>{forgotEmail}</strong> để nhận hướng dẫn đặt lại mật khẩu.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setIsForgotModalOpen(false)}
-                  className="w-full mt-3 py-2 rounded-xl bg-emerald-600 text-white font-bold text-xs"
-                >
-                  Đã hiểu & Quay lại Đăng nhập
-                </button>
-              </div>
-            ) : (
-              <form onSubmit={handleForgotSubmit} className="space-y-4">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                    Email tài khoản
-                  </label>
-                  <div className="relative">
-                    <Mail className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-                    <input
-                      type="email"
-                      value={forgotEmail}
-                      onChange={(e) => setForgotEmail(e.target.value)}
-                      placeholder="minh.nguyen@gmail.com"
-                      required
-                      className="w-full pl-10 pr-3.5 py-2.5 text-xs bg-white border border-slate-200 rounded-xl focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none transition-all"
-                    />
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-3 pt-2">
-                  <button
-                    type="button"
-                    onClick={() => setIsForgotModalOpen(false)}
-                    className="flex-1 py-2.5 rounded-xl border border-slate-200 text-slate-600 font-bold text-xs hover:bg-slate-50 transition-colors cursor-pointer"
-                  >
-                    Hủy bỏ
-                  </button>
-                  <button
-                    type="submit"
-                    className="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-md shadow-emerald-600/20 transition-all cursor-pointer"
-                  >
-                    Gửi mã xác thực
-                  </button>
-                </div>
-              </form>
-            )}
-          </div>
-        </div>
-      )}
+      <ForgotPasswordModal
+        isOpen={isForgotModalOpen}
+        initialEmail={loginEmail}
+        onClose={() => setIsForgotModalOpen(false)}
+        onSuccessLoginRedirect={(resetEmail) => {
+          setMode('login');
+          setLoginEmail(resetEmail);
+          setLoginPassword('');
+          setSuccessMessage('Đặt lại mật khẩu thành công! Vui lòng đăng nhập bằng mật khẩu mới.');
+        }}
+      />
     </div>
   );
 };

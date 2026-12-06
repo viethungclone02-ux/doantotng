@@ -218,6 +218,8 @@ export class AdminController {
     @Query('search') search?: string,
     @Query('entityName') entityName?: string,
     @Query('action') action?: string,
+    @Query('fromDate') fromDate?: string,
+    @Query('toDate') toDate?: string,
     @Query('page') page?: string,
     @Query('pageSize') pageSize?: string
   ) {
@@ -225,6 +227,8 @@ export class AdminController {
       search,
       entityName,
       action,
+      fromDate,
+      toDate,
       page: page ? parseInt(page, 10) : 1,
       pageSize: pageSize ? parseInt(pageSize, 10) : 15,
     });

@@ -502,7 +502,7 @@ export const NutritionDietarySettings: React.FC = () => {
           ) : (
             <Save className="w-4 h-4" />
           )}
-          <span>{isSaving ? 'Đang lưu vào SQL...' : 'Lưu Thay Đổi'}</span>
+          <span>{isSaving ? 'Đang lưu thay đổi...' : 'Lưu Thay Đổi'}</span>
         </button>
       </div>
 
@@ -512,7 +512,7 @@ export const NutritionDietarySettings: React.FC = () => {
           <CheckCircle2 className="w-5 h-5 text-white shrink-0" />
           <div className="text-xs">
             <p className="font-bold">Đã lưu cấu hình thành công!</p>
-            <p className="text-emerald-100 text-[11px]">Database MS SQL Server & SmartMeal AI đã được cập nhật thông số dinh dưỡng mới.</p>
+            <p className="text-emerald-100 text-[11px]">Hồ sơ dinh dưỡng &amp; trợ lý SmartMeal AI đã được cập nhật theo chỉ số mới.</p>
           </div>
         </div>
       )}
@@ -1209,13 +1209,8 @@ export const NutritionDietarySettings: React.FC = () => {
               ) : (
                 <Save className="w-4 h-4" />
               )}
-              <span>💾 Lưu Cấu Hình & Cập Nhật Thực Đơn AI</span>
+              <span>💾 Lưu Cấu Hình &amp; Cập Nhật Thực Đơn AI</span>
             </button>
-
-            <p className="text-[10px] text-slate-400 text-center italic">
-              *Tự động đồng bộ vào Stored Procedure sp_Update_User_Health_Profile & Prompt Gemini.
-            </p>
-
           </div>
 
         </div>

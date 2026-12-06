@@ -40,6 +40,9 @@ import { AdminModule } from './modules/admin/admin.module';
             encrypt: false,
             trustServerCertificate: true,
           },
+          extra: {
+            requestTimeout: 30000,
+          },
           autoLoadEntities: false,
           synchronize: false,
           retryAttempts: 10,

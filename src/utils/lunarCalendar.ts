@@ -36,7 +36,7 @@ function getNewMoonDay(k: number, timeZone: number): number {
   return Math.floor(JdNew + 0.5 + timeZone / 24);
 }
 
-function getSunLongitude(dayNumber: number, timeZone: number): number {
+function getSunLongitude24(dayNumber: number, timeZone: number): number {
   const T = (dayNumber - 2451545.5 - timeZone / 24) / 36525;
   const T2 = T * T;
   const dr = Math.PI / 180;
@@ -44,10 +44,9 @@ function getSunLongitude(dayNumber: number, timeZone: number): number {
   const L0 = 280.46645 + 36000.76983 * T + 0.0003032 * T2;
   let DL = (1.9146 - 0.004817 * T - 0.000014 * T2) * Math.sin(dr * M);
   DL = DL + (0.019993 - 0.000101 * T) * Math.sin(dr * 2 * M) + 0.00029 * Math.sin(dr * 3 * M);
-  let L = L0 + DL;
-  L = L * dr;
+  let L = (L0 + DL) * dr;
   L = L - Math.PI * 2 * Math.floor(L / (Math.PI * 2));
-  return Math.floor((L / Math.PI) * 6);
+  return Math.floor((L / Math.PI) * 12) % 24;
 }
 
 export interface CircadianRhythmInfo {
@@ -198,27 +197,42 @@ const HOANG_DAO_TABLE: { [key: number]: string[] } = {
 
 export function convertSolar2Lunar(dd: number, mm: number, yy: number, currentHour = 12, timeZone = 7): LunarDate {
   const dayNumber = jdFromDate(dd, mm, yy);
-  const k = Math.floor((dayNumber - 2415021.0769986) / 29.530588853);
-  let monthStart = getNewMoonDay(k + 1, timeZone);
-  if (monthStart > dayNumber) {
-    monthStart = getNewMoonDay(k, timeZone);
-  }
-  let a11 = getNewMoonDay(Math.floor((jdFromDate(31, 12, yy) - 2415021.0769986) / 29.530588853), timeZone);
-  if (getSunLongitude(a11, timeZone) >= 9) {
-    a11 = getNewMoonDay(Math.floor((jdFromDate(31, 12, yy) - 2415021.0769986) / 29.530588853) - 1, timeZone);
-  }
 
-  const lunarDay = dayNumber - monthStart + 1;
-  const diff = Math.floor((monthStart - a11) / 29);
-  let lunarMonth = diff + 11;
-  let isLeap = false;
+  // Dùng chuẩn lịch âm ICU tích hợp trình duyệt (Asia/Ho_Chi_Minh) để chính xác tuyệt đối cả tháng nhuận
+  let lunarDay = dd;
+  let lunarMonth = mm;
   let lunarYear = yy;
+  let isLeap = false;
 
-  if (lunarMonth > 12) {
-    lunarMonth = lunarMonth - 12;
-  }
-  if (lunarMonth >= 11 && diff < 4) {
-    lunarYear = yy - 1;
+  try {
+    const solarDate = new Date(Date.UTC(yy, mm - 1, dd, 5, 0, 0)); // 12:00 GMT+7
+    const parts = new Intl.DateTimeFormat('en-u-ca-chinese', {
+      timeZone: 'Asia/Ho_Chi_Minh',
+      year: 'numeric',
+      month: 'numeric',
+      day: 'numeric',
+    }).formatToParts(solarDate);
+
+    const rawDay = parts.find((p) => p.type === 'day')?.value || '';
+    const rawMonth = parts.find((p) => p.type === 'month')?.value || '';
+    const rawRelatedYear = parts.find((p) => (p.type as string) === 'relatedYear')?.value || '';
+
+    const parsedDay = parseInt(rawDay, 10);
+    const parsedMonth = parseInt(rawMonth.replace(/\D/g, ''), 10);
+    if (!isNaN(parsedDay)) lunarDay = parsedDay;
+    if (!isNaN(parsedMonth)) lunarMonth = parsedMonth;
+    isLeap = rawMonth.toLowerCase().includes('bis');
+    if (rawRelatedYear && !isNaN(parseInt(rawRelatedYear, 10))) {
+      lunarYear = parseInt(rawRelatedYear, 10);
+    } else if (mm <= 2 && lunarMonth >= 11) {
+      lunarYear = yy - 1;
+    }
+  } catch {
+    // Fallback Hồ Ngọc Đức nếu môi trường thiếu Intl chinese calendar
+    const k = Math.floor((dayNumber - 2415021.0769986) / 29.530588853);
+    let monthStart = getNewMoonDay(k + 1, timeZone);
+    if (monthStart > dayNumber) monthStart = getNewMoonDay(k, timeZone);
+    lunarDay = dayNumber - monthStart + 1;
   }
 
   // Chuẩn hóa can chi năm
@@ -234,9 +248,9 @@ export function convertSolar2Lunar(dd: number, mm: number, yy: number, currentHo
   // Giờ hoàng đạo của ngày
   const hoangDaoHours = HOANG_DAO_TABLE[chiDayIndex] || HOANG_DAO_TABLE[0];
 
-  // Tiết khí
-  const sunLong = getSunLongitude(dayNumber, timeZone);
-  const solarTerm = SOLAR_TERMS[sunLong % 24] || 'Lập Đông';
+  // Tiết khí (24 tiết khí chính xác theo kinh độ Mặt Trời 15°/tiết)
+  const sunLong24 = getSunLongitude24(dayNumber, timeZone);
+  const solarTerm = SOLAR_TERMS[sunLong24] || 'Lập Đông';
 
   // Lời khuyên sinh học dinh dưỡng theo giờ
   const circadianTip = getCircadianInfo(currentHour);

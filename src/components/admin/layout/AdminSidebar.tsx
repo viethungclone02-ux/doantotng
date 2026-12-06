@@ -218,6 +218,18 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
 
         {/* Footer Sidebar: Admin Profile & Server Health */}
         <div className="p-3 border-t border-slate-800 bg-slate-950/60 shrink-0 space-y-2.5">
+          {/* Logo Đồ án Tốt nghiệp Đại học Lạc Hồng */}
+          <div className="px-2.5 py-1.5 rounded-xl bg-white/95 flex items-center gap-2 shadow-sm">
+            <img
+              src="/images/lhu-logo.png"
+              alt="Trường Đại học Lạc Hồng"
+              className="h-5 w-auto object-contain shrink-0"
+            />
+            <span className="text-[10px] font-bold text-slate-700 leading-tight truncate">
+              Đồ án TN • Khoa CNTT - LHU
+            </span>
+          </div>
+
           {/* Server status pill */}
           <div className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-between text-[11px]">
             <div className="flex items-center gap-2">
