@@ -72,15 +72,24 @@ export interface WebPantryState {
   dryPantryItems: Array<{ name: string; amount: string; daysLeft: number }>;
 }
 
+export interface WebMealSlot {
+  name: string;
+  calories: number;
+  protein: number;
+  cost: number;
+  isMealPrep?: boolean;
+  isCooked?: boolean;
+}
+
 export interface WebMealPlanState {
   todayDayName: string;
   todayDate: string;
   todayLunar: string;
   isTodayVegetarian: boolean;
   todayMeals?: {
-    breakfast: { name: string; calories: number; protein: number; cost: number; isCooked?: boolean };
-    lunch: { name: string; calories: number; protein: number; cost: number; isMealPrep?: boolean; isCooked?: boolean };
-    dinner: { name: string; calories: number; protein: number; cost: number; isCooked?: boolean };
+    breakfast?: WebMealSlot | null;
+    lunch?: WebMealSlot | null;
+    dinner?: WebMealSlot | null;
   };
   weeklyOverview?: string;
 }
@@ -195,11 +204,15 @@ export function buildSmartMealSystemPrompt(params: {
 
   // 4. Lịch thực đơn hôm nay & Tuần
   const mp = fw?.mealPlan;
+  const fmtSlotLine = (lbl: string, slot?: WebMealSlot | null) =>
+    slot?.name
+      ? `  + ${lbl}: ${slot.name} (${slot.calories ?? 0} kcal, ${slot.protein ?? 0}g đạm, ${fmtNum(slot.cost)}đ${slot.isMealPrep ? ', Meal Prep nấu gộp' : ''}) - ${slot.isCooked ? '✅ Đã nấu/ăn' : '⏳ Chưa nấu'}`
+      : `  + ${lbl}: Chưa chọn món`;
   const mealPlanText = mp && mp.todayMeals
     ? `- Thực đơn hôm nay (${mp.todayDayName || 'Hôm nay'}, ${mp.todayDate || ''} - ${mp.todayLunar || ''})${mp.isTodayVegetarian ? ' [CHẾ ĐỘ ĂN CHAY]' : ''}:
-  + Bữa Sáng: ${mp.todayMeals.breakfast?.name || 'Món sáng'} (${mp.todayMeals.breakfast?.calories || 0} kcal, ${mp.todayMeals.breakfast?.protein || 0}g đạm, ${fmtNum(mp.todayMeals.breakfast?.cost)}đ) - ${mp.todayMeals.breakfast?.isCooked ? '✅ Đã nấu/ăn' : '⏳ Chưa nấu'}
-  + Bữa Trưa: ${mp.todayMeals.lunch?.name || 'Món trưa'} (${mp.todayMeals.lunch?.calories || 0} kcal, ${mp.todayMeals.lunch?.protein || 0}g đạm, ${fmtNum(mp.todayMeals.lunch?.cost)}đ${mp.todayMeals.lunch?.isMealPrep ? ', Meal Prep nấu gộp' : ''}) - ${mp.todayMeals.lunch?.isCooked ? '✅ Đã nấu/ăn' : '⏳ Chưa nấu'}
-  + Bữa Tối: ${mp.todayMeals.dinner?.name || 'Món tối'} (${mp.todayMeals.dinner?.calories || 0} kcal, ${mp.todayMeals.dinner?.protein || 0}g đạm, ${fmtNum(mp.todayMeals.dinner?.cost)}đ) - ${mp.todayMeals.dinner?.isCooked ? '✅ Đã nấu/ăn' : '⏳ Chưa nấu'}
+${fmtSlotLine('Bữa Sáng', mp.todayMeals?.breakfast)}
+${fmtSlotLine('Bữa Trưa', mp.todayMeals?.lunch)}
+${fmtSlotLine('Bữa Tối', mp.todayMeals?.dinner)}
 ${mp.weeklyOverview ? `- Tổng quan lịch tuần 7 ngày:\n${mp.weeklyOverview}` : ''}`
     : `- Lịch thực đơn đang được quản lý trực tiếp tại tab Thực Đơn Dinh Dưỡng`;
 
@@ -207,21 +220,26 @@ ${mp.weeklyOverview ? `- Tổng quan lịch tuần 7 ngày:\n${mp.weeklyOverview
   const pan = fw?.pantry;
   let pantrySection = '';
   if (pan) {
-    const nearList = pan.nearExpiryItems && pan.nearExpiryItems.length > 0
-      ? pan.nearExpiryItems.map(i => `  * 🚨 [CẬN DATE còn ${i.daysLeft} ngày] ${i.name} (${i.amount})${i.compartment ? ` ở ${i.compartment}` : ''}`).join('\n')
+    const safeNear = Array.isArray(pan.nearExpiryItems) ? pan.nearExpiryItems.filter(Boolean) : [];
+    const safeChiller = Array.isArray(pan.coolChillerItems) ? pan.coolChillerItems.filter(Boolean) : [];
+    const safeFreezer = Array.isArray(pan.freezerItems) ? pan.freezerItems.filter(Boolean) : [];
+    const safeDry = Array.isArray(pan.dryPantryItems) ? pan.dryPantryItems.filter(Boolean) : [];
+
+    const nearList = safeNear.length > 0
+      ? safeNear.map(i => `  * 🚨 [CẬN DATE còn ${i?.daysLeft ?? 0} ngày] ${i?.name ?? 'Không xác định'} (${i?.amount ?? '1 phần'})${i?.compartment ? ` ở ${i.compartment}` : ''}`).join('\n')
       : '  (Hiện không có nguyên liệu nào cận date khẩn cấp)';
-    const chillerList = pan.coolChillerItems && pan.coolChillerItems.length > 0
-      ? pan.coolChillerItems.map(i => `  * ${i.name} (${i.amount}) - HSD: còn ${i.daysLeft} ngày`).join('\n')
+    const chillerList = safeChiller.length > 0
+      ? safeChiller.map(i => `  * ${i?.name ?? 'Không xác định'} (${i?.amount ?? '1 phần'}) - HSD: còn ${i?.daysLeft ?? 5} ngày`).join('\n')
       : '  (Ngăn mát trống)';
-    const freezerList = pan.freezerItems && pan.freezerItems.length > 0
-      ? pan.freezerItems.map(i => `  * ${i.name} (${i.amount}) - HSD: còn ${i.daysLeft} ngày`).join('\n')
+    const freezerList = safeFreezer.length > 0
+      ? safeFreezer.map(i => `  * ${i?.name ?? 'Không xác định'} (${i?.amount ?? '1 phần'}) - HSD: còn ${i?.daysLeft ?? 14} ngày`).join('\n')
       : '  (Ngăn đông trống)';
-    const dryList = pan.dryPantryItems && pan.dryPantryItems.length > 0
-      ? pan.dryPantryItems.map(i => `  * ${i.name} (${i.amount}) - HSD: còn ${i.daysLeft} ngày`).join('\n')
+    const dryList = safeDry.length > 0
+      ? safeDry.map(i => `  * ${i?.name ?? 'Không xác định'} (${i?.amount ?? '1 phần'}) - HSD: còn ${i?.daysLeft ?? 30} ngày`).join('\n')
       : '  (Tủ đồ khô trống)';
 
-    pantrySection = `- Tổng số nguyên liệu đang có trong tủ lạnh: ${pan.totalItemsCount} món
-- NGUYÊN LIỆU CẬN DATE 1-2 NGÀY (ƯU TIÊN GIẢI CỨU ZERO-WASTE TIẾT KIỆM 0Đ):
+    pantrySection = `- Tổng số nguyên liệu đang có trong tủ lạnh: ${pan.totalItemsCount ?? (safeChiller.length + safeFreezer.length + safeDry.length)} món
+- NGUYÊN LIỆU CẬN DATE (<= 3 NGÀY - ƯU TIÊN GIẢI CỨU ZERO-WASTE TIẾT KIỆM 0Đ):
 ${nearList}
 - Ngăn mát (Cool Chiller):
 ${chillerList}
@@ -230,8 +248,9 @@ ${freezerList}
 - Tủ đồ khô & Gia vị (Dry Pantry):
 ${dryList}`;
   } else {
-    pantrySection = params.pantryItems && params.pantryItems.length > 0
-      ? params.pantryItems.map(item => `- ${item.name} (${item.quantity})${item.isNearExpiry ? ' [Cận date]' : ''}`).join('\n')
+    const safePantry = Array.isArray(params.pantryItems) ? params.pantryItems.filter(Boolean) : [];
+    pantrySection = safePantry.length > 0
+      ? safePantry.map(item => `- ${item?.name ?? 'Không xác định'} (${item?.quantity ?? '1 phần'})${item?.isNearExpiry ? ' [Cận date]' : ''}`).join('\n')
       : 'Tủ lạnh hiện đang trống.';
   }
 
@@ -302,24 +321,26 @@ ${budgetSection}
 }
 
 function normalizePantryItems(items?: (string | PantryItemContext)[]): PantryItemContext[] {
-  if (!items || items.length === 0) return [];
-  return items.map((it) => {
-    if (typeof it === 'object' && it !== null && 'name' in it) {
-      return {
-        name: it.name,
-        quantity: it.quantity || '1 phần',
-        isNearExpiry: Boolean(it.isNearExpiry),
-      };
-    }
-    const str = String(it);
-    const isNear = str.includes('cận date') || str.includes('Cận date') || str.includes('[Cận date]');
-    const cleanStr = str.replace(/\[cận date\]|\(cận date\)|cận date/gi, '').trim();
-    const match = cleanStr.match(/^(.*?)\s*\((.*?)\)$/);
-    if (match) {
-      return { name: match[1].trim(), quantity: match[2].trim(), isNearExpiry: isNear };
-    }
-    return { name: cleanStr, quantity: '1 phần', isNearExpiry: isNear };
-  });
+  if (!items || !Array.isArray(items) || items.length === 0) return [];
+  return items
+    .filter((it) => it !== null && it !== undefined)
+    .map((it) => {
+      if (typeof it === 'object' && 'name' in it) {
+        return {
+          name: String(it?.name ?? 'Không xác định').trim() || 'Không xác định',
+          quantity: String(it?.quantity || '1 phần'),
+          isNearExpiry: Boolean(it?.isNearExpiry),
+        };
+      }
+      const str = String(it);
+      const isNear = str.includes('cận date') || str.includes('Cận date') || str.includes('[Cận date]');
+      const cleanStr = str.replace(/\[cận date\]|\(cận date\)|cận date/gi, '').trim();
+      const match = cleanStr.match(/^(.*?)\s*\((.*?)\)$/);
+      if (match) {
+        return { name: match[1].trim() || 'Không xác định', quantity: match[2].trim() || '1 phần', isNearExpiry: isNear };
+      }
+      return { name: cleanStr || 'Không xác định', quantity: '1 phần', isNearExpiry: isNear };
+    });
 }
 
 export function containsFoodTerm(text: string, term: string): boolean {
@@ -372,7 +393,7 @@ export function extractIngredientFamilies(dishName: string, ingredients?: Array<
   proteins: string[];
   starches: string[];
 } {
-  const combined = `${dishName || ''} ${(ingredients || []).map((i) => i.name).join(' ')}`.toLowerCase();
+  const combined = `${dishName || ''} ${(Array.isArray(ingredients) ? ingredients : []).filter(Boolean).map((i) => i?.name ?? '').join(' ')}`.toLowerCase();
   const proteins: string[] = [];
   const starches: string[] = [];
 
@@ -475,7 +496,8 @@ export function calibrateDishNutritionAndMarketCost<
   let totalF = 0;
 
   for (const ing of ings) {
-    const ingLower = (ing.name || '').toLowerCase();
+    if (!ing) continue;
+    const ingLower = String(ing?.name ?? '').toLowerCase();
     const rawAmt = Number(String(ing.amount).replace(/[^\d.]/g, '')) || 1;
     const u = (ing.unit || 'g').toLowerCase().trim();
 
@@ -637,11 +659,165 @@ export const callDirectGemini = async (
   throw new Error(lastErr || 'SmartMeal AI không trả về nội dung phản hồi.');
 };
 
-export const aiService = {
-  // Gửi tin nhắn chat đến Gemini AI (Ưu tiên Backend NestJS -> Tự động fallback Direct Google Gemini Studio nếu Backend có sự cố)
-  chat: async (message: string, context?: AiContextPayload, history?: AiChatMessage[]) => {
+/**
+ * Dự phòng Cloud AI miễn phí (Pollinations Text API - KHÔNG CẦN API KEY) khi Backend NestJS offline
+ */
+async function callDirectPollinations(
+  message: string,
+  context?: AiContextPayload,
+  history?: AiChatMessage[],
+  temperature: number = 0.7
+): Promise<{ reply: string; providerUsed: string } | null> {
+  const pantryList = normalizePantryItems(context?.pantryItems);
+  const systemPrompt = buildSmartMealSystemPrompt({
+    userName: context?.userName || context?.fullWebContext?.profile?.name || 'Bạn',
+    goal: context?.targetGoal || context?.fullWebContext?.profile?.nutritionGoalLabel || 'Cân Bằng Dinh Dưỡng Khỏe Mạnh',
+    budgetRemaining: context?.remainingBudget ?? context?.fullWebContext?.budget?.remainingWeek ?? 0,
+    allergies: context?.allergies || context?.fullWebContext?.profile?.allergies || [],
+    pantryItems: pantryList,
+    fullWebContext: context?.fullWebContext,
+  });
+
+  const safeHistory = (Array.isArray(history) ? history : [])
+    .filter((h) => h && typeof h.text === 'string' && h.text.trim().length > 0)
+    .slice(-6)
+    .map((h) => ({
+      role: h.role === 'user' ? 'user' : 'assistant',
+      content: h.text,
+    }));
+
+  const models: Array<{ model: string; label: string }> = [
+    { model: 'openai', label: 'Pollinations AI (Free)' },
+    { model: 'mistral', label: 'Pollinations Mistral (Free)' },
+  ];
+
+  for (const item of models) {
     try {
-      const res = await fetchApi<{ success: boolean; reply: string }>('/ai/chat', {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 10000);
+      const res = await fetch('https://text.pollinations.ai/openai', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: item.model,
+          messages: [
+            { role: 'system', content: systemPrompt },
+            ...safeHistory,
+            { role: 'user', content: message },
+          ],
+          temperature,
+          private: true,
+        }),
+        signal: controller.signal,
+      });
+      clearTimeout(timer);
+      if (!res.ok) continue;
+      const raw = await res.text();
+      if (!raw || /^<!doctype\s+html|^<html/i.test(raw.trim())) continue;
+      try {
+        const data = JSON.parse(raw);
+        const content = data?.choices?.[0]?.message?.content;
+        if (typeof content === 'string' && content.trim().length > 1) {
+          return { reply: content.trim(), providerUsed: item.label };
+        }
+      } catch {
+        if (raw.trim().length > 1 && !raw.trim().startsWith('{')) {
+          return { reply: raw.trim(), providerUsed: item.label };
+        }
+      }
+    } catch {}
+  }
+  return null;
+}
+
+/**
+ * Dự phòng bất tử phía Client khi cả Backend NestJS lẫn mạng đều ngoại tuyến (0% lỗi đỏ)
+ */
+export function buildOfflineSmartMealReply(message: string, context?: AiContextPayload): string {
+  const fmt = (n?: number | null) => `${Math.max(0, Math.round(Number(n) || 0)).toLocaleString('vi-VN')}đ`;
+  const fmtNum = (n?: number | null) => Math.max(0, Math.round(Number(n) || 0)).toLocaleString('vi-VN');
+  const fw = context?.fullWebContext;
+  const prof = fw?.profile;
+  const nut = fw?.todayNutrition;
+  const bgt = fw?.budget;
+  const pan = fw?.pantry;
+  const mp = fw?.mealPlan;
+
+  const name = prof?.name || context?.userName || 'Bạn';
+  const allergies = (prof?.allergies || context?.allergies || []).filter(Boolean);
+  const targetCal = (prof?.targetCalories && prof.targetCalories > 500) ? prof.targetCalories : 2000;
+  const targetPro = (prof?.macros?.proteinG && prof.macros.proteinG > 10) ? prof.macros.proteinG : 130;
+  const consumedCal = Number(nut?.consumedCalories ?? 0);
+  const consumedPro = Number(nut?.consumedProtein ?? 0);
+  const remainCal = Math.max(0, targetCal - consumedCal);
+  const remainPro = Math.max(0, targetPro - consumedPro);
+  const q = String(message || '').toLowerCase();
+
+  if (/(đạm|protein|calo|kcal|macro|tiến độ|thiếu|bữa phụ)/.test(q)) {
+    const isSafe = (s: string) => !allergies.some((a) => checkTextHasAllergen(s.toLowerCase(), a));
+    const snacks = [
+      '- **100g ức gà luộc xé phay**: ~31g Đạm, 165 kcal (~9.000đ)',
+      '- **2 quả trứng gà luộc**: ~13g Đạm, 155 kcal (~7.000đ)',
+      '- **1 hũ sữa chua Hy Lạp không đường**: ~10g Đạm, 95 kcal (~15.000đ)',
+      '- **100g cá basa phi lê áp chảo**: ~20g Đạm, 128 kcal (~10.000đ)',
+    ].filter(isSafe);
+    return [
+      `### 💪 Tiến Độ Dinh Dưỡng Hôm Nay (${name})`,
+      `- **Đạm (Protein):** Đã nạp **${consumedPro}g / ${targetPro}g** → ${remainPro === 0 ? '🎉 Đã đủ đạm!' : `Còn thiếu **${remainPro}g Đạm**.`}`,
+      `- **Calo:** Đã nạp **${fmtNum(consumedCal)} / ${fmtNum(targetCal)} kcal** → ${remainCal === 0 ? '✅ Đã đạt mục tiêu!' : `Còn thiếu **${fmtNum(remainCal)} kcal**.`}`,
+      ...(remainPro > 0 && snacks.length > 0 ? ['', `**Gợi ý bữa phụ an toàn dị ứng:**`, ...snacks.slice(0, 3)] : []),
+    ].join('\n');
+  }
+
+  if (/(tủ lạnh|hết hạn|cận date|vét tủ|ngăn mát|ngăn đông)/.test(q)) {
+    const near = (pan?.nearExpiryItems || []).filter(Boolean);
+    return [
+      `### 🧊 Tủ Lạnh Thông Minh (${pan?.totalItemsCount ?? 0} món)`,
+      near.length > 0
+        ? near.map((i) => `- 🚨 **${i?.name ?? 'Không xác định'}** (${i?.amount ?? '1 phần'}) — còn **${i?.daysLeft ?? 0} ngày**`).join('\n')
+        : `- ✅ Hiện không có nguyên liệu nào cận date khẩn cấp.`,
+    ].join('\n');
+  }
+
+  if (/(ví|tiền|ngân sách|chi tiêu|hạn mức)/.test(q)) {
+    return [
+      `### 💰 Ví Đi Chợ & Ngân Sách`,
+      `- **Hôm nay:** Còn **${fmt(bgt?.remainingToday)}** / ${fmt(bgt?.dailyCap)} (đã tiêu ${fmt(bgt?.spentToday)})`,
+      `- **Tuần này:** Còn **${fmt(bgt?.remainingWeek)}** / ${fmt(bgt?.weeklyBudget)} (đã tiêu ${fmt(bgt?.spentWeek)})`,
+      `- **Tháng này:** Còn **${fmt(bgt?.remainingMonth)}** / ${fmt(bgt?.totalBudgetMonth)}`,
+    ].join('\n');
+  }
+
+  if (/(ăn gì|thực đơn|tối nay|trưa nay|sáng nay|bữa)/.test(q)) {
+    const fmtSlot = (lbl: string, s?: WebMealSlot | null) =>
+      s?.name ? `- **${lbl}:** **${s.name}** (${s.calories ?? 0} kcal | ${s.protein ?? 0}g Đạm | ${fmt(s.cost)})` : `- **${lbl}:** *Chưa chọn món*`;
+    return [
+      `### 🍽️ Thực Đơn Hôm Nay`,
+      fmtSlot('Bữa Sáng', mp?.todayMeals?.breakfast),
+      fmtSlot('Bữa Trưa', mp?.todayMeals?.lunch),
+      fmtSlot('Bữa Tối', mp?.todayMeals?.dinner),
+    ].join('\n');
+  }
+
+  return [
+    `Chào **${name}**! Dưới đây là số liệu mới nhất trên tài khoản của bạn:`,
+    `- **Mục tiêu:** **${prof?.nutritionGoalLabel || 'Duy Trì Vóc Dáng'}** (${fmtNum(targetCal)} kcal | ${targetPro}g Đạm)`,
+    `- **Hôm nay:** Đã nạp **${fmtNum(consumedCal)} kcal** & **${consumedPro}g Đạm** (thiếu **${remainPro}g Đạm**)`,
+    `- **Ví đi chợ tuần:** Còn **${fmt(bgt?.remainingWeek ?? context?.remainingBudget)}**`,
+    `- **Tủ lạnh:** **${pan?.totalItemsCount ?? 0} món** (${pan?.nearExpiryItems?.length ?? 0} cận date)`,
+    `- **Dị ứng khóa cứng:** *${allergies.join(', ') || 'Không có'}*`,
+  ].join('\n');
+}
+
+export const aiService = {
+  // Gửi tin nhắn chat: Ưu tiên Backend NestJS (có Auto-Fallback 4 tầng SQL) -> Fallback Client Direct Gemini / Pollinations / Local Engine
+  chat: async (
+    message: string,
+    context?: AiContextPayload,
+    history?: AiChatMessage[]
+  ): Promise<{ success: boolean; reply: string; providerUsed: string }> => {
+    try {
+      const res = await fetchApi<{ success: boolean; reply: string; providerUsed?: string }>('/ai/chat', {
         method: 'POST',
         body: JSON.stringify({
           message,
@@ -650,14 +826,33 @@ export const aiService = {
         }),
       });
       if (res && res.success && res.reply && !res.reply.includes('Chưa cấu hình GEMINI_API_KEY')) {
-        return res;
+        return {
+          success: true,
+          reply: res.reply,
+          providerUsed: res.providerUsed || 'SmartMeal SQL Engine',
+        };
       }
-      throw new Error(res?.reply || 'Backend API returned error reply');
     } catch (backendError) {
-      console.warn('Backend /ai/chat không phản hồi hoặc key lỗi, tự động kết nối trực tiếp Google AI Studio:', backendError);
-      const directReply = await callDirectGemini(message, context, history);
-      return { success: true, reply: directReply };
+      console.warn('Backend /ai/chat tạm không phản hồi, kích hoạt fallback dự phòng phía Client:', backendError);
     }
+
+    if (GEMINI_DIRECT_KEY) {
+      try {
+        const directReply = await callDirectGemini(message, context, history);
+        return { success: true, reply: directReply, providerUsed: 'Gemini' };
+      } catch {}
+    }
+
+    const poll = await callDirectPollinations(message, context, history);
+    if (poll) {
+      return { success: true, reply: poll.reply, providerUsed: poll.providerUsed };
+    }
+
+    return {
+      success: true,
+      reply: buildOfflineSmartMealReply(message, context),
+      providerUsed: 'SmartMeal SQL Engine',
+    };
   },
 
   // Yêu cầu AI sáng tạo món vét tủ lạnh chống lãng phí (Zero-Waste - đọc tủ lạnh & toàn bộ ngữ cảnh web)

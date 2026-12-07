@@ -17,14 +17,20 @@ export class AiController {
       history?: ChatMessage[];
     },
   ) {
+    // Cô lập tuyệt đối theo UserId từ JWT (chỉ fallback body.context.userId khi không có JWT? Không — tránh rò rỉ dữ liệu tài khoản khác!)
     const context: AiContext = {
-      ...(body.context || {}),
-      userId: req.user?.userId || body.context?.userId,
+      ...(body?.context || {}),
+      userId: req.user?.userId,
     };
-    const reply = await this.aiService.chat(body.message, context, body.history);
+    const result = await this.aiService.chatWithMeta(
+      String(body?.message ?? ''),
+      context,
+      Array.isArray(body?.history) ? body.history : [],
+    );
     return {
       success: true,
-      reply,
+      reply: result.text,
+      providerUsed: result.providerUsed,
     };
   }
 
@@ -43,18 +49,23 @@ export class AiController {
       webContext?: Record<string, any>;
     },
   ) {
-    const recipe = await this.aiService.rescuePantry(body.expiringItems, body.remainingBudget, {
-      userId: req.user?.userId,
-      allergies: body.allergies,
-      dislikes: body.dislikes,
-      goal: body.goal,
-      customPrompt: body.customPrompt,
-      allPantryItems: body.allPantryItems,
-      webContext: body.webContext,
-    });
+    const result = await this.aiService.rescuePantryWithMeta(
+      Array.isArray(body?.expiringItems) ? body.expiringItems : [],
+      body?.remainingBudget,
+      {
+        userId: req.user?.userId,
+        allergies: Array.isArray(body?.allergies) ? body.allergies : undefined,
+        dislikes: Array.isArray(body?.dislikes) ? body.dislikes : undefined,
+        goal: body?.goal,
+        customPrompt: body?.customPrompt,
+        allPantryItems: Array.isArray(body?.allPantryItems) ? body.allPantryItems : undefined,
+        webContext: body?.webContext,
+      },
+    );
     return {
       success: true,
-      recipe,
+      recipe: result.text,
+      providerUsed: result.providerUsed,
     };
   }
 
@@ -71,15 +82,21 @@ export class AiController {
       targetCalories?: number;
     },
   ) {
-    const plan = await this.aiService.generateWeeklyPlan(body.goal, body.weeklyBudget, body.preferences, {
-      userId: req.user?.userId,
-      allergies: body.allergies,
-      dislikes: body.dislikes,
-      targetCalories: body.targetCalories,
-    });
+    const result = await this.aiService.generateWeeklyPlanWithMeta(
+      body?.goal || 'clean',
+      Number(body?.weeklyBudget || 0),
+      body?.preferences,
+      {
+        userId: req.user?.userId,
+        allergies: Array.isArray(body?.allergies) ? body.allergies : undefined,
+        dislikes: Array.isArray(body?.dislikes) ? body.dislikes : undefined,
+        targetCalories: body?.targetCalories,
+      },
+    );
     return {
       success: true,
-      plan,
+      plan: result.text,
+      providerUsed: result.providerUsed,
     };
   }
 }

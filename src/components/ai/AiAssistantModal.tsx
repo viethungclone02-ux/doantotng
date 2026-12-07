@@ -29,7 +29,9 @@ import {
   WebBudgetStatus,
   WebPantryState,
   WebMealPlanState,
-  WebTimeContext
+  WebMealSlot,
+  WebTimeContext,
+  buildOfflineSmartMealReply
 } from '../../services/aiService';
 import { useRealtimeClock } from '../../hooks/useRealtimeClock';
 
@@ -43,7 +45,22 @@ interface DisplayMessage {
   sender: 'ai' | 'user';
   text: string;
   time: string;
+  providerUsed?: string;
 }
+
+const getProviderBadgeStyle = (provider?: string) => {
+  const p = (provider || '').toLowerCase();
+  if (p.includes('gemini') || p.includes('openai') || p.includes('groq')) {
+    return 'bg-indigo-50 text-indigo-700 border-indigo-200/80';
+  }
+  if (p.includes('pollinations')) {
+    return 'bg-sky-50 text-sky-700 border-sky-200/80';
+  }
+  if (p.includes('ollama')) {
+    return 'bg-violet-50 text-violet-700 border-violet-200/80';
+  }
+  return 'bg-emerald-50 text-emerald-700 border-emerald-200/80';
+};
 
 export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({ isOpen, onClose }) => {
   const { userProfile, budget, pantrySummary, todayNutrition, formatVND, currentUser } = useApp();
@@ -52,6 +69,7 @@ export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({ isOpen, onCl
   const [isLoading, setIsLoading] = useState(false);
   const [isMaximized, setIsMaximized] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [activeProvider, setActiveProvider] = useState<string>('SmartMeal Live');
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   // Key lưu trữ cô lập tuyệt đối theo UserID
@@ -76,14 +94,14 @@ export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({ isOpen, onCl
     const realFatG = (userProfile.macros?.fatG && userProfile.macros.fatG > 5) ? userProfile.macros.fatG : Math.round((realTargetCal * 0.25) / 9);
 
     const profile: WebPhysicalProfile = {
-      name: userProfile.name,
-      gender: userProfile.gender,
+      name: userProfile?.name ?? 'Bạn',
+      gender: userProfile?.gender ?? 'Nam',
       age: validAge,
       heightCm: validHeight,
       currentWeightKg: validWeight,
-      targetWeightKg: userProfile.targetWeightKg || validWeight,
-      activityLabel: userProfile.activityLabel || 'Vận động vừa',
-      nutritionGoalLabel: userProfile.nutritionGoalLabel || 'Duy Trì Vóc Dáng',
+      targetWeightKg: userProfile?.targetWeightKg || validWeight,
+      activityLabel: userProfile?.activityLabel || 'Vận động vừa',
+      nutritionGoalLabel: userProfile?.nutritionGoalLabel || 'Duy Trì Vóc Dáng',
       bmr: realBmr,
       tdee: realTdee,
       targetCalories: realTargetCal,
@@ -91,25 +109,30 @@ export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({ isOpen, onCl
         proteinG: realProteinG,
         carbsG: realCarbsG,
         fatG: realFatG,
-        proteinPct: userProfile.macros?.proteinPct || 30,
-        carbsPct: userProfile.macros?.carbsPct || 45,
-        fatPct: userProfile.macros?.fatPct || 25,
+        proteinPct: userProfile?.macros?.proteinPct || 30,
+        carbsPct: userProfile?.macros?.carbsPct || 45,
+        fatPct: userProfile?.macros?.fatPct || 25,
         proteinPerKg: Number((realProteinG / validWeight).toFixed(1)),
       },
-      allergies: userProfile.allergies,
-      dislikes: userProfile.dislikes,
-      lunarVegetarian: userProfile.lunarVegetarian,
+      allergies: Array.isArray(userProfile?.allergies) ? userProfile.allergies.filter(Boolean) : [],
+      dislikes: Array.isArray(userProfile?.dislikes) ? userProfile.dislikes.filter(Boolean) : [],
+      lunarVegetarian: userProfile?.lunarVegetarian,
     };
 
     // 2. Tiến độ dinh dưỡng hôm nay
-    const remainingCalories = Math.max(0, realTargetCal - todayNutrition.consumedCalories);
-    const remainingProtein = Math.max(0, realProteinG - todayNutrition.consumedProtein);
+    const consumedCal = Number(todayNutrition?.consumedCalories ?? 0);
+    const consumedPro = Number(todayNutrition?.consumedProtein ?? 0);
+    const remainingCalories = Math.max(0, realTargetCal - consumedCal);
+    const remainingProtein = Math.max(0, realProteinG - consumedPro);
 
     // 3. Tủ lạnh 3 ngăn & Cận date
     let rawPantryItems: any[] = [];
     try {
       const saved = localStorage.getItem(pantryStorageKey);
-      if (saved) rawPantryItems = JSON.parse(saved);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) rawPantryItems = parsed;
+      }
     } catch {}
 
     const nearExpiryItems: Array<{ name: string; amount: string; compartment?: string; daysLeft: number }> = [];
@@ -118,103 +141,108 @@ export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({ isOpen, onCl
     const dryPantryItems: Array<{ name: string; amount: string; daysLeft: number }> = [];
 
     if (rawPantryItems.length > 0) {
-      rawPantryItems.forEach((item) => {
+      rawPantryItems.filter(Boolean).forEach((item) => {
+        const daysLeft = Number(item?.daysLeft ?? 3);
         const itemObj = {
-          name: item.name,
-          amount: `${item.currentAmount} ${item.unit || 'phần'}`,
-          daysLeft: item.daysLeft ?? 3,
+          name: String(item?.name ?? 'Không xác định'),
+          amount: `${item?.currentAmount ?? 1} ${item?.unit || 'phần'}`,
+          daysLeft,
         };
-        const compLabel = item.compartment === 'ngan_dong' ? 'Ngăn đông' : item.compartment === 'do_kho' ? 'Tủ đồ khô' : 'Ngăn mát';
+        const compLabel = item?.compartment === 'ngan_dong' ? 'Ngăn đông' : item?.compartment === 'do_kho' ? 'Tủ đồ khô' : 'Ngăn mát';
         
-        if (item.daysLeft <= 2 || item.status === 'danger' || item.status === 'warning') {
+        if (daysLeft <= 3 || item?.status === 'danger' || item?.status === 'warning') {
           nearExpiryItems.push({ ...itemObj, compartment: compLabel });
         }
-        if (item.compartment === 'ngan_dong') {
+        if (item?.compartment === 'ngan_dong') {
           freezerItems.push(itemObj);
-        } else if (item.compartment === 'do_kho') {
+        } else if (item?.compartment === 'do_kho') {
           dryPantryItems.push(itemObj);
         } else {
           coolChillerItems.push(itemObj);
         }
       });
     } else {
-      (pantrySummary.items || []).forEach((item) => {
-        const it = { name: item.name, amount: item.amount || '1 phần', daysLeft: item.isNearExpiry ? 1 : 5 };
-        if (item.isNearExpiry) nearExpiryItems.push(it);
+      (Array.isArray(pantrySummary?.items) ? pantrySummary.items : []).filter(Boolean).forEach((item) => {
+        const it = { name: String(item?.name ?? 'Không xác định'), amount: item?.amount || '1 phần', daysLeft: item?.isNearExpiry ? 1 : 5 };
+        if (item?.isNearExpiry) nearExpiryItems.push(it);
         coolChillerItems.push(it);
       });
     }
 
     const pantry: WebPantryState = {
-      totalItemsCount: rawPantryItems.length || coolChillerItems.length,
+      totalItemsCount: rawPantryItems.filter(Boolean).length || coolChillerItems.length,
       nearExpiryItems,
       coolChillerItems,
       freezerItems,
       dryPantryItems,
     };
 
-    // 4. Lịch thực đơn 7 ngày & Bữa ăn hôm nay
+    // 4. Lịch thực đơn 7 ngày & Bữa ăn hôm nay (An toàn tuyệt đối khi bữa ăn = null / chưa chọn món)
     let rawMealPlan: any[] = [];
     try {
       const saved = localStorage.getItem(mealPlanStorageKey);
-      if (saved) rawMealPlan = JSON.parse(saved);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) rawMealPlan = parsed;
+      }
     } catch {}
 
-    const dayIndex = new Date().getDay() === 0 ? 6 : new Date().getDay() - 1;
-    const todayPlan = rawMealPlan[dayIndex];
+    const cookedIds = Array.isArray(todayNutrition?.cookedMealIds) ? todayNutrition.cookedMealIds : [];
+    const mapSlot = (slot: any): WebMealSlot | null => {
+      if (!slot || typeof slot !== 'object' || !slot?.name) return null;
+      return {
+        name: String(slot?.name ?? 'Không xác định'),
+        calories: Number(slot?.calories ?? 0),
+        protein: Number(slot?.protein ?? 0),
+        cost: Number(slot?.cost ?? 0),
+        isMealPrep: Boolean(slot?.isMealPrep),
+        isCooked: Boolean(slot?.id && cookedIds.includes(slot.id)),
+      };
+    };
 
-    const todayMeals = todayPlan ? {
-      breakfast: {
-        name: todayPlan.breakfast.name,
-        calories: todayPlan.breakfast.calories,
-        protein: todayPlan.breakfast.protein,
-        cost: todayPlan.breakfast.cost,
-        isCooked: todayNutrition.cookedMealIds.includes(todayPlan.breakfast.id),
-      },
-      lunch: {
-        name: todayPlan.lunch.name,
-        calories: todayPlan.lunch.calories,
-        protein: todayPlan.lunch.protein,
-        cost: todayPlan.lunch.cost,
-        isMealPrep: todayPlan.lunch.isMealPrep,
-        isCooked: todayNutrition.cookedMealIds.includes(todayPlan.lunch.id),
-      },
-      dinner: {
-        name: todayPlan.dinner.name,
-        calories: todayPlan.dinner.calories,
-        protein: todayPlan.dinner.protein,
-        cost: todayPlan.dinner.cost,
-        isCooked: todayNutrition.cookedMealIds.includes(todayPlan.dinner.id),
-      },
-    } : undefined;
+    const dayIndex = new Date().getDay() === 0 ? 6 : new Date().getDay() - 1;
+    const todayPlan = rawMealPlan[dayIndex] || null;
+
+    const todayMeals = todayPlan
+      ? {
+          breakfast: mapSlot(todayPlan?.breakfast),
+          lunch: mapSlot(todayPlan?.lunch),
+          dinner: mapSlot(todayPlan?.dinner),
+        }
+      : undefined;
 
     const weeklyOverview = rawMealPlan.length === 7
-      ? rawMealPlan.map((d: any) => `- ${d.dayName} (${d.dateStr}${d.isVegetarian ? ' - Chay' : ''}): Sáng: ${d.breakfast.name} | Trưa: ${d.lunch.name} | Tối: ${d.dinner.name}`).join('\n')
+      ? rawMealPlan
+          .filter(Boolean)
+          .map((d: any) =>
+            `- ${d?.dayName ?? 'Ngày'} (${d?.dateStr ?? ''}${d?.isVegetarian ? ' - Chay' : ''}): Sáng: ${d?.breakfast?.name ?? 'Chưa chọn'} | Trưa: ${d?.lunch?.name ?? 'Chưa chọn'} | Tối: ${d?.dinner?.name ?? 'Chưa chọn'}`
+          )
+          .join('\n')
       : undefined;
 
     const cookedMealsSummary = todayMeals
       ? [
-          todayMeals.breakfast.isCooked ? `Sáng: ${todayMeals.breakfast.name}` : null,
-          todayMeals.lunch.isCooked ? `Trưa: ${todayMeals.lunch.name}` : null,
-          todayMeals.dinner.isCooked ? `Tối: ${todayMeals.dinner.name}` : null,
+          todayMeals.breakfast?.isCooked ? `Sáng: ${todayMeals.breakfast?.name ?? 'Không xác định'}` : null,
+          todayMeals.lunch?.isCooked ? `Trưa: ${todayMeals.lunch?.name ?? 'Không xác định'}` : null,
+          todayMeals.dinner?.isCooked ? `Tối: ${todayMeals.dinner?.name ?? 'Không xác định'}` : null,
         ].filter(Boolean).join(', ') || 'Chưa ghi nhận bữa nào đã nấu'
       : 'Chưa có thông tin';
 
     const todayNutritionPayload: WebTodayNutrition = {
-      consumedCalories: todayNutrition.consumedCalories,
-      consumedProtein: todayNutrition.consumedProtein,
-      consumedCarbs: todayNutrition.consumedCarbs,
-      consumedFat: todayNutrition.consumedFat,
+      consumedCalories: consumedCal,
+      consumedProtein: consumedPro,
+      consumedCarbs: Number(todayNutrition?.consumedCarbs ?? 0),
+      consumedFat: Number(todayNutrition?.consumedFat ?? 0),
       remainingCalories,
       remainingProtein,
       cookedMealsSummary,
     };
 
     const mealPlan: WebMealPlanState = {
-      todayDayName: todayPlan ? todayPlan.dayName : 'Hôm nay',
-      todayDate: todayPlan ? todayPlan.dateStr : solarDateStr,
-      todayLunar: todayPlan ? todayPlan.lunarStr : lunar.lunarDateStr,
-      isTodayVegetarian: todayPlan ? Boolean(todayPlan.isVegetarian) : lunar.isVegetarianDay,
+      todayDayName: todayPlan?.dayName || 'Hôm nay',
+      todayDate: todayPlan?.dateStr || solarDateStr,
+      todayLunar: todayPlan?.lunarStr || lunar.lunarDateStr,
+      isTodayVegetarian: todayPlan ? Boolean(todayPlan?.isVegetarian) : lunar.isVegetarianDay,
       todayMeals,
       weeklyOverview,
     };
@@ -289,19 +317,26 @@ export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({ isOpen, onCl
     bgt: typeof budget,
     pan: typeof pantrySummary
   ): DisplayMessage => {
-    const validCal = (prof.targetCalories && prof.targetCalories > 500) ? prof.targetCalories : 2000;
-    const validProt = (prof.macros?.proteinG && prof.macros.proteinG > 10) ? prof.macros.proteinG : 150;
-    const remainingCalories = Math.max(0, validCal - nut.consumedCalories);
-    const remainingProtein = Math.max(0, validProt - nut.consumedProtein);
-    const pantryText = pan.nearExpireItems && pan.nearExpireItems.length > 0
-      ? pan.nearExpireItems.join('*, *')
+    const safeName = String(prof?.name || currentUser?.fullName || 'Bạn').trim() || 'Bạn';
+    const shortName = safeName.split(/\s+/).slice(-1)[0] || safeName;
+    const validCal = (prof?.targetCalories && prof.targetCalories > 500) ? prof.targetCalories : 2000;
+    const validProt = (prof?.macros?.proteinG && prof.macros.proteinG > 10) ? prof.macros.proteinG : 150;
+    const consumedCal = Number(nut?.consumedCalories ?? 0);
+    const consumedPro = Number(nut?.consumedProtein ?? 0);
+    const remainingCalories = Math.max(0, validCal - consumedCal);
+    const remainingProtein = Math.max(0, validProt - consumedPro);
+    const safeAllergies = Array.isArray(prof?.allergies) ? prof.allergies.filter(Boolean) : [];
+    const safeNear = Array.isArray(pan?.nearExpireItems) ? pan.nearExpireItems.filter(Boolean) : [];
+    const pantryText = safeNear.length > 0
+      ? safeNear.join('*, *')
       : 'Tủ lạnh đầy đủ & an toàn';
 
     return {
       id: `welcome-${currentUser?.userId || 'guest'}`,
       sender: 'ai',
-      text: `Xin chào ${prof.name}! Tôi là **SmartMeal AI** 🤖\n\nTôi vừa đọc và đồng bộ toàn bộ dữ liệu thời gian thực mới nhất từ website của bạn:\n• **Mục tiêu thể chất:** ${prof.nutritionGoalLabel || 'Duy Trì Vóc Dáng'} (${validCal.toLocaleString('vi-VN')} kcal/ngày, ${validProt}g Đạm)\n• **Tiến độ hôm nay:** Đã nạp **${nut.consumedCalories} kcal** & **${nut.consumedProtein}g Protein** (Còn thiếu ${remainingProtein}g Đạm, ${remainingCalories} kcal)\n• **Ví đi chợ còn lại:** **${formatVND(bgt.remainingWeek)}** (Hạn mức ngày: ${formatVND(bgt.dailyCap)})\n• **Cảnh báo dị ứng (Khóa cứng 100%):** Đang kích hoạt chặn *${prof.allergies.join(', ') || 'Không có'}*\n• **Tủ lạnh hiện có (Ưu tiên Zero-Waste):** *${pantryText}*\n• **Lịch hôm nay:** ${solarDateStr} (Tức ${lunar.lunarDateStr})${lunar.isVegetarianDay ? `\n🌱 *Hôm nay là ${lunar.vegetarianReason} — Bạn có muốn ưu tiên món chay giàu đạm thực vật không?*` : ''}\n\nChào bạn ${prof.name.split(' ').slice(-1)[0]}! Bạn muốn tôi giải đáp câu hỏi nào về thực đơn, tủ lạnh, tiến độ đạm hôm nay hay chi tiêu ví?`,
+      text: `Xin chào ${safeName}! Tôi là **SmartMeal AI** 🤖\n\nTôi vừa đọc và đồng bộ toàn bộ dữ liệu thời gian thực mới nhất từ website của bạn:\n• **Mục tiêu thể chất:** ${prof?.nutritionGoalLabel || 'Duy Trì Vóc Dáng'} (${validCal.toLocaleString('vi-VN')} kcal/ngày, ${validProt}g Đạm)\n• **Tiến độ hôm nay:** Đã nạp **${consumedCal} kcal** & **${consumedPro}g Protein** (Còn thiếu ${remainingProtein}g Đạm, ${remainingCalories} kcal)\n• **Ví đi chợ còn lại:** **${formatVND(bgt?.remainingWeek ?? 0)}** (Hạn mức ngày: ${formatVND(bgt?.dailyCap ?? 0)})\n• **Cảnh báo dị ứng (Khóa cứng 100%):** Đang kích hoạt chặn *${safeAllergies.join(', ') || 'Không có'}*\n• **Tủ lạnh hiện có (Ưu tiên Zero-Waste):** *${pantryText}*\n• **Lịch hôm nay:** ${solarDateStr} (Tức ${lunar.lunarDateStr})${lunar.isVegetarianDay ? `\n🌱 *Hôm nay là ${lunar.vegetarianReason} — Bạn có muốn ưu tiên món chay giàu đạm thực vật không?*` : ''}\n\nChào bạn ${shortName}! Bạn muốn tôi giải đáp câu hỏi nào về thực đơn, tủ lạnh, tiến độ đạm hôm nay hay chi tiêu ví?`,
       time: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }),
+      providerUsed: 'SmartMeal SQL Engine',
     };
   };
 
@@ -314,11 +349,23 @@ export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({ isOpen, onCl
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.length > 0) {
           // Luôn cập nhật lại tin nhắn chào mừng đầu tiên với số liệu mới nhất
-          const filtered = parsed.filter((m: any) => !m.id.startsWith('welcome-') && m.id !== 'welcome-msg');
+          const filtered: DisplayMessage[] = parsed
+            .filter((m: any) => m && typeof m === 'object' && typeof m.id === 'string' && !m.id.startsWith('welcome-') && m.id !== 'welcome-msg')
+            .map((m: any): DisplayMessage => ({
+              id: String(m.id),
+              sender: m.sender === 'user' ? 'user' : 'ai',
+              text: typeof m.text === 'string' ? m.text : String(m.content ?? ''),
+              time: String(m.time || ''),
+              providerUsed: typeof m.providerUsed === 'string' ? m.providerUsed : undefined,
+            }))
+            .filter((m) => m.text.trim().length > 0);
+          const lastAi = [...filtered].reverse().find((m) => m.sender === 'ai' && m.providerUsed);
+          setActiveProvider(lastAi?.providerUsed || 'SmartMeal Live');
           setMessages([welcome, ...filtered]);
           return;
         }
       }
+      setActiveProvider('SmartMeal Live');
       setMessages([welcome]);
       localStorage.setItem(chatHistoryKey, JSON.stringify([welcome]));
     } catch {}
@@ -396,12 +443,13 @@ export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({ isOpen, onCl
   };
 
   const handleSend = async (textToSend?: string) => {
-    const text = textToSend || inputMessage;
-    if (!text.trim() || isLoading) return;
+    const rawText = typeof textToSend === 'string' ? textToSend : inputMessage;
+    const text = String(rawText ?? '').trim();
+    if (!text || isLoading) return;
 
     const currentTime = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
     const userMsgId = `user-${Date.now()}`;
-    const aiMsgId = `ai-${Date.now()}`;
+    const aiMsgId = `ai-${Date.now() + 1}`;
 
     // 1. Thêm tin nhắn của User
     const newMessages: DisplayMessage[] = [
@@ -412,68 +460,84 @@ export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({ isOpen, onCl
     setInputMessage('');
     setIsLoading(true);
 
+    let fullContext: FullWebContext | undefined;
     try {
-      // Chuẩn bị lịch sử trò chuyện cho Gemini (Chỉ lấy các lượt chat thực tế của người dùng và AI, TUYỆT ĐỐI LOẠI BỎ tin nhắn chào mừng/reset cũ để tránh Gemini bị neo vào số liệu cũ)
+      // Chuẩn bị lịch sử trò chuyện thực tế (loại bỏ tin nhắn chào mừng cũ)
       const history: AiChatMessage[] = messages
-        .filter((m) => !m.id.startsWith('welcome-') && m.id !== 'welcome-msg' && m.id !== 'msg-reset')
+        .filter((m) => m && typeof m.id === 'string' && !m.id.startsWith('welcome-') && m.id !== 'welcome-msg' && m.id !== 'msg-reset')
         .slice(-6)
-        .map((m) => ({
+        .map((m): AiChatMessage => ({
           role: m.sender === 'user' ? 'user' : 'model',
-          text: m.text,
-        }));
+          text: String(m?.text ?? ''),
+        }))
+        .filter((m) => m.text.trim().length > 0);
 
-      // Chuẩn bị danh sách nguyên liệu tủ lạnh dạng object { name, quantity, isNearExpiry }
-      const pantryForAi = pantrySummary.items && pantrySummary.items.length > 0
-        ? pantrySummary.items.map((it) => ({
-            name: it.name,
-            quantity: it.amount || '1 phần',
-            isNearExpiry: Boolean(it.isNearExpiry),
+      // Chuẩn bị danh sách nguyên liệu tủ lạnh an toàn (không lỗi null?.name)
+      const safePantryItems = Array.isArray(pantrySummary?.items) ? pantrySummary.items.filter(Boolean) : [];
+      const safeNearItems = Array.isArray(pantrySummary?.nearExpireItems) ? pantrySummary.nearExpireItems.filter(Boolean) : [];
+      const pantryForAi = safePantryItems.length > 0
+        ? safePantryItems.map((it) => ({
+            name: String(it?.name ?? 'Không xác định'),
+            quantity: it?.amount || '1 phần',
+            isNearExpiry: Boolean(it?.isNearExpiry),
           }))
-        : pantrySummary.nearExpireItems && pantrySummary.nearExpireItems.length > 0
-        ? pantrySummary.nearExpireItems.map((name) => ({
-            name,
+        : safeNearItems.length > 0
+        ? safeNearItems.map((name) => ({
+            name: String(name ?? 'Không xác định'),
             quantity: '1 phần',
             isNearExpiry: true,
           }))
         : [];
 
       // 2. Thu thập TOÀN BỘ dữ liệu thời gian thực của website SmartMealVN
-      const fullContext = gatherFullWebContext();
+      fullContext = gatherFullWebContext();
 
-      // Gọi Google AI Studio (qua Backend NestJS hoặc Direct Client) với Context thời gian thực đầy đủ
+      // Gọi SmartMeal AI Auto-Fallback 4 tầng (Gemini/OpenAI/Groq -> Pollinations Free -> Ollama -> SmartMeal SQL Engine)
+      const targetCalVal = Number(userProfile?.targetCalories || fullContext?.profile?.targetCalories || 2000);
+      const targetProVal = Number(userProfile?.macros?.proteinG || fullContext?.profile?.macros?.proteinG || 130);
       const response = await aiService.chat(
         text,
         {
           userId: currentUser?.userId,
-          userName: userProfile.name,
-          targetGoal: `${userProfile.nutritionGoalLabel} (${userProfile.targetCalories.toLocaleString('vi-VN')} kcal/ngày, ${userProfile.macros.proteinG}g Đạm)`,
-          remainingBudget: budget.remainingWeek,
-          allergies: userProfile.allergies,
-          dislikes: userProfile.dislikes,
+          userName: userProfile?.name || currentUser?.fullName || 'Bạn',
+          targetGoal: `${userProfile?.nutritionGoalLabel || 'Duy Trì Vóc Dáng'} (${targetCalVal.toLocaleString('vi-VN')} kcal/ngày, ${targetProVal}g Đạm)`,
+          remainingBudget: Number(budget?.remainingWeek ?? 0),
+          allergies: Array.isArray(userProfile?.allergies) ? userProfile.allergies.filter(Boolean) : [],
+          dislikes: Array.isArray(userProfile?.dislikes) ? userProfile.dislikes.filter(Boolean) : [],
           pantryItems: pantryForAi,
-          isVegetarianDay: lunar.isVegetarianDay,
-          vegetarianReason: lunar.vegetarianReason,
+          isVegetarianDay: Boolean(lunar?.isVegetarianDay),
+          vegetarianReason: lunar?.vegetarianReason,
           cuisinePreference: 'Món Việt, Nhật Bản, Hàn Quốc, Địa Trung Hải',
           fullWebContext: fullContext,
         },
         history
       );
 
-      const replyText = response?.reply || (response as any)?.data?.reply || 'SmartMeal AI đã ghi nhận yêu cầu của bạn.';
+      const replyText = response?.reply || (response as any)?.data?.reply || buildOfflineSmartMealReply(text, { fullWebContext: fullContext });
+      const usedProvider = response?.providerUsed || (response as any)?.data?.providerUsed || 'SmartMeal SQL Engine';
+      setActiveProvider(usedProvider);
 
       setMessages((prev) => [
         ...prev,
-        { id: aiMsgId, sender: 'ai', text: replyText, time: currentTime },
+        { id: aiMsgId, sender: 'ai', text: replyText, time: currentTime, providerUsed: usedProvider },
       ]);
     } catch (err: any) {
-      console.error('Lỗi kết nối AI:', err);
+      console.warn('SmartMeal AI fallback to local engine:', err);
+      const safeReply = buildOfflineSmartMealReply(text, {
+        userName: userProfile?.name || currentUser?.fullName || 'Bạn',
+        remainingBudget: Number(budget?.remainingWeek ?? 0),
+        allergies: Array.isArray(userProfile?.allergies) ? userProfile.allergies.filter(Boolean) : [],
+        fullWebContext: fullContext,
+      });
+      setActiveProvider('SmartMeal SQL Engine');
       setMessages((prev) => [
         ...prev,
         {
           id: aiMsgId,
           sender: 'ai',
-          text: `⚠️ Không thể phản hồi từ SmartMeal AI: ${err?.message || 'Lỗi mạng hoặc API quá tải'}. Vui lòng thử lại sau giây lát.`,
+          text: safeReply,
           time: currentTime,
+          providerUsed: 'SmartMeal SQL Engine',
         },
       ]);
     } finally {
@@ -645,9 +709,12 @@ export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({ isOpen, onCl
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="font-bold text-sm">SmartMeal AI Studio</h3>
-                <span className="inline-flex items-center gap-1 text-[10px] bg-emerald-500/25 text-emerald-200 border border-emerald-400/30 px-2 py-0.5 rounded-full font-mono font-bold">
+                <span
+                  className="inline-flex items-center gap-1 text-[10px] bg-emerald-500/25 text-emerald-100 border border-emerald-400/30 px-2 py-0.5 rounded-full font-mono font-bold"
+                  title="Tầng AI đang phản hồi (Auto-Fallback 4 tầng)"
+                >
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping"></span>
-                  SmartMeal Live
+                  {activeProvider}
                 </span>
               </div>
               <p className="text-[11px] text-indigo-100 mt-0.5">
@@ -725,27 +792,46 @@ export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({ isOpen, onCl
 
               {/* Bong bóng tin nhắn (Mở rộng toàn bộ chiều rộng cho AI để bảng không bị co dúm) */}
               <div
-                className={`rounded-2xl p-4 shadow-xs relative transition-all ${
+                className={`rounded-2xl p-4 shadow-xs relative transition-all min-w-0 ${
                   msg.sender === 'user'
                     ? 'bg-emerald-600 text-white rounded-tr-none max-w-[85%] sm:max-w-[75%]'
                     : 'bg-white border border-slate-200/90 text-slate-800 rounded-tl-none w-full max-w-full sm:max-w-[95%]'
                 }`}
               >
                 {msg.sender === 'user' ? (
-                  <p className="text-xs leading-relaxed whitespace-pre-wrap font-medium">{msg.text}</p>
+                  <p
+                    className="text-xs sm:text-[13px] leading-relaxed whitespace-pre-wrap break-words font-medium text-white"
+                    style={{ color: '#ffffff' }}
+                  >
+                    {msg?.text ?? (msg as any)?.content ?? ''}
+                  </p>
                 ) : (
-                  renderFormattedText(msg.text)
+                  renderFormattedText(String(msg?.text ?? (msg as any)?.content ?? ''))
                 )}
 
-                <div className="flex items-center justify-between mt-2 pt-1 border-t border-black/5 text-[10px]">
-                  <span className={msg.sender === 'user' ? 'text-emerald-100' : 'text-slate-400'}>
-                    {msg.time}
-                  </span>
+                <div
+                  className={`flex items-center justify-between gap-2 mt-2 pt-1.5 border-t text-[10px] ${
+                    msg.sender === 'user' ? 'border-white/20' : 'border-black/5'
+                  }`}
+                >
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className={msg.sender === 'user' ? 'text-emerald-50' : 'text-slate-400'}>
+                      {msg.time}
+                    </span>
+                    {msg.sender === 'ai' && msg.providerUsed && (
+                      <span
+                        className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border text-[9px] font-semibold tracking-tight ${getProviderBadgeStyle(msg.providerUsed)}`}
+                      >
+                        <Sparkles className="w-2.5 h-2.5 opacity-80" />
+                        {msg.providerUsed}
+                      </span>
+                    )}
+                  </div>
 
                   {msg.sender === 'ai' && (
                     <button
-                      onClick={() => handleCopy(msg.id, msg.text)}
-                      className="opacity-0 group-hover:opacity-100 transition-opacity text-slate-400 hover:text-indigo-600 flex items-center gap-1 cursor-pointer"
+                      onClick={() => handleCopy(msg.id, String(msg?.text ?? (msg as any)?.content ?? ''))}
+                      className="opacity-0 group-hover:opacity-100 transition-opacity text-slate-400 hover:text-indigo-600 flex items-center gap-1 cursor-pointer shrink-0"
                       title="Sao chép nội dung"
                     >
                       {copiedId === msg.id ? (
