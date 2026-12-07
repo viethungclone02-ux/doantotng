@@ -1,5 +1,6 @@
 import React from 'react';
 import { useApp } from '../../context/AppContext';
+import { getInitialsFromName } from '../admin/AdminAccountProfilePage';
 import {
   LayoutDashboard,
   UtensilsCrossed,
@@ -13,7 +14,8 @@ import {
   HeartPulse,
   LogOut,
   X,
-  Shield
+  Shield,
+  ChevronRight
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -234,19 +236,39 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </button>
           )}
 
-          <div className="p-2 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5 min-w-0">
+          <div
+            className={`p-2 rounded-xl border flex items-center justify-between gap-2 transition-all ${
+              activeTab === 'user-profile'
+                ? 'bg-emerald-50/70 border-emerald-300 ring-1 ring-emerald-500/20'
+                : 'bg-slate-50 border-slate-100 hover:border-emerald-200'
+            }`}
+          >
+            <button
+              type="button"
+              onClick={() => handleNavClick('user-profile')}
+              title="Mở trang Hồ sơ cá nhân"
+              className="flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer group"
+            >
               <div
-                className={`w-9 h-9 rounded-full font-bold flex items-center justify-center text-xs shrink-0 ring-2 ${currentUser?.role === 'Admin'
-                  ? 'bg-indigo-100 text-indigo-700 ring-indigo-500/20'
-                  : 'bg-emerald-100 text-emerald-700 ring-emerald-500/20'
-                  }`}
+                className={`w-9 h-9 rounded-full overflow-hidden font-bold flex items-center justify-center text-xs shrink-0 ring-2 ${
+                  currentUser?.role === 'Admin'
+                    ? 'bg-indigo-100 text-indigo-700 ring-indigo-500/20'
+                    : 'bg-emerald-100 text-emerald-700 ring-emerald-500/20'
+                }`}
               >
-                {(currentUser?.fullName || userProfile.name).split(' ').map((n) => n[0]).slice(-2).join('')}
+                {currentUser?.avatarUrl ? (
+                  <img
+                    src={currentUser.avatarUrl}
+                    alt={currentUser.fullName}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  getInitialsFromName(currentUser?.fullName || userProfile.name)
+                )}
               </div>
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-1.5">
-                  <p className="text-xs font-bold text-slate-800 truncate">
+                  <p className="text-xs font-bold text-slate-800 group-hover:text-emerald-700 transition-colors truncate">
                     {currentUser?.fullName || userProfile.name}
                   </p>
                   {currentUser?.role === 'Admin' && (
@@ -259,7 +281,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   {currentUser?.email || 'nguyenvanminh@gmail.com'}
                 </p>
               </div>
-            </div>
+              <ChevronRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-emerald-600 group-hover:translate-x-0.5 transition-all shrink-0" />
+            </button>
 
             <button
               type="button"

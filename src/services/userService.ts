@@ -47,7 +47,40 @@ export interface IngredientSearchResult {
   AllergenName?: string | null;
 }
 
+export interface AccountInfoData {
+  userId: number;
+  email: string;
+  fullName: string;
+  phoneNumber?: string;
+  avatarUrl?: string;
+  role: 'User' | 'Admin';
+  status: string;
+  createdAt?: string;
+  accessToken?: string;
+}
+
 export const userService = {
+  async getAccount(): Promise<AccountInfoData | null> {
+    try {
+      const res = await fetchApi<{ success: boolean; data: AccountInfoData }>('/user/account');
+      return res.data;
+    } catch {
+      return null;
+    }
+  },
+
+  async updateAccount(payload: {
+    fullName: string;
+    email: string;
+    phoneNumber?: string;
+    avatarUrl?: string | null;
+  }): Promise<{ success: boolean; message: string; data: AccountInfoData }> {
+    return fetchApi('/user/account', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+  },
+
   // Lấy thông tin hồ sơ người dùng thực tế từ Database SQL Server theo JWT Token
   async getProfile(userId?: number): Promise<UserProfileResponse> {
     return fetchApi<UserProfileResponse>('/user/profile');

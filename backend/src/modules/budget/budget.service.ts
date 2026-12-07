@@ -85,17 +85,80 @@ export class BudgetService {
         `SELECT 
           b.TransactionId,
           b.TransactionDate,
+          b.CreatedAt,
           b.AmountVND,
           b.Category,
           ISNULL(s.StoreName, N'Chợ Dân Sinh') AS StoreName,
           ISNULL(s.StoreCode, 'CHO') AS StoreCode,
-          b.Notes
+          b.Notes,
+          b.OcrDetectedDetails
         FROM Budget_Transactions b
         LEFT JOIN Store_Locations s ON b.StoreId = s.StoreId
         WHERE b.UserId = @0 AND b.IsDeleted = 0
         ORDER BY b.TransactionDate DESC, b.TransactionId DESC`,
         [userId]
       );
+
+      // Bổ sung danh sách mặt hàng thực tế cho các giao dịch cũ chưa lưu mảng foodItems trong OcrDetectedDetails
+      for (const tx of items) {
+        let parsed: any = {};
+        if (tx.OcrDetectedDetails) {
+          try {
+            parsed = JSON.parse(tx.OcrDetectedDetails);
+          } catch {}
+        }
+
+        const hasSavedItems =
+          (Array.isArray(parsed.foodItems) && parsed.foodItems.length > 0) ||
+          (Array.isArray(parsed.householdItems) && parsed.householdItems.length > 0);
+
+        if (!hasSavedItems && tx.CreatedAt) {
+          try {
+            if (typeof tx.Notes === 'string' && tx.Notes.startsWith('Hoàn tất lịch đi chợ:')) {
+              const schedItems = await this.dataSource.query(
+                `SELECT si.IngredientName AS cleanName, si.CustomQuantityG AS quantity, si.Unit AS unit, si.EstimatedCostVND AS price
+                 FROM Shopping_Schedule_Items si
+                 INNER JOIN Shopping_Schedules ss ON si.ScheduleId = ss.ScheduleId
+                 WHERE ss.UserId = @0
+                   AND si.IsChecked = 1
+                   AND ABS(DATEDIFF(SECOND, ISNULL(ss.CompletedAt, ss.CreatedAt), @1)) <= 180`,
+                [userId, tx.CreatedAt]
+              );
+              if (Array.isArray(schedItems) && schedItems.length > 0) {
+                parsed.foodItems = schedItems.map((it: any) => ({
+                  cleanName: it.cleanName,
+                  quantity: Number(it.quantity) || 1,
+                  unit: it.unit || 'g',
+                  price: Number(it.price) || 0,
+                  compartment: 'CoolChiller',
+                }));
+                tx.OcrDetectedDetails = JSON.stringify(parsed);
+                continue;
+              }
+            }
+
+            const pantryMatch = await this.dataSource.query(
+              `SELECT i.IngredientName AS cleanName, v.InitialQuantity AS quantity, v.Unit AS unit, v.Compartment AS compartment
+               FROM Virtual_Pantry_Items v
+               INNER JOIN Ingredients i ON v.IngredientId = i.IngredientId
+               WHERE v.UserId = @0
+                 AND ABS(DATEDIFF(SECOND, v.CreatedAt, @1)) <= 180
+               ORDER BY v.PantryItemId ASC`,
+              [userId, tx.CreatedAt]
+            );
+            if (Array.isArray(pantryMatch) && pantryMatch.length > 0) {
+              parsed.foodItems = pantryMatch.map((it: any) => ({
+                cleanName: it.cleanName,
+                quantity: Number(it.quantity) || 1,
+                unit: it.unit || 'g',
+                price: 0,
+                compartment: it.compartment || 'CoolChiller',
+              }));
+              tx.OcrDetectedDetails = JSON.stringify(parsed);
+            }
+          } catch {}
+        }
+      }
 
       return {
         success: true,
@@ -152,6 +215,24 @@ export class BudgetService {
       const category = (dto.category || 'Đi chợ').replace(/\s*\(Nhập tay\)/gi, '').trim();
       const notes = (dto.notes || 'Đi chợ mua thực phẩm').replace(/\s*•\s*.*$/, '').replace(/\s*\(Nhập tay\)/gi, '').trim();
 
+      const manualDetailsJson = JSON.stringify({
+        source: 'MANUAL',
+        storeName: cleanStore,
+        totalBillAmount: amount,
+        foodCount: Array.isArray(dto.foodItems) ? dto.foodItems.length : 0,
+        foodItems: Array.isArray(dto.foodItems)
+          ? dto.foodItems
+              .filter((f: any) => (f.cleanName || f.name || '').trim().length > 0)
+              .map((f: any) => ({
+                cleanName: (f.cleanName || f.name).trim(),
+                quantity: Number(f.quantity) || 1,
+                unit: f.unit || 'phần',
+                price: Number(f.price) || 0,
+                compartment: f.compartment || 'CoolChiller',
+              }))
+          : [],
+      });
+
       const txInsert = await this.dataSource.query(
         `INSERT INTO Budget_Transactions (
           UserId, 
@@ -160,11 +241,12 @@ export class BudgetService {
           Category, 
           StoreId, 
           Notes, 
+          OcrDetectedDetails,
           IsDeleted
         ) 
         OUTPUT INSERTED.TransactionId
-        VALUES (@0, @1, @2, @3, @4, @5, 0)`,
-        [userId, transDate, amount, category, storeId, notes]
+        VALUES (@0, @1, @2, @3, @4, @5, @6, 0)`,
+        [userId, transDate, amount, category, storeId, notes, manualDetailsJson]
       );
 
       const transactionId = txInsert[0]?.TransactionId;

@@ -526,6 +526,30 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         setPantrySummary(updatedPantry);
         try {
           localStorage.setItem(pantryKey, JSON.stringify(updatedPantry));
+          const compMap: Record<string, 'ngan_mat' | 'ngan_dong' | 'do_kho'> = {
+            CoolChiller: 'ngan_mat',
+            Freezer: 'ngan_dong',
+            DryPantry: 'do_kho',
+          };
+          const mappedFullPantry = raw.map((it: any) => {
+            const days = it.DaysRemaining !== undefined ? Number(it.DaysRemaining) : 5;
+            return {
+              id: String(it.PantryItemId),
+              name: it.IngredientName || it.ingredientName || it.name,
+              compartment: compMap[it.Compartment] || 'ngan_mat',
+              currentAmount: Number(it.CurrentQuantity ?? 1),
+              initialAmount: Number(it.InitialQuantity ?? it.CurrentQuantity ?? 1),
+              unit: it.Unit || 'g',
+              purchaseDate: it.PurchaseDate ? new Date(it.PurchaseDate).toLocaleDateString('vi-VN') : 'Hôm nay',
+              daysLeft: days,
+              status: days <= 1 ? 'danger' : days <= 3 ? 'warning' : 'safe',
+              warningNote: days <= 1 ? 'Cận date: Còn 1 ngày' : days <= 3 ? `Cận date: Còn ${days} ngày` : undefined,
+            };
+          });
+          localStorage.setItem(
+            getUserStorageKey(user.userId, 'virtual_pantry_items'),
+            JSON.stringify(mappedFullPantry)
+          );
         } catch { }
       }
 
@@ -549,11 +573,18 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     }
   };
 
-  // Tự động đồng bộ mỗi khi User đăng nhập hoặc tải lại trang
+  // Tự động đồng bộ mỗi khi User đăng nhập, tải lại trang hoặc vừa quét hóa đơn OCR thành công
   useEffect(() => {
     if (currentUser) {
       loadUserDataForUser(currentUser);
     }
+    const handleReceiptSynced = () => {
+      if (currentUser) {
+        loadUserDataForUser(currentUser);
+      }
+    };
+    window.addEventListener('smartmeal_receipt_synced', handleReceiptSynced);
+    return () => window.removeEventListener('smartmeal_receipt_synced', handleReceiptSynced);
   }, [currentUser?.userId]);
 
   // Đăng nhập hệ thống kết nối Stored Procedure SQL Server

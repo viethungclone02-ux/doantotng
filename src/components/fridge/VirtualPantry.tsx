@@ -264,7 +264,9 @@ export const VirtualPantry: React.FC = () => {
             const parsedLocal = JSON.parse(savedLocal);
             if (Array.isArray(parsedLocal)) {
               const backendNames = new Set(mappedItems.map((m) => m.name.toLowerCase()));
-              const extraLocal = parsedLocal.filter((l: any) => !backendNames.has(l.name.toLowerCase()));
+              const extraLocal = parsedLocal.filter(
+                (l: any) => String(l.id).startsWith('custom-') && !backendNames.has(String(l.name || '').toLowerCase())
+              );
               const combined = [...mappedItems, ...extraLocal];
               setItems(combined);
               localStorage.setItem(pantryStorageKey, JSON.stringify(combined));
@@ -303,15 +305,6 @@ export const VirtualPantry: React.FC = () => {
 
     const handleSync = () => {
       loadPantryFromBackend();
-      try {
-        const saved = localStorage.getItem(pantryStorageKey);
-        if (saved) {
-          const parsed = JSON.parse(saved);
-          if (Array.isArray(parsed)) {
-            setItems(parsed);
-          }
-        }
-      } catch { }
     };
 
     window.addEventListener('smartmeal_pantry_updated', handleSync);

@@ -5,10 +5,13 @@ export interface AdminProfile {
   email: string;
   fullName: string;
   phoneNumber?: string;
+  avatarUrl?: string;
   role: 'Admin';
   status: string;
   createdAt: string;
+  updatedAt?: string;
   permissions: string[];
+  accessToken?: string;
 }
 
 export interface SystemStatusData {
@@ -268,6 +271,18 @@ export const adminService = {
     } catch {
       return null;
     }
+  },
+
+  async updateProfile(payload: {
+    fullName: string;
+    email: string;
+    phoneNumber?: string;
+    avatarUrl?: string | null;
+  }): Promise<{ success: boolean; message: string; data: AdminProfile }> {
+    return await fetchApi('/admin/profile', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
   },
 
   async getSystemStatus(): Promise<SystemStatusData> {

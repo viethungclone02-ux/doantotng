@@ -19,6 +19,19 @@
   }
 }
 
+@keyframes subtleBounceBadge {
+  0%, 100% {
+    transform: translateY(0) scale(1);
+  }
+  45% {
+    transform: translateY(-3px) scale(1.04);
+  }
+}
+
+.animate-badge-pop {
+  animation: subtleBounceBadge 1.8s ease-in-out infinite;
+}
+
 /* Chế độ Tối (Dark Mode) toàn hệ thống - giữ nguyên màu ảnh/logo */
 html.dark {
   filter: invert(0.92) hue-rotate(180deg);

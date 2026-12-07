@@ -49,10 +49,15 @@ export class AdminController {
     return rawIp || '127.0.0.1';
   }
 
-  // 1. TỔNG QUAN HỆ THỐNG
+  // 1. TỔNG QUAN HỆ THỐNG & HỒ SƠ QUẢN TRỊ VIÊN
   @Get('profile')
   async getProfile(@Req() req: AuthenticatedRequest) {
     return this.adminService.getProfile(req.user.userId);
+  }
+
+  @Put('profile')
+  async updateProfile(@Body() body: any, @Req() req: AuthenticatedRequest) {
+    return this.adminService.updateProfile(req.user.userId, body, this.extractClientIp(req));
   }
 
   @Get('system-status')

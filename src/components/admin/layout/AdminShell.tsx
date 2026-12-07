@@ -36,6 +36,7 @@ export const AdminShell: React.FC<AdminShellProps> = ({
       {/* Header Admin */}
       <AdminHeader
         activeTab={activeTab}
+        onSelectTab={handleTabChange}
         onToggleMobileMenu={() => setIsMobileMenuOpen((prev) => !prev)}
         onSwitchToUserView={onSwitchToUserView}
       />

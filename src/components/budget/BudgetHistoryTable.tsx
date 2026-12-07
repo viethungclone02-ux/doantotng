@@ -13,12 +13,36 @@ import {
   Sparkles, 
   Coins, 
   Layers,
-  Edit3
+  Edit3,
+  Eye,
+  X,
+  Refrigerator,
+  ShoppingBag
 } from 'lucide-react';
 import { useApp, getUserStorageKey } from '../../context/AppContext';
 import { budgetService } from '../../services/budgetService';
 import { ReceiptScannerModal } from '../scanner/ReceiptScannerModal';
 import { ManualExpenseModal } from './ManualExpenseModal';
+
+interface PurchasedDetailItem {
+  cleanName: string;
+  rawName?: string;
+  subCategory?: string;
+  compartment?: 'CoolChiller' | 'Freezer' | 'DryPantry' | string;
+  quantity?: number;
+  unit?: string;
+  price?: number;
+}
+
+interface ParsedTransactionDetails {
+  receiptCode?: string | null;
+  foodTotalAmount?: number;
+  householdTotalAmount?: number;
+  foodCount?: number;
+  householdCount?: number;
+  foodItems: PurchasedDetailItem[];
+  householdItems: PurchasedDetailItem[];
+}
 
 interface TransactionRow {
   id: string;
@@ -29,6 +53,51 @@ interface TransactionRow {
   cost: number; // Tiền chi
   receiptStatus: 'Đã quét OCR' | 'Nhập tay';
   dateStr: string;
+  detailsJson?: string | null;
+}
+
+function parseTransactionDetails(row: TransactionRow): ParsedTransactionDetails {
+  let raw: any = {};
+  if (row.detailsJson) {
+    try {
+      raw = JSON.parse(row.detailsJson);
+    } catch {}
+  }
+
+  let foodItems: PurchasedDetailItem[] = Array.isArray(raw.foodItems) ? raw.foodItems : [];
+  const householdItems: PurchasedDetailItem[] = Array.isArray(raw.householdItems) ? raw.householdItems : [];
+
+  // Dự phòng cho các giao dịch cũ chỉ lưu chuỗi tóm tắt "Món A + Món B + ..."
+  if (foodItems.length === 0 && householdItems.length === 0 && row.name) {
+    const summaryPart = row.name.replace(/\s*•\s*.*$/, '').replace(/^Hoàn tất lịch đi chợ:\s*/i, '').trim();
+    const parts = summaryPart
+      .split(/\s*\+\s*/)
+      .map((s) => s.trim())
+      .filter((s) => s.length > 0 && !/^\d+\s*món khác$/i.test(s));
+    if (parts.length > 0) {
+      foodItems = parts.map((p) => ({ cleanName: p }));
+    }
+  }
+
+  return {
+    receiptCode: raw.receiptCode || null,
+    foodTotalAmount: typeof raw.foodTotalAmount === 'number' ? raw.foodTotalAmount : undefined,
+    householdTotalAmount: typeof raw.householdTotalAmount === 'number' ? raw.householdTotalAmount : undefined,
+    foodCount: typeof raw.foodCount === 'number' ? raw.foodCount : foodItems.length,
+    householdCount: typeof raw.householdCount === 'number' ? raw.householdCount : householdItems.length,
+    foodItems,
+    householdItems,
+  };
+}
+
+function getCompartmentBadge(compartment?: string) {
+  if (compartment === 'Freezer') {
+    return { label: 'Ngăn Đông', cls: 'bg-sky-50 text-sky-700 border-sky-200' };
+  }
+  if (compartment === 'DryPantry') {
+    return { label: 'Tủ Đồ Khô', cls: 'bg-amber-50 text-amber-700 border-amber-200' };
+  }
+  return { label: 'Ngăn Mát', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' };
 }
 
 export const BudgetHistoryTable: React.FC = () => {
@@ -50,6 +119,7 @@ export const BudgetHistoryTable: React.FC = () => {
   // Trạng thái mở Modal
   const [isScanModalOpen, setIsScanModalOpen] = useState(false);
   const [isManualModalOpen, setIsManualModalOpen] = useState(false);
+  const [selectedTx, setSelectedTx] = useState<TransactionRow | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const showToast = (msg: string) => {
@@ -77,6 +147,7 @@ export const BudgetHistoryTable: React.FC = () => {
             dateStr: item.TransactionDate
               ? new Date(item.TransactionDate).toLocaleDateString('vi-VN')
               : 'Hôm nay',
+            detailsJson: item.OcrDetectedDetails || null,
           };
         });
         setTransactions(mapped);
@@ -211,6 +282,23 @@ export const BudgetHistoryTable: React.FC = () => {
       header: 'Ngày Ghi Nhận',
       sortable: true,
       align: 'right',
+    },
+    {
+      key: 'actions',
+      header: 'Chi Tiết',
+      sortable: false,
+      align: 'right',
+      render: (row) => (
+        <button
+          type="button"
+          onClick={() => setSelectedTx(row)}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200/80 text-xs font-bold transition-colors cursor-pointer"
+          title="Xem chi tiết các món đã mua"
+        >
+          <Eye className="w-3.5 h-3.5" />
+          <span>Chi tiết</span>
+        </button>
+      ),
     },
   ];
 
@@ -352,6 +440,216 @@ export const BudgetHistoryTable: React.FC = () => {
         onClose={() => setIsManualModalOpen(false)}
         onSuccess={handleManualSuccess}
       />
+
+      {/* MODAL 3: XEM CHI TIẾT ĐỒ ĐÃ MUA TRONG GIAO DỊCH */}
+      {selectedTx && (() => {
+        const parsed = parseTransactionDetails(selectedTx);
+        const cleanTitle = (selectedTx.name || 'Chi tiết giao dịch')
+          .replace(/\s*•\s*.*$/, '')
+          .replace(/\s*\(Nhập tay\)/gi, '')
+          .trim();
+        const displayStore =
+          (selectedTx.storeName || '').trim() ||
+          selectedTx.name?.match(/\s*•\s*(.*)$/)?.[1]?.trim() ||
+          'Chợ Dân Sinh';
+
+        return (
+          <div
+            onClick={() => setSelectedTx(null)}
+            className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-150"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-xl w-full max-h-[88vh] flex flex-col overflow-hidden animate-in zoom-in-95 duration-200"
+            >
+              {/* Header */}
+              <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-10 h-10 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center shrink-0">
+                    <Receipt className="w-5 h-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="text-sm sm:text-base font-black text-slate-900 truncate">
+                      Chi Tiết Đồ Đã Mua
+                    </h3>
+                    <p className="text-xs text-slate-500 truncate">
+                      {displayStore} • {selectedTx.dateStr}
+                      {parsed.receiptCode ? ` • Mã HĐ: ${parsed.receiptCode}` : ''}
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setSelectedTx(null)}
+                  className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              {/* Body */}
+              <div className="p-6 overflow-y-auto space-y-5 text-xs">
+                {/* Tóm tắt hóa đơn */}
+                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-3 flex-wrap">
+                  <div className="space-y-1 min-w-0">
+                    <p className="font-extrabold text-slate-900 text-sm">{cleanTitle}</p>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-white border border-slate-200 text-slate-700 font-semibold text-[11px]">
+                        <Store className="w-3 h-3 text-emerald-600" />
+                        {displayStore}
+                      </span>
+                      <span
+                        className={`text-[11px] font-bold px-2.5 py-0.5 rounded-lg border ${
+                          selectedTx.receiptStatus === 'Đã quét OCR'
+                            ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                            : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                        }`}
+                      >
+                        {selectedTx.receiptStatus}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="text-right shrink-0">
+                    <span className="text-[11px] text-slate-500 block">Tổng thanh toán</span>
+                    <span className="text-lg font-black text-rose-600">
+                      -{formatVND(selectedTx.cost)}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Danh sách Thực phẩm đã mua */}
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <h4 className="font-extrabold text-slate-800 text-xs uppercase tracking-wider flex items-center gap-1.5">
+                      <Refrigerator className="w-4 h-4 text-emerald-600" />
+                      <span>Thực phẩm đi chợ ({parsed.foodItems.length} món)</span>
+                    </h4>
+                    {parsed.foodTotalAmount !== undefined && parsed.foodTotalAmount > 0 && (
+                      <span className="font-bold text-emerald-700">
+                        {formatVND(parsed.foodTotalAmount)}
+                      </span>
+                    )}
+                  </div>
+
+                  {parsed.foodItems.length > 0 ? (
+                    <div className="divide-y divide-slate-100 rounded-2xl border border-slate-200/80 overflow-hidden bg-white">
+                      {parsed.foodItems.map((item, idx) => {
+                        const badge = getCompartmentBadge(item.compartment);
+                        return (
+                          <div
+                            key={idx}
+                            className="px-4 py-3 flex items-center justify-between gap-3 hover:bg-slate-50/70 transition-colors"
+                          >
+                            <div className="min-w-0 space-y-0.5">
+                              <p className="font-bold text-slate-800 text-xs sm:text-sm truncate">
+                                {item.cleanName}
+                              </p>
+                              <div className="flex items-center gap-2 flex-wrap text-[11px] text-slate-500">
+                                {item.quantity ? (
+                                  <span className="font-semibold text-slate-600">
+                                    SL: {item.quantity} {item.unit || ''}
+                                  </span>
+                                ) : null}
+                                {item.compartment && (
+                                  <span
+                                    className={`px-2 py-0.2 rounded-md border text-[10px] font-bold ${badge.cls}`}
+                                  >
+                                    {badge.label}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+
+                            {item.price && item.price > 0 ? (
+                              <span className="font-extrabold text-slate-900 shrink-0">
+                                {formatVND(item.price)}
+                              </span>
+                            ) : null}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <p className="text-slate-400 italic py-2">
+                      Không có danh sách thực phẩm chi tiết cho khoản chi này.
+                    </p>
+                  )}
+                </div>
+
+                {/* Danh sách Đồ gia dụng / tiêu dùng (nếu có) */}
+                {(parsed.householdItems.length > 0 || (parsed.householdCount ?? 0) > 0) && (
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <h4 className="font-extrabold text-slate-800 text-xs uppercase tracking-wider flex items-center gap-1.5">
+                        <ShoppingBag className="w-4 h-4 text-amber-600" />
+                        <span>
+                          Đồ gia dụng &amp; tiêu dùng ({parsed.householdItems.length || parsed.householdCount} món)
+                        </span>
+                      </h4>
+                      {parsed.householdTotalAmount !== undefined && parsed.householdTotalAmount > 0 && (
+                        <span className="font-bold text-amber-700">
+                          {formatVND(parsed.householdTotalAmount)}
+                        </span>
+                      )}
+                    </div>
+
+                    {parsed.householdItems.length > 0 ? (
+                      <div className="divide-y divide-slate-100 rounded-2xl border border-amber-200/70 overflow-hidden bg-amber-50/20">
+                        {parsed.householdItems.map((item, idx) => (
+                          <div
+                            key={idx}
+                            className="px-4 py-3 flex items-center justify-between gap-3"
+                          >
+                            <div className="min-w-0">
+                              <p className="font-bold text-slate-800 text-xs sm:text-sm truncate">
+                                {item.cleanName}
+                              </p>
+                              {item.quantity ? (
+                                <p className="text-[11px] text-slate-500">
+                                  SL: {item.quantity} {item.unit || 'cái'} • Không cất tủ lạnh
+                                </p>
+                              ) : null}
+                            </div>
+                            {item.price && item.price > 0 ? (
+                              <span className="font-extrabold text-amber-800 shrink-0">
+                                {formatVND(item.price)}
+                              </span>
+                            ) : null}
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="px-4 py-3 rounded-2xl border border-amber-200/70 bg-amber-50/30 flex items-center justify-between text-slate-600">
+                        <span>
+                          {parsed.householdCount} mặt hàng tiêu dùng / gia dụng đã lọc riêng khỏi Tủ lạnh
+                        </span>
+                        {parsed.householdTotalAmount ? (
+                          <span className="font-bold text-amber-800">
+                            {formatVND(parsed.householdTotalAmount)}
+                          </span>
+                        ) : null}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* Footer */}
+              <div className="px-6 py-4 bg-slate-50 border-t border-slate-100 flex justify-end shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setSelectedTx(null)}
+                  className="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-emerald-600 text-white text-xs font-bold transition-colors cursor-pointer"
+                >
+                  Đóng
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
     </div>
   );

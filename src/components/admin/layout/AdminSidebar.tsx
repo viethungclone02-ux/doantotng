@@ -1,5 +1,6 @@
 import React from 'react';
 import { useApp } from '../../../context/AppContext';
+import { getInitialsFromName } from '../AdminAccountProfilePage';
 import {
   LayoutDashboard,
   UtensilsCrossed,
@@ -11,7 +12,8 @@ import {
   ExternalLink,
   HeartPulse,
   X,
-  BellRing
+  BellRing,
+  ChevronRight
 } from 'lucide-react';
 
 export type AdminTabType =
@@ -21,7 +23,8 @@ export type AdminTabType =
   | 'admin-pricing'
   | 'admin-users'
   | 'admin-notifications'
-  | 'admin-audit';
+  | 'admin-audit'
+  | 'admin-profile';
 
 interface AdminSidebarProps {
   activeTab?: string;
@@ -200,13 +203,30 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
             </span>
           </div>
 
-          <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-900 border border-slate-800">
+          <button
+            type="button"
+            onClick={() => handleNavClick('admin-profile')}
+            title="Mở trang Hồ sơ cá nhân"
+            className={`w-full flex items-center justify-between gap-2 p-2.5 rounded-xl border text-left transition-all cursor-pointer group ${
+              activeTab === 'admin-profile'
+                ? 'bg-emerald-950/60 border-emerald-500/60 ring-1 ring-emerald-500/30'
+                : 'bg-slate-900 hover:bg-slate-800/90 border-slate-800 hover:border-emerald-500/40'
+            }`}
+          >
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-9 h-9 rounded-full bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 flex items-center justify-center font-bold text-xs shrink-0">
-                AD
+              <div className="w-9 h-9 rounded-full overflow-hidden bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 flex items-center justify-center font-bold text-xs shrink-0">
+                {currentUser?.avatarUrl ? (
+                  <img
+                    src={currentUser.avatarUrl}
+                    alt={currentUser.fullName}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  getInitialsFromName(currentUser?.fullName)
+                )}
               </div>
               <div className="min-w-0">
-                <p className="text-xs font-bold text-white truncate">
+                <p className="text-xs font-bold text-white group-hover:text-emerald-300 transition-colors truncate">
                   {currentUser?.fullName || 'Quản Trị Viên'}
                 </p>
                 <p className="text-[11px] text-slate-400 truncate">
@@ -214,7 +234,14 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
                 </p>
               </div>
             </div>
-          </div>
+            <ChevronRight
+              className={`w-4 h-4 transition-all shrink-0 ${
+                activeTab === 'admin-profile'
+                  ? 'text-emerald-400 translate-x-0.5'
+                  : 'text-slate-500 group-hover:text-emerald-400 group-hover:translate-x-0.5'
+              }`}
+            />
+          </button>
 
           <button
             type="button"

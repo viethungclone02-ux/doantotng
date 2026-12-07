@@ -4,6 +4,7 @@ import {
   CheckoutGroceryDto,
   PreviewShoppingScheduleDto,
   SaveShoppingScheduleDto,
+  UpsertMarketPriceDto,
 } from './grocery.service';
 import { JwtAuthGuard, AuthenticatedRequest } from '../../common/auth/jwt-auth.guard';
 
@@ -11,6 +12,27 @@ import { JwtAuthGuard, AuthenticatedRequest } from '../../common/auth/jwt-auth.g
 @UseGuards(JwtAuthGuard)
 export class GroceryController {
   constructor(private readonly groceryService: GroceryService) {}
+
+  /**
+   * API: GET /api/grocery/market-prices
+   * Bảng Giá Tham Khảo Thị Trường (3 nơi chính + các siêu thị/cửa hàng khác mà User quét OCR / tự cập nhật)
+   */
+  @Get('market-prices')
+  async getMarketPrices(
+    @Query('search') search?: string,
+    @Query('category') category?: string
+  ) {
+    return this.groceryService.getMarketPrices(search, category);
+  }
+
+  /**
+   * API: POST /api/grocery/market-prices
+   * Cho phép User cập nhật giá thực tế vừa mua tại bất kỳ siêu thị / chợ / cửa hàng nào
+   */
+  @Post('market-prices')
+  async upsertMarketPrice(@Body() dto: UpsertMarketPriceDto) {
+    return this.groceryService.upsertMarketPrice(dto);
+  }
 
   /**
    * API: GET /api/grocery/compare hoặc /api/grocery/smart-list

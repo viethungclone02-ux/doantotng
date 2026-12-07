@@ -11,6 +11,7 @@ import { BentoDashboard } from './components/dashboard/BentoDashboard';
 import { OnboardingWizard, OnboardingData } from './components/onboarding/OnboardingWizard';
 import { AiAssistantModal } from './components/ai/AiAssistantModal';
 import { NutritionDietarySettings } from './components/settings/NutritionDietarySettings';
+import { UserAccountProfilePage } from './components/settings/UserAccountProfilePage';
 import { AuthPage } from './components/auth/AuthPage';
 import { UserAccount } from './services/authService';
 import { AdminShell } from './components/admin/layout/AdminShell';
@@ -21,6 +22,7 @@ import { StorePricingManagementTable } from './components/admin/StorePricingMana
 import { UserManagementTable } from './components/admin/UserManagementTable';
 import { AuditLogTable } from './components/admin/AuditLogTable';
 import { SystemNotificationAndConfigManager } from './components/admin/SystemNotificationAndConfigManager';
+import { AdminAccountProfilePage } from './components/admin/AdminAccountProfilePage';
 import { LandingPage } from './components/landing/LandingPage';
 import { ShoppingScheduler } from './components/grocery/ShoppingScheduler';
 import { Sparkles, CheckCircle2, ChevronRight, Lock, ArrowLeft } from 'lucide-react';
@@ -34,6 +36,8 @@ export type AppTabType =
   | 'admin-users'
   | 'admin-notifications'
   | 'admin-audit'
+  | 'admin-profile'
+  | 'user-profile'
   | 'budget-history'
   | 'virtual-pantry'
   | 'smart-cart'
@@ -55,6 +59,8 @@ const VALID_TABS: AppTabType[] = [
   'admin-users',
   'admin-notifications',
   'admin-audit',
+  'admin-profile',
+  'user-profile',
   'budget-history',
   'virtual-pantry',
   'smart-cart',
@@ -129,8 +135,18 @@ const AppContent: React.FC = () => {
     const handlePopState = () => {
       setActiveTab(getInitialTabFromLocation());
     };
+    const handleNavigateEvent = (e: Event) => {
+      const target = (e as CustomEvent<AppTabType>).detail;
+      if (target && VALID_TABS.includes(target)) {
+        navigateToTab(target);
+      }
+    };
     window.addEventListener('popstate', handlePopState);
-    return () => window.removeEventListener('popstate', handlePopState);
+    window.addEventListener('smartmeal_navigate_tab', handleNavigateEvent);
+    return () => {
+      window.removeEventListener('popstate', handlePopState);
+      window.removeEventListener('smartmeal_navigate_tab', handleNavigateEvent);
+    };
   }, []);
 
   // Lắng nghe phím tắt Ctrl+K (hoặc Cmd+K) để mở nhanh Trợ lý AI
@@ -187,6 +203,10 @@ const AppContent: React.FC = () => {
       navigateToTab('admin-users');
     } else if (tabId === 'admin-audit') {
       navigateToTab('admin-audit');
+    } else if (tabId === 'admin-profile') {
+      navigateToTab('admin-profile');
+    } else if (tabId === 'user-profile') {
+      navigateToTab('user-profile');
     } else if (tabId === 'settings' || tabId === 'nutrition-settings') {
       navigateToTab('nutrition-settings');
     } else if (tabId === 'ai-assistant') {
@@ -344,6 +364,11 @@ const AppContent: React.FC = () => {
 
         {/* Phân hệ 6: Nhật Ký Kiểm Toán Toàn Diện (Audit Logs) */}
         {activeTab === 'admin-audit' && <AuditLogTable />}
+
+        {/* Hồ sơ tài khoản Quản trị viên */}
+        {activeTab === 'admin-profile' && (
+          <AdminAccountProfilePage portal="admin" onNavigateTab={navigateToTab} />
+        )}
       </AdminShell>
     );
   }
@@ -400,7 +425,12 @@ const AppContent: React.FC = () => {
           </div>
         )}
 
-        {/* 0. Màn hình Cài Đặt Dinh Dưỡng, Tỷ Lệ Macro (Gym), Dị Ứng & Lịch Ăn Chay */}
+        {/* 0. Màn hình Hồ Sơ Cá Nhân Người Dùng */}
+        {activeTab === 'user-profile' && (
+          <UserAccountProfilePage onNavigateTab={navigateToTab} />
+        )}
+
+        {/* 0B. Màn hình Cài Đặt Dinh Dưỡng, Tỷ Lệ Macro (Gym), Dị Ứng & Lịch Ăn Chay */}
         {activeTab === 'nutrition-settings' && <NutritionDietarySettings />}
 
         {/* 1. Màn hình Bảng Chuẩn Lịch Sử Chi Tiêu (Đủ 4 cụm) */}

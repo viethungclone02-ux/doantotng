@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException, InternalServerErrorException, BadRequestException } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import * as crypto from 'crypto';
+import { signJwt } from '../../common/auth/jwt.util';
 
 @Injectable()
 export class AdminService {
@@ -73,13 +74,23 @@ export class AdminService {
     }
   }
 
+  private async ensureAvatarColumn(): Promise<void> {
+    try {
+      await this.dataSource.query(
+        `IF COL_LENGTH('dbo.Users', 'AvatarUrl') IS NULL
+         EXEC('ALTER TABLE dbo.Users ADD AvatarUrl NVARCHAR(MAX) NULL')`
+      );
+    } catch {}
+  }
+
   /**
-   * Lấy thông tin chi tiết của Quản trị viên
+   * Lấy thông tin chi tiết của Quản trị viên từ SQL Server
    */
   async getProfile(userId: number) {
     try {
+      await this.ensureAvatarColumn();
       const users = await this.dataSource.query(
-        `SELECT UserId, Email, FullName, PhoneNumber, Role, Status, CreatedAt
+        `SELECT UserId, Email, FullName, PhoneNumber, AvatarUrl, Role, Status, CreatedAt, UpdatedAt
          FROM Users 
          WHERE UserId = @0 AND IsDeleted = 0`,
         [userId]
@@ -96,10 +107,12 @@ export class AdminService {
           userId: admin.UserId,
           email: admin.Email,
           fullName: admin.FullName,
-          phoneNumber: admin.PhoneNumber,
+          phoneNumber: admin.PhoneNumber || '',
+          avatarUrl: admin.AvatarUrl || '',
           role: admin.Role,
           status: admin.Status,
           createdAt: admin.CreatedAt,
+          updatedAt: admin.UpdatedAt,
           permissions: [
             'DASHBOARD_VIEW',
             'RECIPES_MANAGE',
@@ -114,6 +127,103 @@ export class AdminService {
       if (err instanceof NotFoundException) throw err;
       throw new InternalServerErrorException(err.message || 'Lỗi khi lấy thông tin Quản trị viên.');
     }
+  }
+
+  /**
+   * Cập nhật thông tin tài khoản của chính Quản trị viên đang đăng nhập
+   */
+  async updateProfile(
+    userId: number,
+    body: {
+      fullName?: string;
+      email?: string;
+      phoneNumber?: string;
+      avatarUrl?: string | null;
+    },
+    clientIp: string = '127.0.0.1'
+  ) {
+    await this.ensureAvatarColumn();
+    const cleanName = (body.fullName || '').trim();
+    const cleanEmail = (body.email || '').trim().toLowerCase();
+    const cleanPhone = (body.phoneNumber || '').trim();
+
+    if (cleanName.length < 2) {
+      throw new BadRequestException('Họ và tên phải có tối thiểu 2 ký tự.');
+    }
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      throw new BadRequestException('Vui lòng nhập địa chỉ Email hợp lệ.');
+    }
+    if (cleanPhone && !/^[0-9+\s.-]{8,15}$/.test(cleanPhone)) {
+      throw new BadRequestException('Số điện thoại không hợp lệ (8 - 15 chữ số).');
+    }
+
+    const existingUsers = await this.dataSource.query(
+      `SELECT UserId, Email, FullName, PhoneNumber, AvatarUrl, Role, Status
+       FROM Users
+       WHERE UserId = @0 AND IsDeleted = 0`,
+      [userId]
+    );
+    if (!existingUsers || existingUsers.length === 0) {
+      throw new NotFoundException('Không tìm thấy tài khoản.');
+    }
+    const currentRecord = existingUsers[0];
+
+    const duplicateEmail = await this.dataSource.query(
+      `SELECT TOP 1 UserId FROM Users WHERE LOWER(Email) = LOWER(@0) AND UserId <> @1 AND IsDeleted = 0`,
+      [cleanEmail, userId]
+    );
+    if (duplicateEmail && duplicateEmail.length > 0) {
+      throw new BadRequestException('Địa chỉ Email này đã được sử dụng bởi một tài khoản khác.');
+    }
+
+    const resolvedAvatar =
+      body.avatarUrl === undefined
+        ? currentRecord.AvatarUrl || null
+        : body.avatarUrl && body.avatarUrl.trim()
+          ? body.avatarUrl.trim()
+          : null;
+
+    await this.dataSource.query(
+      `UPDATE Users
+       SET FullName = @1, Email = @2, PhoneNumber = @3, AvatarUrl = @4, UpdatedAt = SYSUTCDATETIME()
+       WHERE UserId = @0`,
+      [userId, cleanName, cleanEmail, cleanPhone || null, resolvedAvatar]
+    );
+
+    await this.writeAuditLog(
+      userId,
+      'UPDATE_OWN_PROFILE',
+      'Users',
+      String(userId),
+      JSON.stringify({
+        fullName: cleanName,
+        email: cleanEmail,
+        phoneNumber: cleanPhone || null,
+        avatarUpdated: body.avatarUrl !== undefined,
+      }),
+      clientIp,
+      JSON.stringify({
+        fullName: currentRecord.FullName,
+        email: currentRecord.Email,
+        phoneNumber: currentRecord.PhoneNumber || null,
+      })
+    );
+
+    const refreshed = await this.getProfile(userId);
+    const accessToken = signJwt({
+      userId,
+      email: cleanEmail,
+      role: currentRecord.Role,
+    });
+
+    return {
+      success: true,
+      message: 'Đã lưu thay đổi hồ sơ tài khoản thành công!',
+      data: {
+        ...refreshed.data,
+        accessToken,
+      },
+    };
   }
 
   /**

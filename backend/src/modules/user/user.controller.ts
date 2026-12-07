@@ -6,6 +6,18 @@ import { JwtAuthGuard, AuthenticatedRequest } from '../../common/auth/jwt-auth.g
 export class UserController {
   constructor(private readonly userService: UserService) {}
 
+  @Get('account')
+  @UseGuards(JwtAuthGuard)
+  async getAccount(@Req() req: AuthenticatedRequest) {
+    return this.userService.getAccountInfo(req.user.userId);
+  }
+
+  @Put('account')
+  @UseGuards(JwtAuthGuard)
+  async updateAccount(@Req() req: AuthenticatedRequest, @Body() body: any) {
+    return this.userService.updateAccountInfo(req.user.userId, body);
+  }
+
   @Get('profile')
   @UseGuards(JwtAuthGuard)
   async getProfile(@Req() req: AuthenticatedRequest) {

@@ -9,6 +9,7 @@ export interface BudgetTransactionData {
   StoreName: string;
   StoreCode: string;
   Notes?: string;
+  OcrDetectedDetails?: string | null;
 }
 
 export interface BudgetSummaryResponse {

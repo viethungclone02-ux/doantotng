@@ -17,7 +17,9 @@ import {
   AlertCircle,
   Loader2,
   KeyRound,
-  ChevronDown
+  ChevronDown,
+  Sun,
+  Moon
 } from 'lucide-react';
 import { UserAccount } from '../../services/authService';
 import { useApp } from '../../context/AppContext';
@@ -39,6 +41,20 @@ export const AuthPage: React.FC<AuthPageProps> = ({
 }) => {
   const { loginUser, registerUser } = useApp();
   const [mode, setMode] = useState<'login' | 'register'>(initialMode);
+  const [isDarkMode, setIsDarkMode] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('smartmeal_theme') === 'dark';
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', isDarkMode);
+    try {
+      localStorage.setItem('smartmeal_theme', isDarkMode ? 'dark' : 'light');
+    } catch {}
+  }, [isDarkMode]);
 
   useEffect(() => {
     setMode(initialMode);
@@ -263,16 +279,28 @@ export const AuthPage: React.FC<AuthPageProps> = ({
           </div>
         </button>
 
-        {onNavigateHome && (
+        <div className="flex items-center gap-2.5">
           <button
             type="button"
-            onClick={onNavigateHome}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/95 hover:bg-white border border-slate-200/90 text-sm font-bold text-slate-700 hover:text-emerald-700 shadow-xs transition-all cursor-pointer"
+            onClick={() => setIsDarkMode((prev) => !prev)}
+            className="w-10 h-10 rounded-xl bg-white/95 hover:bg-white border border-slate-200/90 flex items-center justify-center text-slate-600 hover:text-emerald-700 shadow-xs transition-all cursor-pointer shrink-0"
+            title={isDarkMode ? 'Chuyển sang Chế độ Sáng' : 'Chuyển sang Chế độ Tối'}
+            aria-label="Chuyển giao diện sáng tối"
           >
-            <ArrowLeft className="w-4 h-4" />
-            <span>Trang chủ</span>
+            {isDarkMode ? <Sun className="w-4 h-4 text-amber-500" /> : <Moon className="w-4 h-4" />}
           </button>
-        )}
+
+          {onNavigateHome && (
+            <button
+              type="button"
+              onClick={onNavigateHome}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/95 hover:bg-white border border-slate-200/90 text-sm font-bold text-slate-700 hover:text-emerald-700 shadow-xs transition-all cursor-pointer"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              <span>Trang chủ</span>
+            </button>
+          )}
+        </div>
       </div>
 
       {/* KHUNG TRUNG TÂM STUDIO CARD 2 CỘT RỘNG RÃI, DỄ ĐỌC */}
@@ -280,7 +308,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
         {/* =================================================================== */}
         {/* CỘT TRÁI (5 CỘT): DARK EDITORIAL SHOWCASE & NHẬN DIỆN LHU           */}
         {/* =================================================================== */}
-        <div className="hidden lg:flex lg:col-span-5 bg-gradient-to-br from-slate-900 via-[#0F172A] to-emerald-950 text-white p-11 xl:p-12 flex-col justify-between relative overflow-hidden select-none">
+        <div className="no-dark-invert hidden lg:flex lg:col-span-5 bg-gradient-to-br from-slate-900 via-[#0F172A] to-emerald-950 text-white p-11 xl:p-12 flex-col justify-between relative overflow-hidden select-none">
           <div className="absolute -top-20 -right-20 w-72 h-72 rounded-full bg-emerald-500/20 blur-3xl pointer-events-none" />
           <div className="absolute -bottom-24 -left-20 w-72 h-72 rounded-full bg-teal-400/15 blur-3xl pointer-events-none" />
 
@@ -418,14 +446,9 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                 <form onSubmit={handleLoginSubmit} noValidate className="space-y-5">
                   {/* Ô nhập Gmail chuẩn @gmail.com */}
                   <div>
-                    <div className="flex items-center justify-between mb-2">
-                      <label className="block text-sm font-bold text-slate-700">
-                        Địa chỉ Gmail
-                      </label>
-                      <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-lg border border-emerald-200/80">
-                        Định dạng @gmail.com
-                      </span>
-                    </div>
+                    <label className="block text-sm font-bold text-slate-700 mb-2">
+                      Địa chỉ Gmail
+                    </label>
                     <div className="relative">
                       <Mail className="w-5 h-5 absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
                       <input
@@ -645,14 +668,9 @@ export const AuthPage: React.FC<AuthPageProps> = ({
 
                   {/* Địa chỉ Gmail */}
                   <div>
-                    <div className="flex items-center justify-between mb-1.5">
-                      <label className="block text-sm font-bold text-slate-700">
-                        Địa chỉ Gmail
-                      </label>
-                      <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-lg border border-emerald-200/80">
-                        Định dạng @gmail.com
-                      </span>
-                    </div>
+                    <label className="block text-sm font-bold text-slate-700 mb-1.5">
+                      Địa chỉ Gmail
+                    </label>
                     <div className="relative">
                       <Mail className="w-5 h-5 absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
                       <input

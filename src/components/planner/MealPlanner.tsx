@@ -42,7 +42,15 @@ import {
   BellRing
 } from 'lucide-react';
 import { convertSolar2Lunar } from '../../utils/lunarCalendar';
-import { aiService } from '../../services/aiService';
+import {
+  aiService,
+  AiContextPayload,
+  checkTextHasAllergen,
+  containsFoodTerm,
+  extractIngredientFamilies,
+  calibrateDishNutritionAndMarketCost,
+} from '../../services/aiService';
+import { groceryService } from '../../services/groceryService';
 import { mealPlanService } from '../../services/mealPlanService';
 import { recipeService } from '../../services/recipeService';
 import { FALLBACK_USER_RECIPES } from '../recipe/RecipeDetailView';
@@ -411,29 +419,12 @@ export const MealPlanner: React.FC = () => {
 
     const warning = (dish.allergenWarning || '').toLowerCase();
     const name = (dish.name || '').toLowerCase();
-    const ingredientsText = (dish.ingredients || []).map((i) => i.name).join(' ').toLowerCase();
-    const instructions = (dish.instructions || '').toLowerCase();
-    const fullText = `${warning} ${name} ${ingredientsText} ${instructions}`;
+    const ingredientsText = (dish.ingredients || []).map((i) => i.name).join(' , ').toLowerCase();
+    // Chỉ kiểm tra tên món, nhãn cảnh báo và nguyên liệu thật (không quét câu hướng dẫn nấu để tránh bắt nhầm từ "hoàn thành" -> "hành")
+    const foodOnlyText = `${warning} , ${name} , ${ingredientsText}`;
 
     for (const kw of allergyKeywords) {
-      const lower = kw.toLowerCase();
-      let matched = false;
-      if (lower.includes('tôm') || lower.includes('cua') || lower.includes('hải sản') || lower.includes('seafood')) {
-        matched = ['tôm', 'cua', 'hải sản', 'sò', 'mực', 'nghêu'].some((t) => fullText.includes(t));
-      } else if (lower.includes('đậu phộng') || lower.includes('lạc') || lower.includes('peanut')) {
-        matched = ['đậu phộng', 'lạc', 'peanut'].some((t) => fullText.includes(t));
-      } else if (lower.includes('sữa') || lower.includes('lactose') || lower.includes('dairy')) {
-        matched = ['sữa bò', 'sữa tươi', 'lactose', 'phô mai', 'bơ tươi'].some((t) => fullText.includes(t));
-      } else if (lower.includes('trứng') || lower.includes('egg')) {
-        matched = fullText.includes('trứng');
-      } else if (lower.includes('gluten') || lower.includes('bột mì')) {
-        matched = ['gluten', 'bột mì', 'mì'].some((t) => fullText.includes(t));
-      } else if (lower.includes('bò') || lower.includes('beef')) {
-        matched = ['thịt bò', 'thăn bò', 'bò nạc', 'beef'].some((t) => fullText.includes(t));
-      } else {
-        matched = fullText.includes(lower);
-      }
-      if (matched) {
+      if (checkTextHasAllergen(foodOnlyText, kw)) {
         return { isAllergic: true, matchedAllergen: kw };
       }
     }
@@ -459,13 +450,12 @@ export const MealPlanner: React.FC = () => {
     if (dislikeKeywords.length === 0) return { hasDislike: false, matchedDislike: '' };
 
     const name = (dish.name || '').toLowerCase();
-    const ingredientsText = (dish.ingredients || []).map((i) => i.name).join(' ').toLowerCase();
-    const instructions = (dish.instructions || '').toLowerCase();
-    const fullText = `${name} ${ingredientsText} ${instructions}`;
+    const ingredientsText = (dish.ingredients || []).map((i) => i.name).join(' , ').toLowerCase();
+    const foodOnlyText = `${name} , ${ingredientsText}`;
 
     const hits: string[] = [];
     for (const kw of dislikeKeywords) {
-      if (fullText.includes(kw.toLowerCase()) && !hits.includes(kw)) {
+      if (containsFoodTerm(foodOnlyText, kw) && !hits.includes(kw)) {
         hits.push(kw);
       }
     }
@@ -1271,7 +1261,73 @@ export const MealPlanner: React.FC = () => {
     }
   };
 
-  // ===================== TÍNH NĂNG 1: ĐỔI MÓN BẰNG AI (RANDOM ĐA DẠNG TRONG BUỔI ĐÓ, KHÔNG LẶP LẠI 1 MÓN) =====================
+  const buildPlannerAiContext = (): AiContextPayload => ({
+    userId: currentUser?.userId,
+    userName: userProfile.name,
+    targetGoal: userProfile.nutritionGoalLabel,
+    remainingBudget: budget.remainingWeek,
+    allergies: userProfile.allergies,
+    dislikes: userProfile.dislikes,
+    pantryItems: (pantrySummary?.items || []).map((i) => ({
+      name: i.name,
+      quantity: i.amount,
+      isNearExpiry: i.isNearExpiry,
+    })),
+    fullWebContext: {
+      profile: {
+        name: userProfile.name,
+        gender: userProfile.gender,
+        age: userProfile.age,
+        heightCm: userProfile.heightCm,
+        currentWeightKg: userProfile.currentWeightKg,
+        targetWeightKg: userProfile.targetWeightKg,
+        activityLabel: userProfile.activityLabel,
+        nutritionGoalLabel: userProfile.nutritionGoalLabel,
+        bmr: userProfile.bmr,
+        tdee: userProfile.tdee,
+        targetCalories: userProfile.targetCalories,
+        macros: userProfile.macros,
+        allergies: userProfile.allergies,
+        dislikes: userProfile.dislikes,
+        lunarVegetarian: userProfile.lunarVegetarian,
+      },
+      todayNutrition: {
+        consumedCalories: todayNutrition.consumedCalories,
+        consumedProtein: todayNutrition.consumedProtein,
+        consumedCarbs: todayNutrition.consumedCarbs,
+        consumedFat: todayNutrition.consumedFat,
+        remainingCalories: Math.max(0, (userProfile.targetCalories || 2000) - todayNutrition.consumedCalories),
+        remainingProtein: Math.max(0, (userProfile.macros?.proteinG || 120) - todayNutrition.consumedProtein),
+      },
+      budget: {
+        totalBudgetMonth: budget.totalBudgetMonth,
+        spentMonth: budget.spentMonth,
+        remainingMonth: Math.max(0, budget.totalBudgetMonth - budget.spentMonth),
+        weeklyBudget: budget.weeklyBudget,
+        spentWeek: budget.spentWeek,
+        remainingWeek: budget.remainingWeek,
+        dailyCap: budget.dailyCap,
+        spentToday: budget.spentToday,
+        remainingToday: Math.max(0, budget.dailyCap - budget.spentToday),
+      },
+      pantry: {
+        totalItemsCount: pantrySummary?.items?.length || 0,
+        nearExpiryItems: (pantrySummary?.items || [])
+          .filter((i) => i.isNearExpiry)
+          .map((i) => ({ name: i.name, amount: i.amount, daysLeft: 1 })),
+        coolChillerItems: (pantrySummary?.items || []).map((i) => ({
+          name: i.name,
+          amount: i.amount,
+          daysLeft: i.isNearExpiry ? 1 : 5,
+        })),
+        freezerItems: [],
+        dryPantryItems: [],
+      },
+      favorites,
+    },
+  });
+
+  // ===================== TÍNH NĂNG 1: ĐỔI MÓN BẰNG AI (RANDOM ĐA DẠNG, KHÔNG LẶP NGUYÊN LIỆU, ĐỌC FULL WEB & GIÁ THỊ TRƯỜNG THẬT) =====================
   const handleRerollMealWithAi = async (dayIndex: number, mealType: 'breakfast' | 'lunch' | 'dinner') => {
     const day = days[dayIndex];
     const currentMeal = day[mealType];
@@ -1280,13 +1336,43 @@ export const MealPlanner: React.FC = () => {
 
     // Lưu vết các món đã từng xuất hiện ở ô này + các món đang có trong ngày để không bao giờ lặp lại
     const prevHistory = recentRerollHistoryRef.current[slotKey] || [];
-    const updatedHistory = Array.from(new Set([...prevHistory, currentMeal.name])).slice(-10);
+    const updatedHistory = Array.from(new Set([...prevHistory, currentMeal.name])).slice(-15);
     recentRerollHistoryRef.current[slotKey] = updatedHistory;
+
+    const otherDayMeals = (['breakfast', 'lunch', 'dinner'] as const)
+      .filter((t) => t !== mealType)
+      .map((t) => day[t]);
+
+    const forbiddenProteins = Array.from(
+      new Set(
+        otherDayMeals.flatMap((m) => extractIngredientFamilies(m.name, m.ingredients).proteins)
+      )
+    );
+    const forbiddenStarches = Array.from(
+      new Set(
+        otherDayMeals.flatMap((m) => extractIngredientFamilies(m.name, m.ingredients).starches)
+      )
+    );
 
     const currentDayMeals = [day.breakfast.name, day.lunch.name, day.dinner.name];
     const excludedNames = Array.from(new Set([...updatedHistory, ...currentDayMeals]));
 
     setRerollingTarget({ dayIndex, mealType });
+
+    // Lấy đơn giá thực tế từ Store_Prices nếu đang online để định giá chuẩn chợ Việt
+    let liveStorePricePerKg: Record<string, number> | undefined;
+    try {
+      const compRes = await groceryService.getComparison(currentUser?.userId, 3);
+      if (compRes?.success && Array.isArray(compRes.data?.items)) {
+        liveStorePricePerKg = {};
+        compRes.data.items.forEach((it) => {
+          const best = Math.min(it.PriceBHX || 9999999, it.PriceCho || 9999999, it.PriceWinMart || 9999999);
+          if (best > 0 && best < 9999999) {
+            liveStorePricePerKg![it.IngredientName.toLowerCase()] = best;
+          }
+        });
+      }
+    } catch {}
 
     try {
       const generated = await aiService.generateSingleMealSwap({
@@ -1298,6 +1384,10 @@ export const MealPlanner: React.FC = () => {
         dislikes: userProfile.dislikes,
         currentMealName: currentMeal.name,
         excludedMealNames: excludedNames,
+        forbiddenProteins,
+        forbiddenStarches,
+        liveStorePricePerKg,
+        context: buildPlannerAiContext(),
       });
 
       if (generated && generated.name) {
@@ -1370,9 +1460,8 @@ export const MealPlanner: React.FC = () => {
       setRerollingTarget(null);
     }
 
-    // Fallback thông minh: Lọc ĐÚNG BUỔI ĐÓ (Sáng / Trưa / Tối), đúng Chay/Mặn, không dị ứng, KHÔNG lặp lại các món vừa bấm và KHÁC nhóm tinh bột cũ (VD: đang bánh mì thì đổi sang phở/bún/cháo/yến mạch/khoai)
-    const currentLower = currentMeal.name.toLowerCase();
-    const isCurrentBread = currentLower.includes('bánh mì') || currentLower.includes('bánh mỳ');
+    // Fallback thông minh: Lọc ĐÚNG BUỔI ĐÓ (Sáng / Trưa / Tối), đúng Chay/Mặn, không dị ứng, KHÔNG lặp lại các món vừa bấm và KHÁC nhóm Đạm + Tinh bột của ngày & món cũ
+    const currentFamilies = extractIngredientFamilies(currentMeal.name, currentMeal.ingredients);
 
     let candidates = allDbRecipes.filter((m) => {
       if (m.mealTypeLabel !== mealLabel) return false;
@@ -1380,9 +1469,24 @@ export const MealPlanner: React.FC = () => {
       if (!day.isVegetarian && m.isVegetarian) return false;
       if (isMealAllergic(m)) return false;
       if (excludedNames.some((ex) => ex.toLowerCase().trim() === m.name.toLowerCase().trim())) return false;
-      if (isCurrentBread && (m.name.toLowerCase().includes('bánh mì') || m.name.toLowerCase().includes('bánh mỳ'))) return false;
+      const f = extractIngredientFamilies(m.name, m.ingredients);
+      if (f.starches.some((s) => forbiddenStarches.includes(s) || currentFamilies.starches.includes(s))) return false;
+      if (f.proteins.some((p) => forbiddenProteins.includes(p))) return false;
       return true;
     });
+
+    if (candidates.length === 0) {
+      candidates = allDbRecipes.filter((m) => {
+        if (m.mealTypeLabel !== mealLabel) return false;
+        if (day.isVegetarian && !m.isVegetarian) return false;
+        if (!day.isVegetarian && m.isVegetarian) return false;
+        if (isMealAllergic(m)) return false;
+        if (excludedNames.some((ex) => ex.toLowerCase().trim() === m.name.toLowerCase().trim())) return false;
+        const f = extractIngredientFamilies(m.name, m.ingredients);
+        if (f.starches.some((s) => currentFamilies.starches.includes(s))) return false;
+        return true;
+      });
+    }
 
     // Nếu đã xoay hết tất cả các món trong buổi đó thì xóa lịch sử của ô này để bắt đầu vòng ngẫu nhiên mới (nhưng vẫn khác món hiện tại)
     if (candidates.length === 0) {
@@ -1391,8 +1495,7 @@ export const MealPlanner: React.FC = () => {
         if (m.mealTypeLabel !== mealLabel) return false;
         if (day.isVegetarian && !m.isVegetarian) return false;
         if (isMealAllergic(m)) return false;
-        if (m.name.toLowerCase().trim() === currentLower.trim()) return false;
-        if (isCurrentBread && (m.name.toLowerCase().includes('bánh mì') || m.name.toLowerCase().includes('bánh mỳ'))) return false;
+        if (m.name.toLowerCase().trim() === currentMeal.name.toLowerCase().trim()) return false;
         return true;
       });
     }
@@ -1401,9 +1504,10 @@ export const MealPlanner: React.FC = () => {
       candidates = allDbRecipes.filter((m) => m.name !== currentMeal.name && !isMealAllergic(m));
     }
 
-    const chosen = enrichMealWithWarehouseRecipe(
+    const pickedRaw = enrichMealWithWarehouseRecipe(
       candidates[Math.floor(Math.random() * candidates.length)] || MASTER_RECIPE_CATALOG[0]
     );
+    const chosen = calibrateDishNutritionAndMarketCost(pickedRaw, liveStorePricePerKg);
 
     recentRerollHistoryRef.current[slotKey] = Array.from(
       new Set([...(recentRerollHistoryRef.current[slotKey] || []), chosen.name])

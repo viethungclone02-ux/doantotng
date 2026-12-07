@@ -91,6 +91,7 @@ const DIFFICULTY_LABELS: Record<string, string> = {
 };
 
 import { UNIFIED_RECIPES } from '../../data/unifiedRecipes';
+import { checkTextHasAllergen, containsFoodTerm } from '../../services/aiService';
 
 // Kho công thức dinh dưỡng chuẩn 100% dữ liệu thật đồng bộ toàn hệ thống
 export const FALLBACK_USER_RECIPES: UserRecipeItem[] = UNIFIED_RECIPES as unknown as UserRecipeItem[];
@@ -401,28 +402,15 @@ export const RecipeDetailView: React.FC = () => {
 
     if (keywords.length === 0) return { isAllergic: false, matchedAllergen: '' };
 
-    const fullText = `${recipe.name} ${recipe.allergenWarning || ''} ${recipe.ingredients
-      .map((i) => i.name)
-      .join(' ')}`.toLowerCase();
+      const fullText = `${recipe.name} , ${recipe.allergenWarning || ''} , ${recipe.ingredients
+        .map((i) => i.name)
+        .join(' , ')}`.toLowerCase();
 
-    for (const kw of keywords) {
-      const lower = kw.toLowerCase();
-      let hit = false;
-      if (lower.includes('tôm') || lower.includes('cua') || lower.includes('hải sản')) {
-        hit = ['tôm', 'cua', 'hải sản', 'mực', 'nghêu', 'sò'].some((t) => fullText.includes(t));
-      } else if (lower.includes('đậu phộng') || lower.includes('lạc')) {
-        hit = ['đậu phộng', 'lạc', 'peanut'].some((t) => fullText.includes(t));
-      } else if (lower.includes('sữa') || lower.includes('lactose')) {
-        hit = ['sữa bò', 'sữa tươi', 'lactose', 'phô mai', 'kem'].some((t) => fullText.includes(t));
-      } else if (lower.includes('trứng')) {
-        hit = fullText.includes('trứng');
-      } else if (lower.includes('gluten') || lower.includes('lúa mì')) {
-        hit = ['gluten', 'lúa mì', 'bột mì', 'mì ý'].some((t) => fullText.includes(t));
-      } else {
-        hit = fullText.includes(lower);
+      for (const kw of keywords) {
+        if (checkTextHasAllergen(fullText, kw)) {
+          return { isAllergic: true, matchedAllergen: kw };
+        }
       }
-      if (hit) return { isAllergic: true, matchedAllergen: kw };
-    }
 
     return { isAllergic: false, matchedAllergen: '' };
   };
@@ -445,10 +433,10 @@ export const RecipeDetailView: React.FC = () => {
 
     if (keywords.length === 0) return { hasDislike: false, matchedDislike: '', matchedDislikes: [] };
 
-    const fullText = `${recipe.name} ${recipe.ingredients.map((i) => i.name).join(' ')} ${recipe.instructions}`.toLowerCase();
+    const fullText = `${recipe.name} , ${recipe.ingredients.map((i) => i.name).join(' , ')}`.toLowerCase();
     const matched: string[] = [];
     for (const dis of keywords) {
-      if (fullText.includes(dis.toLowerCase())) {
+      if (containsFoodTerm(fullText, dis)) {
         matched.push(dis);
       }
     }

@@ -216,6 +216,12 @@ export const ManualExpenseModal: React.FC<ManualExpenseModalProps> = ({
         cost: parsedAmount,
         receiptStatus: 'Nhập tay',
         dateStr: new Date(transactionDate).toLocaleDateString('vi-VN'),
+        detailsJson: JSON.stringify({
+          source: 'MANUAL',
+          storeName: finalStore,
+          totalBillAmount: parsedAmount,
+          foodItems: validFoods,
+        }),
       });
 
       onClose();

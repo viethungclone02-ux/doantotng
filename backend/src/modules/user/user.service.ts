@@ -1,5 +1,6 @@
-import { Injectable, InternalServerErrorException } from '@nestjs/common';
+import { Injectable, InternalServerErrorException, BadRequestException, NotFoundException } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import { signJwt } from '../../common/auth/jwt.util';
 
 export interface FoodRestrictionItem {
   restrictionId?: number;
@@ -18,6 +19,114 @@ export interface FoodRestrictionItem {
 @Injectable()
 export class UserService {
   constructor(private readonly dataSource: DataSource) { }
+
+  private async ensureAvatarColumn(): Promise<void> {
+    try {
+      await this.dataSource.query(
+        `IF COL_LENGTH('dbo.Users', 'AvatarUrl') IS NULL
+         EXEC('ALTER TABLE dbo.Users ADD AvatarUrl NVARCHAR(MAX) NULL')`
+      );
+    } catch {}
+  }
+
+  async getAccountInfo(userId: number) {
+    await this.ensureAvatarColumn();
+    const rows = await this.dataSource.query(
+      `SELECT UserId, Email, FullName, PhoneNumber, AvatarUrl, Role, Status, CreatedAt
+       FROM Users
+       WHERE UserId = @0 AND IsDeleted = 0`,
+      [userId]
+    );
+    if (!rows || rows.length === 0) {
+      throw new NotFoundException('Không tìm thấy tài khoản người dùng.');
+    }
+    const u = rows[0];
+    return {
+      success: true,
+      data: {
+        userId: u.UserId,
+        email: u.Email,
+        fullName: u.FullName,
+        phoneNumber: u.PhoneNumber || '',
+        avatarUrl: u.AvatarUrl || '',
+        role: u.Role,
+        status: u.Status,
+        createdAt: u.CreatedAt,
+      },
+    };
+  }
+
+  async updateAccountInfo(
+    userId: number,
+    body: {
+      fullName?: string;
+      email?: string;
+      phoneNumber?: string;
+      avatarUrl?: string | null;
+    }
+  ) {
+    await this.ensureAvatarColumn();
+
+    const cleanName = (body.fullName || '').trim();
+    const cleanEmail = (body.email || '').trim().toLowerCase();
+    const cleanPhone = (body.phoneNumber || '').trim();
+
+    if (cleanName.length < 2) {
+      throw new BadRequestException('Họ và tên phải có tối thiểu 2 ký tự.');
+    }
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      throw new BadRequestException('Vui lòng nhập địa chỉ Email hợp lệ.');
+    }
+    if (cleanPhone && !/^[0-9+\s.-]{8,15}$/.test(cleanPhone)) {
+      throw new BadRequestException('Số điện thoại không hợp lệ (8 - 15 chữ số).');
+    }
+
+    const existing = await this.dataSource.query(
+      `SELECT UserId, Role, AvatarUrl FROM Users WHERE UserId = @0 AND IsDeleted = 0`,
+      [userId]
+    );
+    if (!existing || existing.length === 0) {
+      throw new NotFoundException('Không tìm thấy tài khoản.');
+    }
+
+    const duplicate = await this.dataSource.query(
+      `SELECT TOP 1 UserId FROM Users WHERE LOWER(Email) = LOWER(@0) AND UserId <> @1 AND IsDeleted = 0`,
+      [cleanEmail, userId]
+    );
+    if (duplicate && duplicate.length > 0) {
+      throw new BadRequestException('Địa chỉ Email này đã được sử dụng bởi một tài khoản khác.');
+    }
+
+    const resolvedAvatar =
+      body.avatarUrl === undefined
+        ? existing[0].AvatarUrl || null
+        : body.avatarUrl && body.avatarUrl.trim()
+          ? body.avatarUrl.trim()
+          : null;
+
+    await this.dataSource.query(
+      `UPDATE Users
+       SET FullName = @1, Email = @2, PhoneNumber = @3, AvatarUrl = @4, UpdatedAt = SYSUTCDATETIME()
+       WHERE UserId = @0`,
+      [userId, cleanName, cleanEmail, cleanPhone || null, resolvedAvatar]
+    );
+
+    const refreshed = await this.getAccountInfo(userId);
+    const accessToken = signJwt({
+      userId,
+      email: cleanEmail,
+      role: existing[0].Role,
+    });
+
+    return {
+      success: true,
+      message: 'Đã lưu thay đổi hồ sơ thành công!',
+      data: {
+        ...refreshed.data,
+        accessToken,
+      },
+    };
+  }
 
   /**
    * Lấy danh sách Dị ứng & Khẩu vị chi tiết của User qua Stored Procedure sp_GetUserFoodRestrictions

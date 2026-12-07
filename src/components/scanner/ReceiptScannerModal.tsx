@@ -45,7 +45,7 @@ export const ReceiptScannerModal: React.FC<ReceiptScannerModalProps> = ({
   onClose,
   onSuccessSync,
 }) => {
-  const { budget, updateNutritionSettings, recordReceiptExpense, formatVND } = useApp();
+  const { currentUser, formatVND } = useApp();
 
   const [activeTab, setActiveTab] = useState<'upload' | 'camera'>('upload');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -263,9 +263,10 @@ export const ReceiptScannerModal: React.FC<ReceiptScannerModalProps> = ({
     if (!scanResult) return;
     setIsSyncing(true);
 
+    setErrorMsg(null);
     try {
       const payload = {
-        userId: 1,
+        userId: currentUser?.userId,
         storeName: scanResult.storeName,
         receiptCode: scanResult.receiptCode,
         transactionTitle: scanResult.transactionTitle,
@@ -295,41 +296,34 @@ export const ReceiptScannerModal: React.FC<ReceiptScannerModalProps> = ({
         })),
       };
 
-      // 1. Đồng bộ lên Backend SQL Server (Virtual_Pantry_Items + Store_Prices + Budget_Transactions)
+      // 1. Đồng bộ trực tiếp lên Backend SQL Server (Virtual_Pantry_Items + Store_Prices + Budget_Transactions)
       const res = await pantryService.syncReceipt(payload);
+      if (!res || !res.success) {
+        throw new Error(res?.message || 'Đồng bộ hóa đơn thất bại.');
+      }
 
-      // 2. Ghi nhận trừ ví ngân sách trong AppContext
-      recordReceiptExpense(scanResult.totalBillAmount);
+      // 2. Phát sự kiện để AppContext, Tủ lạnh, So sánh giá và Sổ chi tiêu đồng bộ tức thì từ SQL Server
+      window.dispatchEvent(new CustomEvent('smartmeal_receipt_synced', { detail: res.data }));
 
-      // 3. Phát sự kiện thông báo để bảng lịch sử chi tiêu tự reload
-      window.dispatchEvent(new CustomEvent('smartmeal_receipt_synced'));
-
-      // 4. Kích hoạt callback onSuccessSync
+      // 3. Kích hoạt callback onSuccessSync
       onSuccessSync?.(scanResult);
 
       setSyncSuccessModal({
-        pantryCount: foodItems.length,
+        pantryCount: res.data?.pantryItemsSaved ?? foodItems.length,
+        pricesUpdated: res.data?.storePricesUpdated ?? foodItems.length,
         householdCount: householdItems.length,
-        storeName: scanResult.storeName,
-        totalBill: scanResult.totalBillAmount,
+        storeName: res.data?.storeName || scanResult.storeName,
+        totalBill: res.data?.totalBillAmount ?? scanResult.totalBillAmount,
         foodTotal: scanResult.foodTotalAmount,
         householdTotal: scanResult.householdTotalAmount,
-        message: res?.message || 'Đồng bộ dữ liệu hóa đơn thành công!',
+        message: res.message || 'Đồng bộ dữ liệu hóa đơn thành công!',
       });
     } catch (err: any) {
-      console.warn('Lỗi khi đồng bộ lên Backend:', err);
-      // Fallback cục bộ
-      recordReceiptExpense(scanResult.totalBillAmount);
-      onSuccessSync?.(scanResult);
-      setSyncSuccessModal({
-        pantryCount: foodItems.length,
-        householdCount: householdItems.length,
-        storeName: scanResult.storeName,
-        totalBill: scanResult.totalBillAmount,
-        foodTotal: scanResult.foodTotalAmount,
-        householdTotal: scanResult.householdTotalAmount,
-        message: 'Đã lưu thực phẩm vào Tủ Lạnh Ảo và ghi vào sổ chi tiêu thành công!',
-      });
+      console.error('Lỗi khi đồng bộ hóa đơn lên Backend:', err);
+      setErrorMsg(
+        err?.message ||
+          'Không thể đồng bộ hóa đơn vào cơ sở dữ liệu. Vui lòng kiểm tra Backend API đang chạy và thử lại.'
+      );
     } finally {
       setIsSyncing(false);
     }
@@ -920,7 +914,9 @@ export const ReceiptScannerModal: React.FC<ReceiptScannerModalProps> = ({
                 </div>
                 <div className="flex items-center justify-between pb-2 border-b border-slate-200">
                   <span className="text-slate-500">🗺️ Bản Đồ Giá (Store_Prices):</span>
-                  <span className="font-bold text-indigo-700">Đã cập nhật giá mới nhất hôm nay</span>
+                  <span className="font-bold text-indigo-700">
+                    Đã cập nhật {syncSuccessModal.pricesUpdated ?? syncSuccessModal.pantryCount} đơn giá hôm nay
+                  </span>
                 </div>
                 <div className="flex items-center justify-between pb-2 border-b border-slate-200">
                   <span className="text-slate-500">🧻 Đồ tiêu dùng (Lọc riêng):</span>
@@ -932,16 +928,37 @@ export const ReceiptScannerModal: React.FC<ReceiptScannerModalProps> = ({
                 </div>
               </div>
 
-              <button
-                type="button"
-                onClick={() => {
-                  setSyncSuccessModal(null);
-                  onClose();
-                }}
-                className="w-full py-3 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-bold text-sm shadow-md transition-all cursor-pointer"
-              >
-                Tuyệt Vời, Đóng & Xem Tủ Lạnh!
-              </button>
+              <div className="flex flex-col sm:flex-row items-stretch gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSyncSuccessModal(null);
+                    setScanResult(null);
+                    setPreviewUrl(null);
+                    setSelectedFile(null);
+                    onClose();
+                  }}
+                  className="sm:w-1/3 py-3 rounded-2xl border border-slate-200 hover:bg-slate-100 text-slate-700 font-bold text-sm transition-colors cursor-pointer"
+                >
+                  Đóng
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSyncSuccessModal(null);
+                    setScanResult(null);
+                    setPreviewUrl(null);
+                    setSelectedFile(null);
+                    onClose();
+                    window.dispatchEvent(
+                      new CustomEvent('smartmeal_navigate_tab', { detail: 'virtual-pantry' })
+                    );
+                  }}
+                  className="flex-1 py-3 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-bold text-sm shadow-md transition-all cursor-pointer"
+                >
+                  Tuyệt Vời, Đóng &amp; Xem Tủ Lạnh!
+                </button>
+              </div>
             </div>
           </div>
         )}

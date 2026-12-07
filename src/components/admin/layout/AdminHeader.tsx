@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../../../context/AppContext';
 import { useRealtimeClock } from '../../../hooks/useRealtimeClock';
+import { getInitialsFromName } from '../AdminAccountProfilePage';
 import {
   Clock,
   Menu,
@@ -13,12 +14,14 @@ import {
 
 interface AdminHeaderProps {
   activeTab?: string;
+  onSelectTab?: (tabId: string) => void;
   onToggleMobileMenu?: () => void;
   onSwitchToUserView?: () => void;
 }
 
 export const AdminHeader: React.FC<AdminHeaderProps> = ({
   activeTab = 'admin-dashboard',
+  onSelectTab,
   onToggleMobileMenu,
   onSwitchToUserView,
 }) => {
@@ -56,6 +59,8 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
         return 'Thông Báo & Tham Số Hệ Thống';
       case 'admin-audit':
         return 'Nhật Ký Hệ Thống';
+      case 'admin-profile':
+        return 'Hồ Sơ Cá Nhân';
       default:
         return 'Bảng Điều Khiển Quản Trị';
     }
@@ -112,18 +117,35 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
           {isDarkMode ? <Sun className="w-4 h-4 text-amber-500" /> : <Moon className="w-4 h-4" />}
         </button>
 
-        <div className="flex items-center gap-2.5 pl-2.5 sm:pl-3 border-l border-slate-200">
-          <div className="w-9 h-9 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200 flex items-center justify-center font-bold text-xs">
-            AD
-          </div>
-          <div className="hidden lg:block text-left">
-            <p className="text-xs font-bold text-slate-900 leading-none">
-              {currentUser?.fullName || 'Quản Trị Viên'}
-            </p>
-            <p className="text-[11px] text-emerald-700 font-semibold mt-0.5">
-              Quản trị hệ thống
-            </p>
-          </div>
+        <div className="flex items-center gap-1.5 pl-2.5 sm:pl-3 border-l border-slate-200">
+          <button
+            type="button"
+            onClick={() => onSelectTab?.('admin-profile')}
+            title="Mở trang Hồ sơ cá nhân"
+            className={`flex items-center gap-2.5 px-2 py-1 rounded-xl transition-colors cursor-pointer ${
+              activeTab === 'admin-profile' ? 'bg-emerald-50' : 'hover:bg-slate-100'
+            }`}
+          >
+            <div className="w-9 h-9 rounded-full overflow-hidden bg-emerald-100 text-emerald-800 border border-emerald-200 flex items-center justify-center font-bold text-xs shrink-0">
+              {currentUser?.avatarUrl ? (
+                <img
+                  src={currentUser.avatarUrl}
+                  alt={currentUser.fullName}
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                getInitialsFromName(currentUser?.fullName)
+              )}
+            </div>
+            <div className="hidden lg:block text-left">
+              <p className="text-xs font-bold text-slate-900 leading-none">
+                {currentUser?.fullName || 'Quản Trị Viên'}
+              </p>
+              <p className="text-[11px] text-emerald-700 font-semibold mt-0.5">
+                Quản trị hệ thống
+              </p>
+            </div>
+          </button>
 
           <button
             onClick={logoutUser}

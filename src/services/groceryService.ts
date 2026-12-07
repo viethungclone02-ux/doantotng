@@ -58,6 +58,7 @@ export interface CheckoutItemPayload {
   unit: string;
   actualPrice?: number;
   storeCode?: string;
+  customStoreName?: string;
   compartment?: 'CoolChiller' | 'Freezer' | 'DryPantry';
   expiryDays?: number;
 }
@@ -65,8 +66,56 @@ export interface CheckoutItemPayload {
 export interface CheckoutGroceryPayload {
   totalAmount: number;
   storeCode?: string;
+  customStoreName?: string;
   notes?: string;
   items: CheckoutItemPayload[];
+}
+
+export interface OtherStorePriceInfo {
+  storeId: number;
+  storeCode: string;
+  storeName: string;
+  priceVND: number;
+  unit: string;
+  lastUpdated: string | null;
+}
+
+export interface MarketPriceBoardItem {
+  ingredientId: number;
+  ingredientCode: string;
+  ingredientName: string;
+  category: string;
+  defaultUnit: string;
+  displayUnit: string;
+  averagePriceVND: number;
+  priceBHX: number;
+  updatedBHX: string | null;
+  priceCho: number;
+  updatedCho: string | null;
+  priceWinMart: number;
+  updatedWinMart: string | null;
+  otherStores: OtherStorePriceInfo[];
+  cheapestStoreCode: string;
+  cheapestStoreName: string;
+  cheapestPriceVND: number;
+  latestUpdatedAt: string | null;
+}
+
+export interface CustomStoreOption {
+  storeId: number;
+  storeCode: string;
+  storeName: string;
+  storeType: string;
+}
+
+export interface UpsertMarketPricePayload {
+  ingredientId?: number;
+  ingredientName?: string;
+  category?: string;
+  unit?: string;
+  quantity?: number;
+  paidPriceVND: number;
+  storeCodeOrName: string;
 }
 
 export interface SchedulePreviewRecipeInput {
@@ -119,6 +168,44 @@ export const groceryService = {
     if (daysAhead) query.append('daysAhead', String(daysAhead));
 
     return fetchApi<GroceryApiResponse>(`/grocery/compare?${query.toString()}`);
+  },
+
+  /**
+   * Lấy Bảng Giá Tham Khảo Thị Trường (3 nơi chính + các siêu thị/cửa hàng khác mà User quét OCR / tự cập nhật)
+   */
+  async getMarketPrices(search?: string, category?: string) {
+    const q = new URLSearchParams();
+    if (search) q.append('search', search);
+    if (category && category !== 'ALL') q.append('category', category);
+    return fetchApi<{
+      success: boolean;
+      data: {
+        items: MarketPriceBoardItem[];
+        customStores: CustomStoreOption[];
+      };
+    }>(`/grocery/market-prices?${q.toString()}`);
+  },
+
+  /**
+   * Cập nhật giá thực tế vừa mua tại bất kỳ siêu thị / chợ / cửa hàng nào
+   */
+  async upsertMarketPrice(payload: UpsertMarketPricePayload) {
+    return fetchApi<{
+      success: boolean;
+      message: string;
+      data?: {
+        ingredientId: number;
+        ingredientName: string;
+        storeId: number;
+        storeCode: string;
+        storeName: string;
+        normalizedPriceVND: number;
+        unit: string;
+      };
+    }>('/grocery/market-prices', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
   },
 
   /**

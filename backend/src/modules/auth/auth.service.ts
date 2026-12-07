@@ -201,6 +201,7 @@ export class AuthService {
           userId: user.UserId,
           email: user.Email,
           fullName: user.FullName,
+          phoneNumber: phoneNumber ? phoneNumber.trim() : undefined,
           role: user.Role,
           status: user.Status,
           hasCompletedOnboarding: Boolean(user.HasCompletedOnboarding),
@@ -288,6 +289,21 @@ export class AuthService {
     await this.recordAuditLog(userRecord.UserId, cleanEmail, true, null, ipAddress);
 
     // 5. Tạo JWT Token & Trả về thông tin người dùng (TUYỆT ĐỐI KHÔNG TRẢ PasswordHash)
+    let avatarUrl: string | undefined;
+    try {
+      const extraRows = await this.dataSource.query(
+        `IF COL_LENGTH('dbo.Users', 'AvatarUrl') IS NOT NULL
+         SELECT AvatarUrl, PhoneNumber FROM Users WHERE UserId = @0`,
+        [userRecord.UserId]
+      );
+      if (Array.isArray(extraRows) && extraRows[0]) {
+        avatarUrl = extraRows[0].AvatarUrl || undefined;
+        if (!userRecord.PhoneNumber && extraRows[0].PhoneNumber) {
+          userRecord.PhoneNumber = extraRows[0].PhoneNumber;
+        }
+      }
+    } catch {}
+
     const accessToken = signJwt({
       userId: userRecord.UserId,
       email: userRecord.Email,
@@ -302,6 +318,7 @@ export class AuthService {
         email: userRecord.Email,
         fullName: userRecord.FullName,
         phoneNumber: userRecord.PhoneNumber,
+        avatarUrl,
         role: userRecord.Role,
         status: userRecord.Status,
         hasCompletedOnboarding: Boolean(userRecord.HasCompletedOnboarding),

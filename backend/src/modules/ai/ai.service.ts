@@ -385,13 +385,17 @@ export class AiService {
       this.apiKey = process.env.GEMINI_API_KEY || process.env.GEMINI_KEY || '';
     }
 
-    const candidateModels = [
-      this.model || 'gemini-flash-lite-latest',
-      'gemini-flash-lite-latest',
-      'gemini-3.5-flash-lite',
-      'gemini-flash-latest',
-      'gemini-3.8-flash',
-    ];
+    const candidateModels = Array.from(
+      new Set([
+        this.model || 'gemini-2.5-flash',
+        'gemini-2.5-flash',
+        'gemini-2.0-flash',
+        'gemini-flash-lite-latest',
+        'gemini-1.5-flash',
+      ])
+    );
+
+    const isCreativeRecipeGen = prompt.includes('Random Seed:') || prompt.includes('CHỦ ĐỀ MÓN BẮT BUỘC');
 
     let lastError = '';
     const systemPromptText = await this.getSystemInstruction(context);
@@ -420,7 +424,7 @@ export class AiService {
           },
           contents,
           generationConfig: {
-            temperature: 0.7,
+            temperature: isCreativeRecipeGen ? 0.92 : 0.7,
             maxOutputTokens: 8192,
           },
         };
@@ -485,19 +489,26 @@ export class AiService {
         );
       } catch { }
 
+      const hasWholeWord = (text: string, term: string): boolean => {
+        const cleanTerm = term.trim().toLowerCase();
+        if (!cleanTerm) return false;
+        const escaped = cleanTerm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        return new RegExp(`(^|[^\\p{L}\\p{N}])${escaped}($|[^\\p{L}\\p{N}])`, 'iu').test(text);
+      };
+
       return meals.map((meal) => {
         const mealName = (meal.name || meal.RecipeName || '').toLowerCase();
         const ingredientsText = Array.isArray(meal.ingredients)
-          ? meal.ingredients.map((i: any) => (typeof i === 'string' ? i : i.name)).join(' ').toLowerCase()
+          ? meal.ingredients.map((i: any) => (typeof i === 'string' ? i : i.name)).join(' , ').toLowerCase()
           : '';
-        const instructionsText = (meal.instructions || meal.CookingInstructions || '').toLowerCase();
-        const fullDishContext = `${mealName} ${ingredientsText} ${instructionsText}`;
+        // Chỉ kiểm tra trên tên món và danh sách nguyên liệu (không kiểm tra văn bản hướng dẫn nấu để tránh bắt nhầm từ "hoàn thành" -> "hành")
+        const fullDishContext = `${mealName} , ${ingredientsText}`;
 
         // 1. Kiểm tra DỊ ỨNG (ALLERGY)
         const matchedAllergy = allergies.find((alg: any) => {
           const kw = (alg.CustomKeyword || alg.DisplayName || '').toLowerCase().trim();
           if (!kw) return false;
-          return fullDishContext.includes(kw);
+          return hasWholeWord(fullDishContext, kw);
         });
 
         if (matchedAllergy) {
@@ -527,7 +538,7 @@ export class AiService {
         const matchedDislikes = dislikes.filter((dl: any) => {
           const kw = (dl.CustomKeyword || dl.DisplayName || '').toLowerCase().trim();
           if (!kw) return false;
-          return fullDishContext.includes(kw);
+          return hasWholeWord(fullDishContext, kw);
         });
 
         if (matchedDislikes.length > 0) {

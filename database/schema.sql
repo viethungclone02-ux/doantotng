@@ -13,6 +13,7 @@ CREATE TABLE Users (
     PasswordHash NVARCHAR(255) NOT NULL,
     FullName NVARCHAR(100) NOT NULL,
     PhoneNumber VARCHAR(15) NULL,
+    AvatarUrl NVARCHAR(MAX) NULL,
     Role NVARCHAR(20) NOT NULL DEFAULT 'User' CHECK (Role IN ('User', 'Admin')),
     Status NVARCHAR(20) NOT NULL DEFAULT 'Active' CHECK (Status IN ('Active', 'Locked', 'Suspended')),
     IsDeleted BIT NOT NULL DEFAULT 0,

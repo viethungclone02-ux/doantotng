@@ -5,6 +5,7 @@ export interface UserAccount {
   email: string;
   fullName: string;
   phoneNumber?: string;
+  avatarUrl?: string;
   role: 'User' | 'Admin';
   status: 'Active' | 'Locked' | 'Suspended';
   hasCompletedOnboarding: boolean;
