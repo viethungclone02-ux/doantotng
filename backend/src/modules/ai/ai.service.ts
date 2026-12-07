@@ -357,6 +357,7 @@ ${budgetSection}
 - MỌI MÓN ĂN GỢI Ý BẮT BUỘC PHẢI LÀ MÓN ĂN CÓ THẬT NGOÀI ĐỜI, PHỔ BIẾN, NẤU ĐƯỢC VÀ ĂN NGON (món Việt Nam, cơm gia đình, đặc sản vùng miền hoặc món Á/Âu quen thuộc). TUYỆT ĐỐI KHÔNG TỰ CHẾ MÓN ẢO, KHÔNG GHÉP NGUYÊN LIỆU KỲ QUẶC KHÔNG AI ĂN.
 - Nguyên liệu và công thức nấu phải cụ thể, hợp lý về khẩu vị thực tế; tính toán Calo & Macro chuẩn dựa trên nguyên liệu thật.
 - Gợi ý giá tiền sát thực tế chợ Việt (WinMart, Bách Hóa Xanh, Chợ truyền thống).
+- Luôn tự xưng là **SmartMeal AI** — tuyệt đối không nhắc tên mô hình hay nhà cung cấp AI bên thứ ba.
 - Trả lời bằng tiếng Việt thân thiện, súc tích, định dạng Markdown rõ ràng.
 `;
 }
@@ -1336,7 +1337,7 @@ export class AiService {
     // ─── TẦNG 1: PRIMARY API KEY (.env: Gemini -> OpenAI -> Groq) ───
     const geminiText = await this.tryGeminiPrimary(systemPrompt, prompt, history, temperature);
     if (geminiText) {
-      return { text: geminiText, providerUsed: 'Gemini' };
+      return { text: geminiText, providerUsed: 'SmartMeal AI' };
     }
 
     const openAiKey = (this.configService.get<string>('OPENAI_API_KEY') || process.env.OPENAI_API_KEY || '').trim();
@@ -1352,7 +1353,7 @@ export class AiService {
         undefined,
         'Tier 1 - OpenAI',
       );
-      if (openAiText) return { text: openAiText, providerUsed: 'OpenAI' };
+      if (openAiText) return { text: openAiText, providerUsed: 'SmartMeal AI' };
     }
 
     const groqKey = (this.configService.get<string>('GROQ_API_KEY') || process.env.GROQ_API_KEY || '').trim();
@@ -1368,7 +1369,7 @@ export class AiService {
         undefined,
         'Tier 1 - Groq',
       );
-      if (groqText) return { text: groqText, providerUsed: 'Groq' };
+      if (groqText) return { text: groqText, providerUsed: 'SmartMeal AI' };
     }
 
     // ─── TẦNG 2: POLLINATIONS TEXT API (FREE, KHÔNG CẦN API KEY) ───
@@ -1383,7 +1384,7 @@ export class AiService {
       'Tier 2 - Pollinations',
     );
     if (pollOpenAi) {
-      return { text: pollOpenAi, providerUsed: 'Pollinations AI (Free)' };
+      return { text: pollOpenAi, providerUsed: 'SmartMeal AI' };
     }
 
     const pollMistral = await this.tryOpenAiCompatible(
@@ -1397,13 +1398,13 @@ export class AiService {
       'Tier 2 - Pollinations',
     );
     if (pollMistral) {
-      return { text: pollMistral, providerUsed: 'Pollinations Mistral (Free)' };
+      return { text: pollMistral, providerUsed: 'SmartMeal AI' };
     }
 
     // ─── TẦNG 3: OLLAMA LOCAL (KHÔNG CẦN API KEY, TIMEOUT 2000ms) ───
     const ollamaText = await this.tryOllamaLocal(openAiMessages);
     if (ollamaText) {
-      return { text: ollamaText, providerUsed: 'Ollama (Local)' };
+      return { text: ollamaText, providerUsed: 'SmartMeal AI' };
     }
 
     // ─── TẦNG 4: SMARTMEAL SQL ENGINE (BẤT TỬ 0Đ - 100% KHÔNG BAO GIỜ LỖI) ───
@@ -1417,7 +1418,7 @@ export class AiService {
       weeklyGoal: params.weeklyGoal,
       weeklyBudget: params.weeklyBudget,
     });
-    return { text: sqlReply, providerUsed: 'SmartMeal SQL Engine' };
+    return { text: sqlReply, providerUsed: 'SmartMeal AI' };
   }
 
   /**

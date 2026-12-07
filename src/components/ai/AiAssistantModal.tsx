@@ -48,20 +48,6 @@ interface DisplayMessage {
   providerUsed?: string;
 }
 
-const getProviderBadgeStyle = (provider?: string) => {
-  const p = (provider || '').toLowerCase();
-  if (p.includes('gemini') || p.includes('openai') || p.includes('groq')) {
-    return 'bg-indigo-50 text-indigo-700 border-indigo-200/80';
-  }
-  if (p.includes('pollinations')) {
-    return 'bg-sky-50 text-sky-700 border-sky-200/80';
-  }
-  if (p.includes('ollama')) {
-    return 'bg-violet-50 text-violet-700 border-violet-200/80';
-  }
-  return 'bg-emerald-50 text-emerald-700 border-emerald-200/80';
-};
-
 export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({ isOpen, onClose }) => {
   const { userProfile, budget, pantrySummary, todayNutrition, formatVND, currentUser } = useApp();
   const { solarDateStr, lunar } = useRealtimeClock();
@@ -69,7 +55,6 @@ export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({ isOpen, onCl
   const [isLoading, setIsLoading] = useState(false);
   const [isMaximized, setIsMaximized] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
-  const [activeProvider, setActiveProvider] = useState<string>('SmartMeal Live');
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   // Key lưu trữ cô lập tuyệt đối theo UserID
@@ -336,7 +321,7 @@ export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({ isOpen, onCl
       sender: 'ai',
       text: `Xin chào ${safeName}! Tôi là **SmartMeal AI** 🤖\n\nTôi vừa đọc và đồng bộ toàn bộ dữ liệu thời gian thực mới nhất từ website của bạn:\n• **Mục tiêu thể chất:** ${prof?.nutritionGoalLabel || 'Duy Trì Vóc Dáng'} (${validCal.toLocaleString('vi-VN')} kcal/ngày, ${validProt}g Đạm)\n• **Tiến độ hôm nay:** Đã nạp **${consumedCal} kcal** & **${consumedPro}g Protein** (Còn thiếu ${remainingProtein}g Đạm, ${remainingCalories} kcal)\n• **Ví đi chợ còn lại:** **${formatVND(bgt?.remainingWeek ?? 0)}** (Hạn mức ngày: ${formatVND(bgt?.dailyCap ?? 0)})\n• **Cảnh báo dị ứng (Khóa cứng 100%):** Đang kích hoạt chặn *${safeAllergies.join(', ') || 'Không có'}*\n• **Tủ lạnh hiện có (Ưu tiên Zero-Waste):** *${pantryText}*\n• **Lịch hôm nay:** ${solarDateStr} (Tức ${lunar.lunarDateStr})${lunar.isVegetarianDay ? `\n🌱 *Hôm nay là ${lunar.vegetarianReason} — Bạn có muốn ưu tiên món chay giàu đạm thực vật không?*` : ''}\n\nChào bạn ${shortName}! Bạn muốn tôi giải đáp câu hỏi nào về thực đơn, tủ lạnh, tiến độ đạm hôm nay hay chi tiêu ví?`,
       time: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }),
-      providerUsed: 'SmartMeal SQL Engine',
+      providerUsed: 'SmartMeal AI',
     };
   };
 
@@ -356,16 +341,13 @@ export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({ isOpen, onCl
               sender: m.sender === 'user' ? 'user' : 'ai',
               text: typeof m.text === 'string' ? m.text : String(m.content ?? ''),
               time: String(m.time || ''),
-              providerUsed: typeof m.providerUsed === 'string' ? m.providerUsed : undefined,
+              providerUsed: m.sender === 'ai' ? 'SmartMeal AI' : undefined,
             }))
             .filter((m) => m.text.trim().length > 0);
-          const lastAi = [...filtered].reverse().find((m) => m.sender === 'ai' && m.providerUsed);
-          setActiveProvider(lastAi?.providerUsed || 'SmartMeal Live');
           setMessages([welcome, ...filtered]);
           return;
         }
       }
-      setActiveProvider('SmartMeal Live');
       setMessages([welcome]);
       localStorage.setItem(chatHistoryKey, JSON.stringify([welcome]));
     } catch {}
@@ -514,12 +496,10 @@ export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({ isOpen, onCl
       );
 
       const replyText = response?.reply || (response as any)?.data?.reply || buildOfflineSmartMealReply(text, { fullWebContext: fullContext });
-      const usedProvider = response?.providerUsed || (response as any)?.data?.providerUsed || 'SmartMeal SQL Engine';
-      setActiveProvider(usedProvider);
 
       setMessages((prev) => [
         ...prev,
-        { id: aiMsgId, sender: 'ai', text: replyText, time: currentTime, providerUsed: usedProvider },
+        { id: aiMsgId, sender: 'ai', text: replyText, time: currentTime, providerUsed: 'SmartMeal AI' },
       ]);
     } catch (err: any) {
       console.warn('SmartMeal AI fallback to local engine:', err);
@@ -529,7 +509,6 @@ export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({ isOpen, onCl
         allergies: Array.isArray(userProfile?.allergies) ? userProfile.allergies.filter(Boolean) : [],
         fullWebContext: fullContext,
       });
-      setActiveProvider('SmartMeal SQL Engine');
       setMessages((prev) => [
         ...prev,
         {
@@ -537,7 +516,7 @@ export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({ isOpen, onCl
           sender: 'ai',
           text: safeReply,
           time: currentTime,
-          providerUsed: 'SmartMeal SQL Engine',
+          providerUsed: 'SmartMeal AI',
         },
       ]);
     } finally {
@@ -709,13 +688,6 @@ export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({ isOpen, onCl
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="font-bold text-sm">SmartMeal AI Studio</h3>
-                <span
-                  className="inline-flex items-center gap-1 text-[10px] bg-emerald-500/25 text-emerald-100 border border-emerald-400/30 px-2 py-0.5 rounded-full font-mono font-bold"
-                  title="Tầng AI đang phản hồi (Auto-Fallback 4 tầng)"
-                >
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping"></span>
-                  {activeProvider}
-                </span>
               </div>
               <p className="text-[11px] text-indigo-100 mt-0.5">
                 Cố vấn Dinh dưỡng Gym • Quản lý Giá chợ Việt • Zero-Waste
@@ -818,12 +790,10 @@ export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({ isOpen, onCl
                     <span className={msg.sender === 'user' ? 'text-emerald-50' : 'text-slate-400'}>
                       {msg.time}
                     </span>
-                    {msg.sender === 'ai' && msg.providerUsed && (
-                      <span
-                        className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border text-[9px] font-semibold tracking-tight ${getProviderBadgeStyle(msg.providerUsed)}`}
-                      >
+                    {msg.sender === 'ai' && (
+                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border text-[9px] font-semibold tracking-tight bg-indigo-50 text-indigo-700 border-indigo-200/80">
                         <Sparkles className="w-2.5 h-2.5 opacity-80" />
-                        {msg.providerUsed}
+                        SmartMeal AI
                       </span>
                     )}
                   </div>

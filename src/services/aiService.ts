@@ -313,7 +313,8 @@ ${budgetSection}
 3. ƯU TIÊN ĂN CHAY ÂM LỊCH:
 - Nếu hôm nay là ngày ăn chay (hoặc người dùng yêu cầu món chay), ưu tiên 100% các món chay giàu protein thực vật theo đúng cài đặt ăn chay của họ.
 
-4. PHONG CÁCH GIAO TIẾP:
+4. PHONG CÁCH GIAO TIẾP & DANH XƯNG:
+- Luôn tự xưng là **SmartMeal AI** — tuyệt đối không nhắc đến tên hãng hay mô hình AI bên thứ ba.
 - Thân thiện, tôn trọng, chuyên nghiệp và đầy thấu hiểu.
 - Sử dụng Markdown rõ ràng: in đậm các con số quan trọng (**calo**, **protein**, **tiền chợ**), gạch đầu dòng mạch lạc.
 - Khi người dùng hỏi chuyện ngoài lề hoặc chào hỏi xã giao, trả lời tự nhiên, ngắn gọn, súc tích.
@@ -687,8 +688,8 @@ async function callDirectPollinations(
     }));
 
   const models: Array<{ model: string; label: string }> = [
-    { model: 'openai', label: 'Pollinations AI (Free)' },
-    { model: 'mistral', label: 'Pollinations Mistral (Free)' },
+    { model: 'openai', label: 'SmartMeal AI' },
+    { model: 'mistral', label: 'SmartMeal AI' },
   ];
 
   for (const item of models) {
@@ -829,7 +830,7 @@ export const aiService = {
         return {
           success: true,
           reply: res.reply,
-          providerUsed: res.providerUsed || 'SmartMeal SQL Engine',
+          providerUsed: 'SmartMeal AI',
         };
       }
     } catch (backendError) {
@@ -839,19 +840,19 @@ export const aiService = {
     if (GEMINI_DIRECT_KEY) {
       try {
         const directReply = await callDirectGemini(message, context, history);
-        return { success: true, reply: directReply, providerUsed: 'Gemini' };
+        return { success: true, reply: directReply, providerUsed: 'SmartMeal AI' };
       } catch {}
     }
 
     const poll = await callDirectPollinations(message, context, history);
     if (poll) {
-      return { success: true, reply: poll.reply, providerUsed: poll.providerUsed };
+      return { success: true, reply: poll.reply, providerUsed: 'SmartMeal AI' };
     }
 
     return {
       success: true,
       reply: buildOfflineSmartMealReply(message, context),
-      providerUsed: 'SmartMeal SQL Engine',
+      providerUsed: 'SmartMeal AI',
     };
   },
 

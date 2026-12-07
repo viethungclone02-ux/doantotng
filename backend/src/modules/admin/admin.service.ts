@@ -1689,7 +1689,7 @@ export class AdminService implements OnModuleInit {
     const dishName = (body.dishName || '').trim();
     const apiKey = process.env.GEMINI_API_KEY || process.env.GEMINI_KEY || '';
     if (!apiKey) {
-      throw new BadRequestException('Chưa cấu hình GEMINI_API_KEY trong backend/.env để gọi AI thật!');
+      throw new BadRequestException('Chưa cấu hình khóa kết nối SmartMeal AI trên máy chủ!');
     }
 
     // 1. Lấy danh sách món đã có trong SQL + các món vừa gợi ý để AI KHÔNG tạo trùng

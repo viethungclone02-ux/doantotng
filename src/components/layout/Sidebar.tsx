@@ -92,7 +92,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       label: 'Trợ Lý AI Đi Chợ',
       icon: Sparkles,
       isAiSpecial: true,
-      badge: 'GPT-VN',
+      badge: 'SmartMeal AI',
       badgeColor: 'bg-violet-100 text-violet-700 border-violet-200',
     },
   ];
