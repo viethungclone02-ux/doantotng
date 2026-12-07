@@ -35,6 +35,7 @@ import {
 } from '../../services/groceryService';
 import { convertSolar2Lunar } from '../../utils/lunarCalendar';
 import { UNIFIED_RECIPES } from '../../data/unifiedRecipes';
+import { checkTextHasAllergen, containsFoodTerm } from '../../services/aiService';
 
 interface CatalogDish {
   recipeId: number;
@@ -307,16 +308,43 @@ export const ShoppingScheduler: React.FC<ShoppingSchedulerProps> = ({ onNavigate
     }
   }, [selectedDate, userProfile?.lunarVegetarian?.enabled]);
 
-  // Tải Kho món ăn & bổ sung định lượng nguyên liệu chi tiết từ danh mục chuẩn nếu thiếu
+  // Tải trọn vẹn Kho Món Ăn đồng bộ (SQL + UNIFIED_RECIPES + Món AI của User)
   useEffect(() => {
     const fetchCatalog = async () => {
       setIsLoadingCatalog(true);
+      const byName = new Map<string, CatalogDish>();
+
+      // 1. Nạp trước toàn bộ Kho món chuẩn UNIFIED_RECIPES
+      (UNIFIED_RECIPES as any[]).forEach((u, idx) => {
+        const name = String(u.name || '').trim();
+        if (!name) return;
+        byName.set(name.toLowerCase(), {
+          recipeId: -(idx + 1),
+          code: String(u.code || `REC_${idx + 1}`),
+          name,
+          mealType: String(u.mealType || 'Lunch'),
+          calories: Number(u.calories || 0),
+          protein: Number(u.protein || 0),
+          cost: Number(u.cost || 0),
+          isVegetarian: Boolean(u.isVegetarian),
+          ingredients: Array.isArray(u.ingredients)
+            ? u.ingredients.map((x: any) => ({
+                name: String(x.name || '').trim(),
+                amount: Number(x.amount || 100),
+                unit: String(x.unit || 'g'),
+              }))
+            : [],
+        });
+      });
+
+      // 2. Hợp nhất toàn bộ món thật từ SQL Server (bao gồm cả món AI của User đã lưu vào SQL)
       try {
         const res = await recipeService.getRecipes({ pageSize: 'All' });
         if (res?.success && Array.isArray(res.data)) {
-          const mapped: CatalogDish[] = res.data.map((r: any) => {
+          res.data.forEach((r: any) => {
             const code = String(r.RecipeCode || r.code || '');
-            const name = String(r.RecipeName || r.name || '');
+            const name = String(r.RecipeName || r.name || '').trim();
+            if (!name) return;
 
             let parsedIngs: Array<{ name: string; amount: number; unit: string }> = [];
             if (r.IngredientsJson) {
@@ -342,44 +370,77 @@ export const ShoppingScheduler: React.FC<ShoppingSchedulerProps> = ({ onNavigate
                 .filter((x: any) => x.name);
             }
 
-            // Nếu API chỉ trả về header món ăn, đối chiếu danh mục chuẩn UNIFIED_RECIPES để có đủ định lượng nguyên liệu thật
-            if (parsedIngs.length === 0) {
-              const matchedUnified = (UNIFIED_RECIPES as any[]).find(
-                (u) =>
-                  (code && u.code === code) ||
-                  u.name?.toLowerCase().trim() === name.toLowerCase().trim()
-              );
-              if (matchedUnified && Array.isArray(matchedUnified.ingredients)) {
-                parsedIngs = matchedUnified.ingredients.map((x: any) => ({
-                  name: String(x.name || '').trim(),
-                  amount: Number(x.amount || 100),
-                  unit: String(x.unit || 'g'),
-                }));
-              }
+            const existing = byName.get(name.toLowerCase());
+            if (parsedIngs.length === 0 && existing?.ingredients?.length) {
+              parsedIngs = existing.ingredients;
             }
 
-            return {
-              recipeId: Number(r.RecipeId || r.id || 0),
-              code,
+            byName.set(name.toLowerCase(), {
+              recipeId: Number(r.RecipeId || r.id || existing?.recipeId || 0),
+              code: code || existing?.code || '',
               name,
-              mealType: String(r.MealType || r.mealType || 'Lunch'),
-              calories: Number(r.TotalCalories || r.calories || 0),
-              protein: Number(r.TotalProteinG || r.protein || 0),
-              cost: Number(r.EstimatedCostVND || r.cost || 0),
-              isVegetarian: Boolean(r.IsVegetarian ?? r.isVegetarian),
+              mealType: String(r.MealType || r.mealType || existing?.mealType || 'Lunch'),
+              calories: Number(r.TotalCalories || r.calories || existing?.calories || 0),
+              protein: Number(r.TotalProteinG || r.protein || existing?.protein || 0),
+              cost: Number(r.EstimatedCostVND || r.cost || existing?.cost || 0),
+              isVegetarian: Boolean(r.IsVegetarian ?? r.isVegetarian ?? existing?.isVegetarian),
               ingredients: parsedIngs,
-            };
+            });
           });
-          setCatalog(mapped);
         }
       } catch (err: any) {
-        showToast(err?.message || 'Không thể tải danh sách món ăn.', 'err');
-      } finally {
-        setIsLoadingCatalog(false);
+        showToast(err?.message || 'Không thể tải danh sách món ăn từ máy chủ, đang dùng Kho món nội bộ.', 'err');
       }
+
+      // 3. Hợp nhất thêm các món AI vừa tạo trong localStorage của User (nếu chưa có trong SQL)
+      try {
+        const aiKey = getUserStorageKey(currentUser?.userId, 'ai_created_recipes');
+        const aiRaw = localStorage.getItem(aiKey);
+        if (aiRaw) {
+          const parsedAi = JSON.parse(aiRaw);
+          if (Array.isArray(parsedAi)) {
+            parsedAi.forEach((m: any, idx: number) => {
+              const name = String(m?.name || '').trim();
+              if (!name || byName.has(name.toLowerCase())) return;
+              const mType =
+                m.mealTypeLabel === 'Bữa Sáng'
+                  ? 'Breakfast'
+                  : m.mealTypeLabel === 'Bữa Tối'
+                    ? 'Dinner'
+                    : m.mealType || 'Lunch';
+              byName.set(name.toLowerCase(), {
+                recipeId: -(10000 + idx),
+                code: String(m.code || `AI_${idx + 1}`),
+                name,
+                mealType: mType,
+                calories: Number(m.calories || 450),
+                protein: Number(m.protein || 30),
+                cost: Number(m.cost || 30000),
+                isVegetarian: Boolean(m.isVegetarian),
+                ingredients: Array.isArray(m.ingredients)
+                  ? m.ingredients
+                      .map((x: any) => ({
+                        name: String(x.name || '').trim(),
+                        amount: Number(x.amount || 100),
+                        unit: String(x.unit || 'g'),
+                      }))
+                      .filter((x: any) => x.name)
+                  : [],
+              });
+            });
+          }
+        }
+      } catch {}
+
+      setCatalog(Array.from(byName.values()));
+      setIsLoadingCatalog(false);
     };
+
     fetchCatalog();
-  }, []);
+    const handleRecipesUpdated = () => fetchCatalog();
+    window.addEventListener('smartmeal_recipes_updated', handleRecipesUpdated);
+    return () => window.removeEventListener('smartmeal_recipes_updated', handleRecipesUpdated);
+  }, [currentUser?.userId]);
 
   const allergyKeywords = useMemo(() => {
     const raw: string[] = Array.isArray(userProfile?.allergies) ? userProfile.allergies : [];
@@ -393,17 +454,14 @@ export const ShoppingScheduler: React.FC<ShoppingSchedulerProps> = ({ onNavigate
 
   const getDishDislikeMatches = (dish: CatalogDish): string[] => {
     if (dislikeKeywords.length === 0) return [];
-    const haystack = `${dish.name} ${dish.ingredients.map((i) => i.name).join(' ')}`.toLowerCase();
-    return dislikeKeywords.filter((kw) => haystack.includes(kw));
+    const haystack = `${dish.name} , ${dish.ingredients.map((i) => i.name).join(' , ')}`.toLowerCase();
+    return dislikeKeywords.filter((kw) => containsFoodTerm(haystack, kw));
   };
 
   const isDishAllergic = (dish: CatalogDish): boolean => {
     if (allergyKeywords.length === 0) return false;
-    const haystack = `${dish.name} ${dish.ingredients.map((i) => i.name).join(' ')}`.toLowerCase();
-    return allergyKeywords.some((kw) => {
-      const clean = kw.split('(')[0].trim();
-      return (clean && haystack.includes(clean)) || haystack.includes(kw);
-    });
+    const haystack = `${dish.name} , ${dish.ingredients.map((i) => i.name).join(' , ')}`.toLowerCase();
+    return allergyKeywords.some((kw) => checkTextHasAllergen(haystack, kw));
   };
 
   const filteredDishes = useMemo(() => {

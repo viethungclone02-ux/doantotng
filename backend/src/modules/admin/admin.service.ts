@@ -97,6 +97,10 @@ export class AdminService implements OnModuleInit {
         BEGIN
           ALTER TABLE dbo.Recipes ADD IsGymFriendly BIT NOT NULL CONSTRAINT DF_Recipes_IsGymFriendly DEFAULT 0;
         END
+        IF COL_LENGTH('dbo.Recipes', 'CreatedByUserId') IS NULL
+        BEGIN
+          ALTER TABLE dbo.Recipes ADD CreatedByUserId INT NULL;
+        END
       `);
 
       // Ẩn các bản ghi test nháp vô nghĩa nếu có (VD: 'ok', 'tets')
@@ -139,7 +143,8 @@ export class AdminService implements OnModuleInit {
             @SortBy NVARCHAR(30) = 'CreatedAt',
             @SortOrder NVARCHAR(4) = 'DESC',
             @PageSize NVARCHAR(10) = '20',
-            @PageIndex INT = 1
+            @PageIndex INT = 1,
+            @ViewerUserId INT = NULL
         AS
         BEGIN
             SET NOCOUNT ON;
@@ -176,6 +181,7 @@ export class AdminService implements OnModuleInit {
             FROM Recipes r
             WHERE r.IsDeleted = 0
               AND r.IsActive = 1
+              AND (r.CreatedByUserId IS NULL OR (@ViewerUserId IS NOT NULL AND r.CreatedByUserId = @ViewerUserId))
               AND (@MealType IS NULL OR r.MealType = @MealType)
               AND (@IsVegetarian IS NULL OR r.IsVegetarian = @IsVegetarian)
               AND (@MaxCostVND IS NULL OR r.EstimatedCostVND <= @MaxCostVND)
@@ -200,6 +206,7 @@ export class AdminService implements OnModuleInit {
                     r.Difficulty,
                     r.IsVegetarian,
                     ISNULL(r.IsGymFriendly, 0) AS IsGymFriendly,
+                    r.CreatedByUserId,
                     r.CookingInstructions,
                     r.CreatedAt,
                     (
@@ -223,6 +230,7 @@ export class AdminService implements OnModuleInit {
                 FROM Recipes r
                 WHERE r.IsDeleted = 0
                   AND r.IsActive = 1
+                  AND (r.CreatedByUserId IS NULL OR (@ViewerUserId IS NOT NULL AND r.CreatedByUserId = @ViewerUserId))
                   AND (@MealType IS NULL OR r.MealType = @MealType)
                   AND (@IsVegetarian IS NULL OR r.IsVegetarian = @IsVegetarian)
                   AND (@MaxCostVND IS NULL OR r.EstimatedCostVND <= @MaxCostVND)

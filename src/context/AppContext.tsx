@@ -621,9 +621,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     throw new Error(res.message || 'Đăng ký thất bại.');
   };
 
-  // Đăng xuất: XÓA SẠCH TOÀN BỘ STATE & TOÀN BỘ CACHE NGƯỜI DÙNG CŨ
+  // Đăng xuất: Chỉ xóa phiên đăng nhập & state trên RAM, GIỮ NGUYÊN dữ liệu đã lưu theo từng UserID (smartmeal_user_<id>_*)
   const logoutUser = () => {
-    // 1. Reset sạch toàn bộ React state
+    // 1. Reset sạch toàn bộ React state về trạng thái khách
     setCurrentUser(null);
     setUserProfile(createEmptyUserProfile());
     setBudget(createEmptyBudget());
@@ -631,16 +631,19 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     setTodayNutrition(createEmptyTodayNutrition());
     setHasCompletedOnboarding(false);
 
-    // 2. Xóa sạch mọi key trong localStorage và sessionStorage
+    // 2. Chỉ xóa token/phiên đăng nhập và cache khách tạm; tuyệt đối không xóa smartmeal_user_<id>_*
     try {
-      const keysToRemove: string[] = [];
+      localStorage.removeItem('smartmeal_auth_user');
+      localStorage.removeItem('smartmeal_auth_token');
+      localStorage.removeItem('smartmeal_onboarding_step');
+      const guestKeysToRemove: string[] = [];
       for (let i = 0; i < localStorage.length; i++) {
         const k = localStorage.key(i);
-        if (k && k.startsWith('smartmeal_')) {
-          keysToRemove.push(k);
+        if (k && k.startsWith('smartmeal_guest_')) {
+          guestKeysToRemove.push(k);
         }
       }
-      keysToRemove.forEach((k) => localStorage.removeItem(k));
+      guestKeysToRemove.forEach((k) => localStorage.removeItem(k));
       sessionStorage.clear();
     } catch { }
   };

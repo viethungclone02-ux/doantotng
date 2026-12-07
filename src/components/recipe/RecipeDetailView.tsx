@@ -361,7 +361,10 @@ export const RecipeDetailView: React.FC = () => {
 
   useEffect(() => {
     fetchRecipes();
-  }, []);
+    const handleRecipesUpdated = () => fetchRecipes();
+    window.addEventListener('smartmeal_recipes_updated', handleRecipesUpdated);
+    return () => window.removeEventListener('smartmeal_recipes_updated', handleRecipesUpdated);
+  }, [currentUser?.userId]);
 
   // Logic đếm ngược đồng hồ bấm giờ nấu ăn
   useEffect(() => {

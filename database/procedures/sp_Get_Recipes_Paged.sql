@@ -17,7 +17,8 @@ CREATE PROCEDURE sp_Get_Recipes_Paged
     @SortBy NVARCHAR(30) = 'CreatedAt',          -- 'RecipeName', 'EstimatedCostVND', 'TotalCalories', 'TotalProteinG', 'CreatedAt'
     @SortOrder NVARCHAR(4) = 'DESC',              -- 'ASC' hoặc 'DESC'
     @PageSize NVARCHAR(10) = '20',                -- Bắt buộc đúng 4 tùy chọn: '10', '20', '50', 'All'
-    @PageIndex INT = 1                            -- Trang hiện tại (1-based index)
+    @PageIndex INT = 1,                           -- Trang hiện tại (1-based index)
+    @ViewerUserId INT = NULL                      -- Nếu truyền UserId: Hiện thêm các món AI do chính User đó tạo
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -67,6 +68,7 @@ BEGIN
         FROM Recipes r
         WHERE r.IsDeleted = 0
           AND r.IsActive = 1
+          AND (r.CreatedByUserId IS NULL OR (@ViewerUserId IS NOT NULL AND r.CreatedByUserId = @ViewerUserId))
           AND (@MealType IS NULL OR r.MealType = @MealType)
           AND (@IsVegetarian IS NULL OR r.IsVegetarian = @IsVegetarian)
           AND (@MaxCostVND IS NULL OR r.EstimatedCostVND <= @MaxCostVND)
@@ -92,6 +94,7 @@ BEGIN
                 r.Difficulty,
                 r.IsVegetarian,
                 ISNULL(r.IsGymFriendly, 0) AS IsGymFriendly,
+                r.CreatedByUserId,
                 r.CookingInstructions,
                 r.CreatedAt,
                 (
@@ -115,6 +118,7 @@ BEGIN
             FROM Recipes r
             WHERE r.IsDeleted = 0
               AND r.IsActive = 1
+              AND (r.CreatedByUserId IS NULL OR (@ViewerUserId IS NOT NULL AND r.CreatedByUserId = @ViewerUserId))
               AND (@MealType IS NULL OR r.MealType = @MealType)
               AND (@IsVegetarian IS NULL OR r.IsVegetarian = @IsVegetarian)
               AND (@MaxCostVND IS NULL OR r.EstimatedCostVND <= @MaxCostVND)

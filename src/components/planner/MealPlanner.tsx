@@ -349,6 +349,40 @@ export const MealPlanner: React.FC = () => {
             });
             return Array.from(byName.values());
           });
+
+          // Đồng bộ ngầm các món AI chỉ mới lưu ở LocalStorage lên SQL Server để giữ vĩnh viễn khi đăng xuất/đổi thiết bị
+          if (currentUser?.userId && aiSavedList.length > 0) {
+            const dbNames = new Set(mapped.map((m) => m.name.toLowerCase().trim()));
+            aiSavedList
+              .filter((r) => r?.name && !dbNames.has(r.name.toLowerCase().trim()))
+              .slice(0, 15)
+              .forEach((r) => {
+                const mType =
+                  r.mealTypeLabel === 'Bữa Sáng'
+                    ? 'Breakfast'
+                    : r.mealTypeLabel === 'Bữa Tối'
+                      ? 'Dinner'
+                      : 'Lunch';
+                recipeService
+                  .saveUserAiRecipe({
+                    name: r.name,
+                    code: r.code,
+                    description: r.description,
+                    mealType: mType,
+                    calories: r.calories,
+                    protein: r.protein,
+                    carbs: r.carbs,
+                    fat: r.fat,
+                    cost: r.cost,
+                    cookingTimeMinutes: r.cookingTimeMinutes,
+                    difficulty: r.difficulty,
+                    isVegetarian: r.isVegetarian,
+                    instructions: r.instructions,
+                    ingredients: r.ingredients,
+                  })
+                  .catch(() => {});
+              });
+          }
           return;
         }
       } catch (err) {
@@ -364,7 +398,10 @@ export const MealPlanner: React.FC = () => {
       }
     };
     fetchRecipes();
-  }, [aiRecipesStorageKey]);
+    const handleRecipesUpdated = () => fetchRecipes();
+    window.addEventListener('smartmeal_recipes_updated', handleRecipesUpdated);
+    return () => window.removeEventListener('smartmeal_recipes_updated', handleRecipesUpdated);
+  }, [aiRecipesStorageKey, currentUser?.userId]);
 
   // Hàm tra cứu thông tin công thức đầy đủ từ Kho Món Ăn theo tên món
   const enrichMealWithWarehouseRecipe = (meal: MealDetail): MealDetail => {
@@ -1513,7 +1550,7 @@ export const MealPlanner: React.FC = () => {
         // Ghi nhớ tên món mới vào lịch sử không lặp
         recentRerollHistoryRef.current[slotKey] = Array.from(new Set([...updatedHistory, newMeal.name])).slice(-10);
 
-        // Đồng bộ món AI mới vào Kho Món Ăn để người dùng có thể tìm lại trong Kho
+        // Đồng bộ món AI mới vào Kho Món Ăn (LocalStorage + SQL Server) để giữ vĩnh viễn sau F5 / Đăng xuất
         setAllDbRecipes((prev) => {
           const exists = prev.some((r) => r.name.toLowerCase().trim() === newMeal.name.toLowerCase().trim());
           if (exists) return prev;
@@ -1521,10 +1558,38 @@ export const MealPlanner: React.FC = () => {
           try {
             const savedAiStr = localStorage.getItem(aiRecipesStorageKey);
             const prevAi = savedAiStr ? JSON.parse(savedAiStr) : [];
-            localStorage.setItem(aiRecipesStorageKey, JSON.stringify([newMeal, ...prevAi].slice(0, 30)));
+            localStorage.setItem(aiRecipesStorageKey, JSON.stringify([newMeal, ...prevAi].slice(0, 50)));
           } catch { }
           return next;
         });
+
+        if (currentUser?.userId) {
+          recipeService
+            .saveUserAiRecipe({
+              name: newMeal.name,
+              code: newMeal.code,
+              description: newMeal.description,
+              mealType: mealType === 'breakfast' ? 'Breakfast' : mealType === 'dinner' ? 'Dinner' : 'Lunch',
+              calories: newMeal.calories,
+              protein: newMeal.protein,
+              carbs: newMeal.carbs,
+              fat: newMeal.fat,
+              cost: newMeal.cost,
+              cookingTimeMinutes: newMeal.cookingTimeMinutes,
+              difficulty: newMeal.difficulty,
+              isVegetarian: newMeal.isVegetarian,
+              instructions: newMeal.instructions,
+              ingredients: newMeal.ingredients,
+            })
+            .then(() => {
+              window.dispatchEvent(new CustomEvent('smartmeal_recipes_updated'));
+            })
+            .catch(() => {
+              window.dispatchEvent(new CustomEvent('smartmeal_recipes_updated'));
+            });
+        } else {
+          window.dispatchEvent(new CustomEvent('smartmeal_recipes_updated'));
+        }
 
         setDays((prev) => {
           const copy = [...prev];

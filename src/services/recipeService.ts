@@ -65,4 +65,32 @@ export const recipeService = {
 
     return fetchApi<RecipesApiResponse>(`/recipes?${query.toString()}`);
   },
+
+  async saveUserAiRecipe(payload: {
+    name: string;
+    code?: string;
+    description?: string;
+    mealType?: string;
+    cuisine?: string;
+    calories?: number;
+    protein?: number;
+    carbs?: number;
+    fat?: number;
+    cost?: number;
+    cookingTimeMinutes?: number;
+    difficulty?: string;
+    isVegetarian?: boolean;
+    isGymFriendly?: boolean;
+    instructions?: string;
+    ingredients?: Array<{ name: string; amount: number | string; unit: string; notes?: string }>;
+  }): Promise<{
+    success: boolean;
+    existed?: boolean;
+    data?: { recipeId: number; recipeCode: string; recipeName: string };
+  }> {
+    return fetchApi('/recipes/user-ai', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
 };
