@@ -566,6 +566,7 @@ export const MealPlanner: React.FC = () => {
     return currentWeekDays;
   });
   const [isLiveDb, setIsLiveDb] = useState<boolean>(false);
+  const activeLoadedWeekKeyRef = useRef<string>(weekStorageKey);
 
   // Kiểm tra tuần hiện tại có ít nhất 1 bữa ăn nào đã được chọn hay chưa
   const plannedMealCount = useMemo(
@@ -578,9 +579,10 @@ export const MealPlanner: React.FC = () => {
   );
   const hasAnyPlannedMeal = plannedMealCount > 0;
 
-  // Chỉ lưu vào LocalStorage khi tuần đó thực sự có món (hoặc đồng bộ mảng rỗng cho current_meal_plan để Dashboard/Giỏ chợ biết tuần đang trống)
+  // Chỉ lưu vào LocalStorage khi `days` thực sự thuộc về `weekStorageKey` đang mở (tránh ghi đè tuần cũ sang tuần mới khi chuyển tuần)
   useEffect(() => {
     if (!days || days.length !== 7) return;
+    if (activeLoadedWeekKeyRef.current !== weekStorageKey) return;
     try {
       const count = days.reduce(
         (cnt, d) => cnt + (d.breakfast ? 1 : 0) + (d.lunch ? 1 : 0) + (d.dinner ? 1 : 0),
@@ -605,6 +607,7 @@ export const MealPlanner: React.FC = () => {
   // Cập nhật ngay lập tức bảng thực đơn 7 ngày khi người dùng bấm chuyển tuần (< hoặc >) hoặc đổi tài khoản UserID
   useEffect(() => {
     setIsEmergencyMode(false);
+    activeLoadedWeekKeyRef.current = weekStorageKey;
     try {
       const saved = localStorage.getItem(weekStorageKey);
       if (saved) {
@@ -1755,9 +1758,33 @@ export const MealPlanner: React.FC = () => {
       : [];
     const customNoteLower = aiCustomNote.toLowerCase();
 
+    // Đọc thực đơn tuần trước (weekOffset - 1) để hạn chế tối đa việc lặp lại món giống hệt tuần trước
+    const prevWeekDishNames = new Set<string>();
+    try {
+      const prevOffset = weekOffset - 1;
+      const prevKey = getUserStorageKey(
+        currentUser?.userId,
+        prevOffset === 0 ? 'meal_plan_v2' : `meal_plan_v2_w_${prevOffset}`
+      );
+      const prevSaved = localStorage.getItem(prevKey);
+      if (prevSaved) {
+        const parsedPrev = JSON.parse(prevSaved);
+        if (Array.isArray(parsedPrev)) {
+          parsedPrev.forEach((pd: any) => {
+            if (pd?.breakfast?.name) prevWeekDishNames.add(pd.breakfast.name.toLowerCase().trim());
+            if (pd?.lunch?.name) prevWeekDishNames.add(pd.lunch.name.toLowerCase().trim());
+            if (pd?.dinner?.name) prevWeekDishNames.add(pd.dinner.name.toLowerCase().trim());
+          });
+        }
+      }
+    } catch {}
+
     // Hàm chấm điểm từng món ăn theo Mục tiêu (Tăng Cơ / Giảm Mỡ / Eat Clean), Ngân sách ngày, Tủ lạnh & Ghi chú của User
     const scoreDish = (dish: MealDetail, targetMaxCost: number) => {
-      let score = Math.random() * 15; // Yếu tố đa dạng hóa mỗi lần bấm tạo mới
+      let score = Math.random() * 22; // Yếu tố đa dạng hóa mỗi lần bấm tạo mới
+      if (prevWeekDishNames.has(dish.name.toLowerCase().trim())) {
+        score -= 55; // Trừ điểm mạnh món đã ăn ở tuần trước để ưu tiên món mới, chỉ lặp lại tối đa vài món nếu kho không đủ
+      }
       if (dish.cost <= targetMaxCost) score += 25;
       else score -= (dish.cost - targetMaxCost) / 1000;
 

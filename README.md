@@ -3,6 +3,7 @@
   <h1>🥗 SmartMeal VN</h1>
   <p><strong>Hệ Thống Quản Lý Thực Đơn Dinh Dưỡng Cá Nhân Hóa &amp; Tối Ưu Chi Tiêu Đi Chợ Thông Minh</strong></p>
   <p><em>Đồ án Tốt nghiệp • Khoa Công nghệ Thông tin — Trường Đại học Lạc Hồng (LHU)</em></p>
+  <p>🌐 <strong>Demo Trực Tuyến (Vercel):</strong> <a href="https://doantotng.vercel.app/" target="_blank">https://doantotng.vercel.app/</a></p>
 </div>
 
 ---
