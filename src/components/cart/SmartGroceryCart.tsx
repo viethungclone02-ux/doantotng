@@ -333,15 +333,21 @@ export const SmartGroceryCart: React.FC<SmartGroceryCartProps> = ({ onNavigateTo
     return Array.from(map.values());
   }, [customStoresList, selectedCustomStoreName]);
 
-  // Hợp nhất nguyên liệu từ SQL (sp_Get_Smart_Grocery_List) + Thực đơn tuần hiện hành (current_meal_plan) đối chiếu Bảng Giá & Tủ Lạnh
+  // Hợp nhất nguyên liệu từ SQL (sp_Get_Smart_Grocery_List) + Thực đơn tuần hiện hành (meal_plan_v2) đối chiếu Bảng Giá & Tủ Lạnh
   const mergedMenuItems = useMemo(() => {
     const byName = new Map<string, GroceryItemData>();
-    rawItems.forEach((it) => {
-      byName.set(it.IngredientName.toLowerCase().trim(), { ...it });
-    });
+    const clearedW0Key = getUserStorageKey(currentUser?.userId, 'meal_plan_cleared_w0');
+    const v2PlanKey = getUserStorageKey(currentUser?.userId, 'meal_plan_v2');
+    const isCleared = localStorage.getItem(clearedW0Key) === 'true';
+
+    if (!isCleared) {
+      rawItems.forEach((it) => {
+        byName.set(it.IngredientName.toLowerCase().trim(), { ...it });
+      });
+    }
 
     try {
-      const savedPlanStr = localStorage.getItem(currentMealPlanSyncKey);
+      const savedPlanStr = localStorage.getItem(v2PlanKey);
       if (savedPlanStr) {
         const parsedDays = JSON.parse(savedPlanStr);
         if (Array.isArray(parsedDays) && parsedDays.length > 0) {

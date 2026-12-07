@@ -91,6 +91,7 @@ BEGIN
                 r.CookingTimeMinutes,
                 r.Difficulty,
                 r.IsVegetarian,
+                ISNULL(r.IsGymFriendly, 0) AS IsGymFriendly,
                 r.CookingInstructions,
                 r.CreatedAt,
                 (

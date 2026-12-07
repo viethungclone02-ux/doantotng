@@ -458,7 +458,7 @@ export class AiService {
       }
     }
 
-    return `⚠️ Lỗi kết nối Google AI Studio: Máy chủ AI đang bận hoặc quá tải tạm thời. Chi tiết: ${lastError.slice(0, 150)}. Vui lòng thử gửi lại câu hỏi trong giây lát.`;
+    return `⚠️ Lỗi kết nối SmartMeal AI: Máy chủ AI đang bận hoặc quá tải tạm thời. Chi tiết: ${lastError.slice(0, 150)}. Vui lòng thử gửi lại câu hỏi trong giây lát.`;
   }
 
   /**
@@ -564,7 +564,7 @@ export class AiService {
     return this.callGeminiApi(userMessage, history, context);
   }
 
-  // 2. AI Vét Tủ Lạnh Ảo Chống Lãng Phí (Zero-Waste Rescue)
+  // 2. AI Vét Tủ Lạnh Ảo Chống Lãng Phí (Zero-Waste Rescue - Đọc toàn bộ tủ lạnh & ngữ cảnh ALL web)
   async rescuePantry(
     expiringItems: string[],
     remainingBudget?: number,
@@ -574,6 +574,8 @@ export class AiService {
       dislikes?: string[];
       goal?: string;
       customPrompt?: string;
+      allPantryItems?: string[];
+      webContext?: Record<string, any>;
     },
   ): Promise<string> {
     const userId = options?.userId;
@@ -585,18 +587,50 @@ export class AiService {
     const goalText = options?.goal || 'Cân đối Calo & Giàu Protein Gym';
     const customPromptText = options?.customPrompt ? `Yêu cầu thêm của người dùng: "${options.customPrompt}".` : '';
 
+    // Đọc trực tiếp toàn bộ Tủ Lạnh Ảo của User từ SQL Server nếu có userId
+    let dbPantryItems: string[] = [];
+    if (userId) {
+      try {
+        const rows = await this.dataSource.query(
+          `SELECT i.IngredientName, vp.CurrentQuantity, vp.Unit, DATEDIFF(DAY, CAST(SYSUTCDATETIME() AS DATE), vp.ExpiryDate) AS DaysRemaining
+           FROM Virtual_Pantry_Items vp
+           INNER JOIN Ingredients i ON vp.IngredientId = i.IngredientId
+           WHERE vp.UserId = @0 AND vp.IsFinished = 0 AND vp.CurrentQuantity > 0
+           ORDER BY vp.ExpiryDate ASC`,
+          [userId],
+        );
+        dbPantryItems = (rows || []).map(
+          (r: any) =>
+            `${r.IngredientName} (${Number(r.CurrentQuantity)}${r.Unit || 'g'}, còn ${Number(r.DaysRemaining)} ngày)`,
+        );
+      } catch {}
+    }
+
+    const allFridgeList = Array.from(
+      new Set([...(dbPantryItems || []), ...(options?.allPantryItems || [])].filter(Boolean)),
+    );
+    const webCtxText = options?.webContext
+      ? `\nDỮ LIỆU NGỮ CẢNH TOÀN TRANG WEB (Hồ sơ, Dinh dưỡng hôm nay, Ngân sách):\n${JSON.stringify(options.webContext)}`
+      : '';
+
     const prompt = `
 🚨 BẢO VỆ DỊ ỨNG TỐI CAO:
 - Người dùng dị ứng: [${allergyText}]. TUYỆT ĐỐI CẤM SỬ DỤNG.
 - Khẩu vị kiêng: [${dislikeText}].
 
 Bạn là Bếp trưởng & Cố vấn Dinh dưỡng của SmartMealVN.
-Nhiệm vụ: Sáng tạo 1 công thức nấu ăn "Zero-Waste Vét Tủ Lạnh" từ các nguyên liệu cận date sau:
-${expiringItems && expiringItems.length > 0 ? expiringItems.map(i => `- ${i}`).join('\n') : '- Nguyên liệu sẵn có trong tủ lạnh'}
+Nhiệm vụ chính: Sáng tạo 1 công thức nấu ăn "Zero-Waste Vét Tủ Lạnh" ưu tiên giải cứu ngay các nguyên liệu cận date (<= 3 ngày) và kết hợp linh hoạt với các món đang còn trong Tủ Lạnh Ảo của người dùng.
 
-Ngân sách phụ thêm: ${remainingBudget ? remainingBudget.toLocaleString('vi-VN') + 'đ' : '0đ (Tận dụng tối đa nguyên liệu có sẵn)'}.
-Mục tiêu dinh dưỡng: ${goalText}.
-${customPromptText}
+1) NGUYÊN LIỆU SẮP HẾT HẠN (ƯU TIÊN SỐ 1):
+${expiringItems && expiringItems.length > 0 ? expiringItems.map(i => `- ${i}`).join('\n') : '- (Chưa có món cận date riêng, hãy tận dụng nguyên liệu đang có trong tủ lạnh bên dưới)'}
+
+2) TOÀN BỘ NGUYÊN LIỆU ĐANG CÓ TRONG TỦ LẠNH ẢO:
+${allFridgeList.length > 0 ? allFridgeList.map(i => `- ${i}`).join('\n') : '- Tủ lạnh hiện chưa có dữ liệu chi tiết'}
+
+3) NGÂN SÁCH & MỤC TIÊU:
+- Ngân sách phụ thêm: ${remainingBudget ? remainingBudget.toLocaleString('vi-VN') + 'đ' : '0đ (Tận dụng tối đa nguyên liệu có sẵn)'}.
+- Mục tiêu dinh dưỡng: ${goalText}.
+${customPromptText}${webCtxText}
 
 YÊU CẦU ĐỊNH DẠNG TRẢ VỀ:
 1. **TÊN MÓN ĂN**: Đặt tên món hấp dẫn, chuẩn cơm nhà Việt.

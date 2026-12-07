@@ -39,7 +39,9 @@ import {
   RotateCcw,
   Refrigerator,
   ShoppingCart,
-  BellRing
+  BellRing,
+  Trash2,
+  Edit3
 } from 'lucide-react';
 import { convertSolar2Lunar } from '../../utils/lunarCalendar';
 import {
@@ -95,9 +97,9 @@ interface DayPlan {
   isVegetarian: boolean;
   isLunarSpecial?: boolean;
   specialNote?: string;
-  breakfast: MealDetail;
-  lunch: MealDetail;
-  dinner: MealDetail;
+  breakfast: MealDetail | null;
+  lunch: MealDetail | null;
+  dinner: MealDetail | null;
 }
 
 // ===================== KHO MÓN ĂN & CÔNG THỨC CHUẨN 100% DỮ LIỆU THẬT TỪ HỆ THỐNG =====================
@@ -193,7 +195,7 @@ function buildSmartRecipeFromDish(name: string, isVeg: boolean, protein: number 
 }
 
 export const MealPlanner: React.FC = () => {
-  const { userProfile, budget, pantrySummary, markMealCooked, todayNutrition, currentUser } = useApp();
+  const { userProfile, budget, pantrySummary, markMealCooked, todayNutrition, currentUser, updateNutritionSettings } = useApp();
   const formatVND = (num: number) => new Intl.NumberFormat('vi-VN').format(num) + 'đ';
 
   // 1. Quản lý tuần động theo thời gian thực (0: Tuần hiện tại, -1: Tuần trước, 1: Tuần sau) - Ghi nhớ qua LocalStorage
@@ -464,7 +466,8 @@ export const MealPlanner: React.FC = () => {
 
   const isMealAllergic = (dish: MealDetail) => getMealAllergyInfo(dish).isAllergic;
 
-  // 4. Sinh nhãn tuần và thực đơn 7 ngày động theo đúng weekOffset (-1, 0, +1, +2...) & Lịch Âm
+  // 4. Sinh nhãn tuần và khung 7 ngày TRỐNG mặc định theo đúng weekOffset (-1, 0, +1, +2...) & Lịch Âm
+  // (Tuần nào user chưa chọn món hoặc chưa bấm AI xếp thì để trống, tuyệt đối không tự đổ sẵn món lặp lại giữa các tuần)
   const { currentWeekDays, currentWeekLabel } = useMemo(() => {
     const now = new Date();
     const currentDay = now.getDay();
@@ -475,20 +478,6 @@ export const MealPlanner: React.FC = () => {
     const pad = (n: number) => String(n).padStart(2, '0');
     const dayNames = ['Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy', 'Chủ Nhật'];
 
-    // Phân loại danh sách món theo Bữa Sáng / Trưa / Tối & Chay / Mặn (Đã lọc sạch dị ứng của User)
-    const safePool = allDbRecipes.filter((r) => !getMealAllergyInfo(r).isAllergic);
-    const activePool = safePool.length >= 6 ? safePool : allDbRecipes;
-
-    const meatBreakfasts = activePool.filter((r) => !r.isVegetarian && r.mealTypeLabel === 'Bữa Sáng');
-    const vegBreakfasts = activePool.filter((r) => r.isVegetarian && r.mealTypeLabel === 'Bữa Sáng');
-    const meatLunches = activePool.filter((r) => !r.isVegetarian && r.mealTypeLabel === 'Bữa Trưa');
-    const vegLunches = activePool.filter((r) => r.isVegetarian && r.mealTypeLabel === 'Bữa Trưa');
-    const meatDinners = activePool.filter((r) => !r.isVegetarian && r.mealTypeLabel === 'Bữa Tối');
-    const vegDinners = activePool.filter((r) => r.isVegetarian && r.mealTypeLabel === 'Bữa Tối');
-
-    // Offset xoay vòng món ăn theo từng tuần để khi chuyển sang Tuần Trước / Tuần Sau sẽ có lịch món ăn khác biệt rõ ràng
-    const weekShift = Math.abs(weekOffset * 3);
-
     const dynamicDays: DayPlan[] = dayNames.map((name, idx) => {
       const d = new Date(monday.getTime() + idx * 24 * 3600 * 1000);
       const dd = d.getDate();
@@ -496,15 +485,14 @@ export const MealPlanner: React.FC = () => {
       const yyyy = d.getFullYear();
       const lunar = convertSolar2Lunar(dd, mm, yyyy);
 
-      // Quy tắc kiểm tra Âm lịch & Cài đặt ăn chay của User
       const isRằm = lunar.day === 15;
       const isMùng1 = lunar.day === 1;
       const isTuTraiDay = [1, 14, 15, 30].includes(lunar.day);
       const isThapTraiDay = [1, 8, 14, 15, 18, 23, 24, 28, 29, 30].includes(lunar.day);
-      const isFixedDay = idx === 0 || idx === 4; // Thứ 2 & Thứ 6
+      const isFixedDay = idx === 0 || idx === 4;
 
       const userRule = userProfile.lunarVegetarian?.rule || 'nhi_trai';
-      const userVegEnabled = userProfile.lunarVegetarian?.enabled ?? true;
+      const userVegEnabled = userProfile.lunarVegetarian?.enabled ?? false;
 
       const isLunarSpecial = isRằm || isMùng1;
       const isRuleVeg =
@@ -514,34 +502,27 @@ export const MealPlanner: React.FC = () => {
           (userRule === 'thap_trai' && isThapTraiDay) ||
           (userRule === 'weekly' && isFixedDay));
 
-      const isVeg = isLunarSpecial || isRuleVeg;
+      const isVeg = Boolean(userVegEnabled && (isLunarSpecial || isRuleVeg));
 
-      const specialNote = isRằm
-        ? `RẰM ${pad(lunar.day)}/${pad(lunar.month)} ÂL (ĂN CHAY)`
-        : isMùng1
-        ? `MÙNG 1/${pad(lunar.month)} ÂL (ĂN CHAY)`
-        : isRuleVeg
-        ? `🌱 Ngày Chay Định Kỳ (${pad(lunar.day)}/${pad(lunar.month)} ÂL)`
-        : undefined;
-
-      const bPool = isVeg ? (vegBreakfasts.length > 0 ? vegBreakfasts : VEG_BREAKFASTS) : (meatBreakfasts.length > 0 ? meatBreakfasts : NON_VEG_BREAKFASTS);
-      const lPool = isVeg ? (vegLunches.length > 0 ? vegLunches : MASTER_RECIPE_CATALOG.filter((m) => m.isVegetarian)) : (meatLunches.length > 0 ? meatLunches : MASTER_RECIPE_CATALOG.filter((m) => !m.isVegetarian));
-      const dPool = isVeg ? (vegDinners.length > 0 ? vegDinners : MASTER_RECIPE_CATALOG.filter((m) => m.isVegetarian)) : (meatDinners.length > 0 ? meatDinners : MASTER_RECIPE_CATALOG.filter((m) => !m.isVegetarian));
-
-      const bSample = enrichMealWithWarehouseRecipe(bPool[(idx + weekShift) % bPool.length] || NON_VEG_BREAKFASTS[0]);
-      const lSample = enrichMealWithWarehouseRecipe(lPool[(idx + weekShift) % lPool.length] || MASTER_RECIPE_CATALOG[14]);
-      const dSample = enrichMealWithWarehouseRecipe(dPool[(idx + weekShift + 1) % dPool.length] || MASTER_RECIPE_CATALOG[20]);
+      const specialNote =
+        isVeg && isRằm
+          ? `RẰM ${pad(lunar.day)}/${pad(lunar.month)} ÂL (ĂN CHAY)`
+          : isVeg && isMùng1
+            ? `MÙNG 1/${pad(lunar.month)} ÂL (ĂN CHAY)`
+            : isRuleVeg
+              ? `🌱 Ngày Chay Định Kỳ (${pad(lunar.day)}/${pad(lunar.month)} ÂL)`
+              : undefined;
 
       return {
         dayName: name,
         dateStr: `${pad(dd)}/${pad(mm)}`,
         lunarStr: `${pad(lunar.day)}/${pad(lunar.month)} ÂL${isVeg ? ' (Chay)' : ''}`,
         isVegetarian: isVeg,
-        isLunarSpecial: isLunarSpecial,
-        specialNote: specialNote,
-        breakfast: { ...bSample, id: `w${weekOffset}-b-${idx}` },
-        lunch: { ...lSample, id: `w${weekOffset}-l-${idx}`, isMealPrep: !isVeg, prepNote: isVeg ? undefined : 'Nấu gộp tiết kiệm 20%' },
-        dinner: { ...dSample, id: `w${weekOffset}-d-${idx}` },
+        isLunarSpecial,
+        specialNote,
+        breakfast: null,
+        lunch: null,
+        dinner: null,
       };
     });
 
@@ -549,14 +530,28 @@ export const MealPlanner: React.FC = () => {
     const label = `Tuần ${pad(monday.getDate())}/${pad(monday.getMonth() + 1)} - ${pad(sunday.getDate())}/${pad(sunday.getMonth() + 1)}/${sunday.getFullYear()}`;
 
     return { currentWeekDays: dynamicDays, currentWeekLabel: label };
-  }, [weekOffset, allDbRecipes, userProfile.allergies, userProfile.foodRestrictions, userProfile.lunarVegetarian]);
+  }, [weekOffset, userProfile.lunarVegetarian]);
 
-  // Khóa lưu trữ riêng biệt theo từng UserID VÀ từng Tuần (weekOffset) để chuyển tuần hoạt động mượt mà
+  // Khóa lưu trữ riêng biệt theo từng UserID VÀ từng Tuần (weekOffset) — dùng hậu tố v2 để không dính dữ liệu mẫu tự sinh cũ
   const weekStorageKey = getUserStorageKey(
     currentUser?.userId,
-    weekOffset === 0 ? 'meal_plan' : `meal_plan_w_${weekOffset}`
+    weekOffset === 0 ? 'meal_plan_v2' : `meal_plan_v2_w_${weekOffset}`
   );
   const currentMealPlanSyncKey = getUserStorageKey(currentUser?.userId, 'current_meal_plan');
+  const clearedDbPlanStorageKey = getUserStorageKey(currentUser?.userId, 'meal_plan_cleared_w0');
+
+  const hydrateSavedDays = (parsed: any[], templateDays: DayPlan[]): DayPlan[] =>
+    templateDays.map((base, idx) => {
+      const d = parsed[idx] || {};
+      return {
+        ...base,
+        isVegetarian: d.isVegetarian !== undefined ? Boolean(d.isVegetarian) : base.isVegetarian,
+        specialNote: d.specialNote !== undefined ? d.specialNote : base.specialNote,
+        breakfast: d.breakfast && d.breakfast.name ? enrichMealWithWarehouseRecipe(d.breakfast) : null,
+        lunch: d.lunch && d.lunch.name ? enrichMealWithWarehouseRecipe(d.lunch) : null,
+        dinner: d.dinner && d.dinner.name ? enrichMealWithWarehouseRecipe(d.dinner) : null,
+      };
+    });
 
   const [days, setDays] = useState<DayPlan[]>(() => {
     try {
@@ -564,34 +559,48 @@ export const MealPlanner: React.FC = () => {
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.length === 7) {
-          return parsed.map((d: DayPlan, idx: number) => ({
-            ...d,
-            dayName: currentWeekDays[idx]?.dayName || d.dayName,
-            dateStr: currentWeekDays[idx]?.dateStr || d.dateStr,
-            lunarStr: currentWeekDays[idx]?.lunarStr || d.lunarStr,
-            breakfast: enrichMealWithWarehouseRecipe(d.breakfast),
-            lunch: enrichMealWithWarehouseRecipe(d.lunch),
-            dinner: enrichMealWithWarehouseRecipe(d.dinner),
-          }));
+          return hydrateSavedDays(parsed, currentWeekDays);
         }
       }
-    } catch { }
+    } catch {}
     return currentWeekDays;
   });
   const [isLiveDb, setIsLiveDb] = useState<boolean>(false);
 
-  // Tự động lưu thực đơn 7 ngày vào LocalStorage theo UserID & Tuần đang xem
+  // Kiểm tra tuần hiện tại có ít nhất 1 bữa ăn nào đã được chọn hay chưa
+  const plannedMealCount = useMemo(
+    () =>
+      days.reduce(
+        (cnt, d) => cnt + (d.breakfast ? 1 : 0) + (d.lunch ? 1 : 0) + (d.dinner ? 1 : 0),
+        0
+      ),
+    [days]
+  );
+  const hasAnyPlannedMeal = plannedMealCount > 0;
+
+  // Chỉ lưu vào LocalStorage khi tuần đó thực sự có món (hoặc đồng bộ mảng rỗng cho current_meal_plan để Dashboard/Giỏ chợ biết tuần đang trống)
   useEffect(() => {
-    if (days && days.length === 7) {
-      try {
+    if (!days || days.length !== 7) return;
+    try {
+      const count = days.reduce(
+        (cnt, d) => cnt + (d.breakfast ? 1 : 0) + (d.lunch ? 1 : 0) + (d.dinner ? 1 : 0),
+        0
+      );
+      if (count > 0) {
         localStorage.setItem(weekStorageKey, JSON.stringify(days));
+        if (weekOffset === 0) {
+          localStorage.removeItem(clearedDbPlanStorageKey);
+          localStorage.setItem(currentMealPlanSyncKey, JSON.stringify(days));
+        }
+      } else {
+        localStorage.removeItem(weekStorageKey);
         if (weekOffset === 0) {
           localStorage.setItem(currentMealPlanSyncKey, JSON.stringify(days));
         }
-        window.dispatchEvent(new CustomEvent('smartmeal_mealplan_updated'));
-      } catch { }
-    }
-  }, [days, weekStorageKey, currentMealPlanSyncKey, weekOffset]);
+      }
+      window.dispatchEvent(new CustomEvent('smartmeal_mealplan_updated'));
+    } catch {}
+  }, [days, weekStorageKey, currentMealPlanSyncKey, clearedDbPlanStorageKey, weekOffset]);
 
   // Cập nhật ngay lập tức bảng thực đơn 7 ngày khi người dùng bấm chuyển tuần (< hoặc >) hoặc đổi tài khoản UserID
   useEffect(() => {
@@ -601,32 +610,22 @@ export const MealPlanner: React.FC = () => {
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.length === 7) {
-          // Luôn đồng bộ đúng ngày Dương lịch & Âm lịch của tuần đang chọn (weekOffset)
-          const synced = parsed.map((d: DayPlan, idx: number) => ({
-            ...d,
-            dayName: currentWeekDays[idx]?.dayName || d.dayName,
-            dateStr: currentWeekDays[idx]?.dateStr || d.dateStr,
-            lunarStr: currentWeekDays[idx]?.lunarStr || d.lunarStr,
-            isLunarSpecial: currentWeekDays[idx]?.isLunarSpecial,
-            breakfast: enrichMealWithWarehouseRecipe(d.breakfast),
-            lunch: enrichMealWithWarehouseRecipe(d.lunch),
-            dinner: enrichMealWithWarehouseRecipe(d.dinner),
-          }));
-          setDays(synced);
+          setDays(hydrateSavedDays(parsed, currentWeekDays));
           return;
         }
       }
-    } catch { }
+    } catch {}
     setDays(currentWeekDays);
   }, [weekOffset, currentUser?.userId, weekStorageKey]);
 
-  // Tải dữ liệu thực đơn 7 ngày từ Database SQL Server (Chỉ áp dụng cho Tuần Hiện Tại weekOffset === 0 nếu chưa có bản chỉnh sửa mới hơn)
+  // Tải dữ liệu thực đơn từ Database SQL Server (chỉ cho tuần hiện tại weekOffset === 0 khi DB thật sự có lịch của User đó và User chưa xóa trống)
   const loadWeeklyPlanFromDb = async (forceReload: boolean = false) => {
     if (weekOffset !== 0) return;
     try {
+      if (!forceReload && localStorage.getItem(clearedDbPlanStorageKey) === 'true') return;
       const hasLocalCustom = !forceReload && localStorage.getItem(weekStorageKey);
       const res = await mealPlanService.getWeeklyPlan();
-      if (res && res.success && res.data && res.data.items && res.data.items.length > 0) {
+      if (res && res.success && res.data && Array.isArray(res.data.items) && res.data.items.length > 0) {
         setIsLiveDb(true);
         if (hasLocalCustom) return;
 
@@ -634,8 +633,8 @@ export const MealPlanner: React.FC = () => {
         const dayNames = ['Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy', 'Chủ Nhật'];
         const dayNumbers = [2, 3, 4, 5, 6, 7, 1];
 
-        setDays((prev) => {
-          return dayNumbers.map((dayNum, idx) => {
+        setDays((prev) =>
+          dayNumbers.map((dayNum, idx) => {
             const dayItems = items.filter((it: any) => it.DayOfWeek === dayNum);
             const bItem = dayItems.find((it: any) => it.MealSession === 'Breakfast');
             const lItem = dayItems.find((it: any) => it.MealSession === 'Lunch');
@@ -650,43 +649,41 @@ export const MealPlanner: React.FC = () => {
               isVegetarian: dayItems.length > 0 ? dayItems.some((it: any) => it.IsVegetarian) : baseDay.isVegetarian,
               breakfast: bItem
                 ? enrichMealWithWarehouseRecipe({
-                    ...baseDay.breakfast,
                     id: String(bItem.PlanItemId || `b-${idx}`),
                     name: bItem.RecipeName,
-                    cost: Number(bItem.EstimatedCostVND || baseDay.breakfast.cost),
-                    calories: Number(bItem.TotalCalories || baseDay.breakfast.calories),
-                    protein: Number(bItem.TotalProteinG || baseDay.breakfast.protein),
+                    mealTypeLabel: 'Bữa Sáng',
+                    cost: Number(bItem.EstimatedCostVND || 25000),
+                    calories: Number(bItem.TotalCalories || 420),
+                    protein: Number(bItem.TotalProteinG || 28),
                   })
-                : baseDay.breakfast,
+                : null,
               lunch: lItem
                 ? enrichMealWithWarehouseRecipe({
-                    ...baseDay.lunch,
                     id: String(lItem.PlanItemId || `l-${idx}`),
                     name: lItem.RecipeName,
-                    cost: Number(lItem.EstimatedCostVND || baseDay.lunch.cost),
-                    calories: Number(lItem.TotalCalories || baseDay.lunch.calories),
-                    protein: Number(lItem.TotalProteinG || baseDay.lunch.protein),
+                    mealTypeLabel: 'Bữa Trưa',
+                    cost: Number(lItem.EstimatedCostVND || 35000),
+                    calories: Number(lItem.TotalCalories || 560),
+                    protein: Number(lItem.TotalProteinG || 42),
                     isMealPrep: Boolean(lItem.IsMealPrepCombined),
                   })
-                : baseDay.lunch,
+                : null,
               dinner: dItem
                 ? enrichMealWithWarehouseRecipe({
-                    ...baseDay.dinner,
                     id: String(dItem.PlanItemId || `d-${idx}`),
                     name: dItem.RecipeName,
-                    cost: Number(dItem.EstimatedCostVND || baseDay.dinner.cost),
-                    calories: Number(dItem.TotalCalories || baseDay.dinner.calories),
-                    protein: Number(dItem.TotalProteinG || baseDay.dinner.protein),
+                    mealTypeLabel: 'Bữa Tối',
+                    cost: Number(dItem.EstimatedCostVND || 30000),
+                    calories: Number(dItem.TotalCalories || 480),
+                    protein: Number(dItem.TotalProteinG || 36),
                     isMealPrep: Boolean(dItem.IsMealPrepCombined),
                   })
-                : baseDay.dinner,
+                : null,
             };
-          });
-        });
+          })
+        );
       }
-    } catch {
-      // Dùng mẫu phong phú
-    }
+    } catch {}
   };
 
   useEffect(() => {
@@ -806,9 +803,9 @@ export const MealPlanner: React.FC = () => {
         setDays((prev) =>
           prev.map((d) => ({
             ...d,
-            breakfast: d.breakfast.id === updatedMeal.id ? updatedMeal : d.breakfast,
-            lunch: d.lunch.id === updatedMeal.id ? updatedMeal : d.lunch,
-            dinner: d.dinner.id === updatedMeal.id ? updatedMeal : d.dinner,
+            breakfast: d.breakfast?.id === updatedMeal.id ? updatedMeal : d.breakfast,
+            lunch: d.lunch?.id === updatedMeal.id ? updatedMeal : d.lunch,
+            dinner: d.dinner?.id === updatedMeal.id ? updatedMeal : d.dinner,
           }))
         );
         showToast(`✨ AI đã cập nhật công thức chi tiết chuẩn đầu bếp cho món "${updatedMeal.name}"!`);
@@ -840,38 +837,109 @@ export const MealPlanner: React.FC = () => {
   // TRẠNG THÁI AI ĐANG ĐỔI MÓN (Spinning inline)
   const [rerollingTarget, setRerollingTarget] = useState<{ dayIndex: number; mealType: 'breakfast' | 'lunch' | 'dinner' } | null>(null);
 
-  // AI Drawer Form States
+  // Hàm làm tròn tiền VNĐ chẵn nghìn đẹp mắt (không ra số lẻ như 142.857đ)
+  const roundToThousand = (val: number) => Math.max(20000, Math.round((Number(val) || 0) / 1000) * 1000);
+
+  // AI Drawer Form States + Ngân sách tự nhập linh hoạt
   const [aiGoal, setAiGoal] = useState<'bulking' | 'cutting' | 'clean'>(
     userProfile.nutritionGoal === 'cutting' ? 'cutting' : userProfile.nutritionGoal === 'maintenance' ? 'clean' : 'bulking'
   );
-  const [dailyBudgetLimit, setDailyBudgetLimit] = useState<number>(budget.dailyCap || 90000);
+  const [dailyBudgetLimit, setDailyBudgetLimit] = useState<number>(() =>
+    roundToThousand(budget.dailyCap || (budget.weeklyBudget ? budget.weeklyBudget / 7 : 100000))
+  );
+  const [budgetInputMode, setBudgetInputMode] = useState<'daily' | 'weekly'>('daily');
+  const [isEditingTopWeeklyBudget, setIsEditingTopWeeklyBudget] = useState<boolean>(false);
+  const [topWeeklyBudgetDraft, setTopWeeklyBudgetDraft] = useState<number>(() =>
+    Math.max(140000, Math.round((budget.weeklyBudget || 700000) / 1000) * 1000)
+  );
   const [isMealPrepActive, setIsMealPrepActive] = useState<boolean>(true);
   const [isUseFridgeActive, setIsUseFridgeActive] = useState<boolean>(true);
   const [isAiGenerating, setIsAiGenerating] = useState<boolean>(false);
   const [aiCustomNote, setAiCustomNote] = useState<string>('');
+
+  useEffect(() => {
+    if (budget.weeklyBudget > 0) {
+      setTopWeeklyBudgetDraft(Math.round(budget.weeklyBudget / 1000) * 1000);
+      setDailyBudgetLimit(roundToThousand(budget.dailyCap || budget.weeklyBudget / 7));
+    }
+  }, [budget.weeklyBudget, budget.dailyCap]);
+
+  const handleSaveTopWeeklyBudget = async (customWeekly?: number) => {
+    const cleanWeekly = Math.max(100000, Math.round((customWeekly ?? topWeeklyBudgetDraft) / 1000) * 1000);
+    const cleanDaily = roundToThousand(cleanWeekly / 7);
+    setTopWeeklyBudgetDraft(cleanWeekly);
+    setDailyBudgetLimit(cleanDaily);
+    setIsEditingTopWeeklyBudget(false);
+    await updateNutritionSettings({
+      weeklyBudget: cleanWeekly,
+      dailyCap: cleanDaily,
+    });
+    showToast(`💰 Đã cập nhật ngân sách tuần thành ${formatVND(cleanWeekly)} (~${formatVND(cleanDaily)}/ngày)!`);
+  };
+
+  // Xóa 1 bữa ăn cụ thể về trạng thái trống
+  const handleClearSingleMeal = (dayIndex: number, mealType: 'breakfast' | 'lunch' | 'dinner') => {
+    setDays((prev) => {
+      const copy = [...prev];
+      copy[dayIndex] = {
+        ...copy[dayIndex],
+        [mealType]: null,
+      };
+      return copy;
+    });
+    showToast('🗑️ Đã bỏ món khỏi khung bữa ăn.');
+  };
+
+  // Xóa làm trống toàn bộ tuần đang xem để User chọn lại từ đầu
+  const handleClearCurrentWeek = () => {
+    setIsEmergencyMode(false);
+    try {
+      localStorage.removeItem(weekStorageKey);
+      if (weekOffset === 0) {
+        localStorage.setItem(clearedDbPlanStorageKey, 'true');
+      }
+    } catch {}
+    setDays(currentWeekDays);
+    showToast(`🗑️ Đã làm trống lịch ${currentWeekLabel}. Bạn có thể tự chọn món hoặc bấm AI xếp mới!`);
+  };
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
     setTimeout(() => setToastMessage(null), 3200);
   };
 
-  // Tính tổng chi phí tuần
+  // Tính tổng chi phí tuần (bữa nào đang trống = 0đ)
   const totalWeekCost = days.reduce((sum, d) => {
-    return sum + d.breakfast.cost + d.lunch.cost + d.dinner.cost;
+    return sum + (d.breakfast?.cost || 0) + (d.lunch?.cost || 0) + (d.dinner?.cost || 0);
   }, 0);
 
   // Ngân sách tuần chuẩn
-  const weeklyBudgetMax = budget.weeklyBudget || 600000;
+  const weeklyBudgetMax = budget.weeklyBudget || 700000;
   const isOverBudget = totalWeekCost > weeklyBudgetMax;
   const overBudgetAmount = totalWeekCost - weeklyBudgetMax;
-  const savings = weeklyBudgetMax - totalWeekCost;
+  const savings = Math.max(0, weeklyBudgetMax - totalWeekCost);
 
-  // Toggle công tắc ăn chay riêng từng ngày (Đảm bảo 100% món chay cả 3 bữa Sáng - Trưa - Tối và không trùng nhau)
+  // Toggle công tắc ăn chay riêng từng ngày (Nếu ngày đó đang trống thì chỉ bật chế độ Chay, không tự nhét món ảo!)
   const toggleVegetarianDay = (index: number) => {
     setDays((prev) => {
       const updated = [...prev];
       const current = updated[index];
       const newVegState = !current.isVegetarian;
+      const dayHasMeals = Boolean(current.breakfast || current.lunch || current.dinner);
+
+      if (!dayHasMeals) {
+        updated[index] = {
+          ...current,
+          isVegetarian: newVegState,
+          specialNote: newVegState ? (current.isLunarSpecial ? current.specialNote : '🌱 Ăn Chay Tự Chọn') : undefined,
+        };
+        showToast(
+          newVegState
+            ? `🌱 Đã đánh dấu ${current.dayName} là Ngày Ăn Chay (Khi chọn món hoặc bấm AI sẽ tự lọc 100% món chay)!`
+            : `🥩 Đã chuyển ${current.dayName} về chế độ ăn thông thường.`
+        );
+        return updated;
+      }
 
       const safeRecipes = allDbRecipes.filter((m) => !isMealAllergic(m));
       const pool = safeRecipes.length > 5 ? safeRecipes : allDbRecipes;
@@ -889,11 +957,11 @@ export const MealPlanner: React.FC = () => {
           ...current,
           isVegetarian: true,
           specialNote: current.isLunarSpecial ? current.specialNote : '🌱 Ăn Chay Tự Chọn',
-          breakfast: { ...bVeg, id: `${current.dayName}-veg-b-${Date.now()}` },
-          lunch: { ...lVeg, id: `${current.dayName}-veg-l-${Date.now()}`, isMealPrep: true, prepNote: 'Chế biến nhanh 15 phút' },
-          dinner: { ...dVeg, id: `${current.dayName}-veg-d-${Date.now()}` },
+          breakfast: current.breakfast ? { ...bVeg, id: `${current.dayName}-veg-b-${Date.now()}` } : null,
+          lunch: current.lunch ? { ...lVeg, id: `${current.dayName}-veg-l-${Date.now()}`, isMealPrep: true, prepNote: 'Chế biến nhanh 15 phút' } : null,
+          dinner: current.dinner ? { ...dVeg, id: `${current.dayName}-veg-d-${Date.now()}` } : null,
         };
-        showToast(`🌱 Đã chuyển ${current.dayName} sang thực đơn Chay 100% Giàu Protein (Sáng - Trưa - Tối)!`);
+        showToast(`🌱 Đã chuyển các bữa của ${current.dayName} sang món Chay giàu Protein!`);
       } else {
         const meatBList = pool.filter((m) => !m.isVegetarian && m.mealTypeLabel === 'Bữa Sáng');
         const meatLList = pool.filter((m) => !m.isVegetarian && m.mealTypeLabel === 'Bữa Trưa');
@@ -907,9 +975,9 @@ export const MealPlanner: React.FC = () => {
           ...current,
           isVegetarian: false,
           specialNote: undefined,
-          breakfast: { ...bMeat, id: `${current.dayName}-m-b-${Date.now()}` },
-          lunch: { ...lMeat, id: `${current.dayName}-m-l-${Date.now()}`, isMealPrep: true, prepNote: 'Nấu gộp ức gà' },
-          dinner: { ...dMeat, id: `${current.dayName}-m-d-${Date.now()}` },
+          breakfast: current.breakfast ? { ...bMeat, id: `${current.dayName}-m-b-${Date.now()}` } : null,
+          lunch: current.lunch ? { ...lMeat, id: `${current.dayName}-m-l-${Date.now()}`, isMealPrep: true, prepNote: 'Nấu gộp ức gà' } : null,
+          dinner: current.dinner ? { ...dMeat, id: `${current.dayName}-m-d-${Date.now()}` } : null,
         };
         showToast(`🥩 Đã chuyển ${current.dayName} về thực đơn mặn dinh dưỡng thể hình.`);
       }
@@ -919,6 +987,11 @@ export const MealPlanner: React.FC = () => {
 
   // NÚT TỐI ƯU GIẢM GIÁ BẰNG AI (KHI VƯỢT NGÂN SÁCH HOẶC MUỐN TIẾT KIỆM CHI PHÍ TUẦN)
   const handleOptimizeBudgetAi = () => {
+    if (!hasAnyPlannedMeal) {
+      setIsAiDrawerOpen(true);
+      showToast('💡 Tuần này chưa có món — hãy thiết lập ngân sách để AI tự động xếp thực đơn tiết kiệm nhất!');
+      return;
+    }
     const oldCost = totalWeekCost;
     const targetDailyMax = Math.floor(weeklyBudgetMax / 7);
     const safeRecipes = allDbRecipes.filter((m) => !isMealAllergic(m));
@@ -936,17 +1009,20 @@ export const MealPlanner: React.FC = () => {
           .filter((m) => m.mealTypeLabel === 'Bữa Tối' && Boolean(m.isVegetarian) === day.isVegetarian && m.cost <= Math.max(24000, Math.round(targetDailyMax * 0.34)))
           .sort((a, b) => b.protein / Math.max(1, b.cost) - a.protein / Math.max(1, a.cost));
 
-        const newB = day.breakfast.cost > 22000 && bCandidates.length > 0
-          ? enrichMealWithWarehouseRecipe({ ...bCandidates[idx % bCandidates.length], id: `opt-b-${idx}-${Date.now()}` })
-          : day.breakfast;
-        const newL = day.lunch.cost > 30000 && lCandidates.length > 0
-          ? enrichMealWithWarehouseRecipe({ ...lCandidates[idx % lCandidates.length], id: `opt-l-${idx}-${Date.now()}`, isMealPrep: true, prepNote: 'AI tối ưu giá & đạm' })
-          : day.lunch;
-        const newD = day.dinner.cost > 26000 && dCandidates.length > 0
-          ? enrichMealWithWarehouseRecipe({ ...dCandidates[idx % dCandidates.length], id: `opt-d-${idx}-${Date.now()}` })
-          : day.dinner;
+        const newB =
+          day.breakfast && day.breakfast.cost > 22000 && bCandidates.length > 0
+            ? enrichMealWithWarehouseRecipe({ ...bCandidates[idx % bCandidates.length], id: `opt-b-${idx}-${Date.now()}` })
+            : day.breakfast;
+        const newL =
+          day.lunch && day.lunch.cost > 30000 && lCandidates.length > 0
+            ? enrichMealWithWarehouseRecipe({ ...lCandidates[idx % lCandidates.length], id: `opt-l-${idx}-${Date.now()}`, isMealPrep: true, prepNote: 'AI tối ưu giá & đạm' })
+            : day.lunch;
+        const newD =
+          day.dinner && day.dinner.cost > 26000 && dCandidates.length > 0
+            ? enrichMealWithWarehouseRecipe({ ...dCandidates[idx % dCandidates.length], id: `opt-d-${idx}-${Date.now()}` })
+            : day.dinner;
 
-        newTotal += newB.cost + newL.cost + newD.cost;
+        newTotal += (newB?.cost || 0) + (newL?.cost || 0) + (newD?.cost || 0);
         return {
           ...day,
           breakfast: newB,
@@ -956,8 +1032,8 @@ export const MealPlanner: React.FC = () => {
       });
     });
 
-    const savedDiff = Math.max(15000, oldCost - newTotal);
-    showToast(`✨ AI đã tối ưu thực đơn tuần! Giảm ${formatVND(savedDiff)} mà vẫn giữ trọn định mức Protein!`);
+    const savedDiff = Math.max(10000, oldCost - newTotal);
+    showToast(`✨ SmartMeal AI đã tối ưu giá các món đã chọn! Giảm ${formatVND(savedDiff)} mà vẫn giữ chuẩn Protein!`);
   };
 
   // Kích hoạt Chế độ khẩn cấp Cuối tháng hết tiền (<40k/ngày) - ĐA DẠNG 7 NGÀY KHÔNG TRÙNG MÓN & TÔN TRỌNG NGÀY CHAY / DỊ ỨNG
@@ -1336,12 +1412,15 @@ export const MealPlanner: React.FC = () => {
 
     // Lưu vết các món đã từng xuất hiện ở ô này + các món đang có trong ngày để không bao giờ lặp lại
     const prevHistory = recentRerollHistoryRef.current[slotKey] || [];
-    const updatedHistory = Array.from(new Set([...prevHistory, currentMeal.name])).slice(-15);
+    const updatedHistory = Array.from(
+      new Set([...prevHistory, ...(currentMeal?.name ? [currentMeal.name] : [])])
+    ).slice(-15);
     recentRerollHistoryRef.current[slotKey] = updatedHistory;
 
     const otherDayMeals = (['breakfast', 'lunch', 'dinner'] as const)
       .filter((t) => t !== mealType)
-      .map((t) => day[t]);
+      .map((t) => day[t])
+      .filter((m): m is MealDetail => Boolean(m));
 
     const forbiddenProteins = Array.from(
       new Set(
@@ -1354,7 +1433,9 @@ export const MealPlanner: React.FC = () => {
       )
     );
 
-    const currentDayMeals = [day.breakfast.name, day.lunch.name, day.dinner.name];
+    const currentDayMeals = [day.breakfast?.name, day.lunch?.name, day.dinner?.name].filter(
+      (n): n is string => Boolean(n)
+    );
     const excludedNames = Array.from(new Set([...updatedHistory, ...currentDayMeals]));
 
     setRerollingTarget({ dayIndex, mealType });
@@ -1379,10 +1460,10 @@ export const MealPlanner: React.FC = () => {
         mealType,
         isVegetarian: day.isVegetarian,
         goal: userProfile.nutritionGoalLabel || userProfile.nutritionGoal,
-        budgetMax: Math.max(25000, Math.round((budget.dailyCap || 90000) / 3)),
+        budgetMax: Math.max(20000, Math.round((budget.dailyCap || dailyBudgetLimit || 90000) / 3)),
         allergies: userProfile.allergies,
         dislikes: userProfile.dislikes,
-        currentMealName: currentMeal.name,
+        currentMealName: currentMeal?.name || '',
         excludedMealNames: excludedNames,
         forbiddenProteins,
         forbiddenStarches,
@@ -1461,7 +1542,9 @@ export const MealPlanner: React.FC = () => {
     }
 
     // Fallback thông minh: Lọc ĐÚNG BUỔI ĐÓ (Sáng / Trưa / Tối), đúng Chay/Mặn, không dị ứng, KHÔNG lặp lại các món vừa bấm và KHÁC nhóm Đạm + Tinh bột của ngày & món cũ
-    const currentFamilies = extractIngredientFamilies(currentMeal.name, currentMeal.ingredients);
+    const currentFamilies = currentMeal
+      ? extractIngredientFamilies(currentMeal.name, currentMeal.ingredients)
+      : { proteins: [], starches: [] };
 
     let candidates = allDbRecipes.filter((m) => {
       if (m.mealTypeLabel !== mealLabel) return false;
@@ -1490,18 +1573,18 @@ export const MealPlanner: React.FC = () => {
 
     // Nếu đã xoay hết tất cả các món trong buổi đó thì xóa lịch sử của ô này để bắt đầu vòng ngẫu nhiên mới (nhưng vẫn khác món hiện tại)
     if (candidates.length === 0) {
-      recentRerollHistoryRef.current[slotKey] = [currentMeal.name];
+      recentRerollHistoryRef.current[slotKey] = currentMeal?.name ? [currentMeal.name] : [];
       candidates = allDbRecipes.filter((m) => {
         if (m.mealTypeLabel !== mealLabel) return false;
         if (day.isVegetarian && !m.isVegetarian) return false;
         if (isMealAllergic(m)) return false;
-        if (m.name.toLowerCase().trim() === currentMeal.name.toLowerCase().trim()) return false;
+        if (currentMeal && m.name.toLowerCase().trim() === currentMeal.name.toLowerCase().trim()) return false;
         return true;
       });
     }
 
     if (candidates.length === 0) {
-      candidates = allDbRecipes.filter((m) => m.name !== currentMeal.name && !isMealAllergic(m));
+      candidates = allDbRecipes.filter((m) => (!currentMeal || m.name !== currentMeal.name) && !isMealAllergic(m));
     }
 
     const pickedRaw = enrichMealWithWarehouseRecipe(
@@ -1703,9 +1786,18 @@ export const MealPlanner: React.FC = () => {
       return score;
     };
 
-    const maxBCost = Math.round(dailyBudgetLimit * 0.28);
-    const maxLCost = Math.round(dailyBudgetLimit * 0.38);
-    const maxDCost = Math.round(dailyBudgetLimit * 0.34);
+    const cleanDaily = roundToThousand(dailyBudgetLimit);
+    const cleanWeekly = cleanDaily * 7;
+
+    // Đồng bộ luôn ngân sách mới mà User vừa nhập vào Ví Ngân Sách Tuần & Ngày toàn hệ thống!
+    updateNutritionSettings({
+      weeklyBudget: cleanWeekly,
+      dailyCap: cleanDaily,
+    }).catch(() => {});
+
+    const maxBCost = Math.round(cleanDaily * 0.28);
+    const maxLCost = Math.round(cleanDaily * 0.38);
+    const maxDCost = Math.round(cleanDaily * 0.34);
 
     const usedBreakfastNames: string[] = [];
     const usedLunchNames: string[] = [];
@@ -1730,9 +1822,13 @@ export const MealPlanner: React.FC = () => {
           return enrichMealWithWarehouseRecipe(picked);
         };
 
-        const newB = pickDistinct(bList, usedBreakfastNames, day.breakfast);
-        const newL = pickDistinct(lList, usedLunchNames, day.lunch);
-        const newD = pickDistinct(dList, usedDinnerNames, day.dinner);
+        const defaultB = day.isVegetarian ? VEG_BREAKFASTS[0] : NON_VEG_BREAKFASTS[0];
+        const defaultL = activePool.find((m) => Boolean(m.isVegetarian) === day.isVegetarian && m.mealTypeLabel === 'Bữa Trưa') || MASTER_RECIPE_CATALOG[0];
+        const defaultD = activePool.find((m) => Boolean(m.isVegetarian) === day.isVegetarian && m.mealTypeLabel === 'Bữa Tối') || MASTER_RECIPE_CATALOG[1];
+
+        const newB = pickDistinct(bList, usedBreakfastNames, day.breakfast || defaultB);
+        const newL = pickDistinct(lList, usedLunchNames, day.lunch || defaultL);
+        const newD = pickDistinct(dList, usedDinnerNames, day.dinner || defaultD);
 
         return {
           ...day,
@@ -1753,7 +1849,7 @@ export const MealPlanner: React.FC = () => {
     setIsAiGenerating(false);
     setIsAiDrawerOpen(false);
     showToast(
-      `🎉 SmartMeal AI đã thiết lập Thực Đơn 7 Ngày mới cho mục tiêu ${aiGoal === 'bulking' ? 'Tăng Cơ' : aiGoal === 'cutting' ? 'Giảm Mỡ' : 'Eat Clean'} (Hạn mức ${formatVND(dailyBudgetLimit)}/ngày)!`
+      `🎉 SmartMeal AI đã thiết lập Thực Đơn cho ${currentWeekLabel} (${formatVND(cleanDaily)}/ngày • ${formatVND(cleanWeekly)}/tuần)!`
     );
   };
 
@@ -1772,29 +1868,43 @@ export const MealPlanner: React.FC = () => {
         </div>
       )}
 
-      {/* Banner thông báo tài khoản mới chưa có thực đơn */}
-      {currentUser?.userId !== 1 && !isLiveDb && (
-        <div className="p-4 rounded-2xl bg-gradient-to-r from-emerald-50 via-teal-50 to-emerald-100 border border-emerald-200 text-emerald-950 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-2xs animate-in fade-in duration-300">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-bold shrink-0 shadow-xs">
-              <Sparkles className="w-5 h-5 text-emerald-100" />
+      {/* Banner hướng dẫn trực quan khi tuần đang xem chưa có thực đơn nào (Tài khoản mới hoặc Tuần mới) */}
+      {!hasAnyPlannedMeal && (
+        <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-indigo-50 via-violet-50/70 to-emerald-50 border border-indigo-200/90 text-slate-900 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-2xs animate-in fade-in duration-300">
+          <div className="flex items-start sm:items-center gap-3.5">
+            <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white flex items-center justify-center font-bold shrink-0 shadow-sm">
+              <Calendar className="w-5 h-5 text-indigo-100" />
             </div>
             <div>
-              <h4 className="text-xs sm:text-sm font-bold text-slate-800">
-                Thực đơn thông minh cá nhân hóa cho {userProfile.name}
+              <h4 className="text-sm font-black text-slate-900 flex flex-wrap items-center gap-2">
+                <span>{currentWeekLabel} chưa có thực đơn</span>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 border border-indigo-200">
+                  Chủ động lên lịch
+                </span>
               </h4>
-              <p className="text-[11px] text-slate-600 mt-0.5">
-                Tự động đồng bộ công thức từ Kho Món Ăn, lọc dị ứng 100% và hỗ trợ AI đổi món ngẫu nhiên theo từng bữa.
+              <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">
+                Hệ thống không gán sẵn món mẫu để tránh lặp món ảo giữa các tuần. Bạn có thể bấm <strong>"+ Chọn món"</strong> trên từng bữa bên dưới, hoặc bấm <strong>"✨ SmartMeal AI Xếp Thực Đơn Tuần Này"</strong> theo đúng ngân sách của bạn!
               </p>
             </div>
           </div>
-          <button
-            onClick={() => setIsAiDrawerOpen(true)}
-            className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-md shadow-emerald-600/20 transition-all flex items-center gap-1.5 cursor-pointer shrink-0 active:scale-95 whitespace-nowrap"
-          >
-            <Sparkles className="w-4 h-4" />
-            <span>✨ AI Xếp Thực Đơn Ngay</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => openRecipePicker(weekOffset === 0 ? todayWeekdayIndex : 0, 'breakfast')}
+              className="px-3.5 py-2.5 rounded-xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 font-bold text-xs transition-all flex items-center gap-1.5 cursor-pointer active:scale-95"
+            >
+              <BookOpen className="w-4 h-4 text-emerald-600" />
+              <span>Tự chọn món từ Kho</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsAiDrawerOpen(true)}
+              className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white font-bold text-xs shadow-md shadow-indigo-600/20 transition-all flex items-center gap-1.5 cursor-pointer active:scale-95 whitespace-nowrap"
+            >
+              <Sparkles className="w-4 h-4" />
+              <span>✨ SmartMeal AI Xếp Thực Đơn Tuần Này</span>
+            </button>
+          </div>
         </div>
       )}
 
@@ -1844,7 +1954,7 @@ export const MealPlanner: React.FC = () => {
           </button>
         </div>
 
-        {/* Nhóm 2: Thẻ Ngân Sách Tuần (Tự động chuyển ĐỎ khi vượt + Có nút AI Tối Ưu Giảm Giá bất cứ lúc nào) */}
+        {/* Nhóm 2: Thẻ Ngân Sách Tuần (Cho phép User bấm sửa trực tiếp hạn mức ngân sách tuần ngay tại chỗ!) */}
         <div className={`flex items-center gap-2.5 px-3 py-1.5 rounded-xl border transition-all ${isOverBudget
           ? 'bg-rose-50 border-rose-300 text-rose-800'
           : 'bg-emerald-50/80 border-emerald-200/80 text-emerald-800'
@@ -1860,35 +1970,88 @@ export const MealPlanner: React.FC = () => {
                   {formatVND(totalWeekCost)}
                 </span>
                 <span className="text-slate-400">/</span>
-                <span className="text-slate-600 font-semibold">{formatVND(weeklyBudgetMax)}</span>
+                {isEditingTopWeeklyBudget ? (
+                  <div className="inline-flex items-center gap-1">
+                    <input
+                      type="number"
+                      min={100000}
+                      step={50000}
+                      value={topWeeklyBudgetDraft}
+                      onChange={(e) => setTopWeeklyBudgetDraft(Number(e.target.value))}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') handleSaveTopWeeklyBudget();
+                        if (e.key === 'Escape') setIsEditingTopWeeklyBudget(false);
+                      }}
+                      className="w-28 px-2 py-0.5 text-xs font-bold bg-white border border-emerald-400 rounded-md text-slate-900 focus:outline-none"
+                      autoFocus
+                    />
+                    <button
+                      type="button"
+                      onClick={() => handleSaveTopWeeklyBudget()}
+                      className="px-2 py-0.5 rounded-md bg-emerald-600 text-white text-[10px] font-bold cursor-pointer"
+                    >
+                      Lưu
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTopWeeklyBudgetDraft(weeklyBudgetMax);
+                      setIsEditingTopWeeklyBudget(true);
+                    }}
+                    className="inline-flex items-center gap-1 text-slate-700 hover:text-emerald-700 font-bold underline decoration-dashed underline-offset-2 cursor-pointer"
+                    title="Bấm để tự nhập hạn mức ngân sách tuần của bạn"
+                  >
+                    <span>{formatVND(weeklyBudgetMax)}</span>
+                    <Edit3 className="w-3 h-3 text-emerald-600" />
+                  </button>
+                )}
               </div>
               <span className={`text-[10px] font-bold px-2 py-0.2 rounded-full inline-block ${isOverBudget
                 ? 'bg-rose-200 text-rose-900 border border-rose-300'
                 : 'bg-white text-emerald-700 border border-emerald-200'
                 }`}>
-                {isOverBudget ? `Vượt ngân sách ${formatVND(overBudgetAmount)}` : `Tiết kiệm ${formatVND(savings)}`}
+                {!hasAnyPlannedMeal
+                  ? `Đã lên lịch: 0/21 bữa • Bấm số tiền để sửa ngân sách`
+                  : isOverBudget
+                    ? `Vượt ngân sách ${formatVND(overBudgetAmount)}`
+                    : `Còn dư ngân sách ${formatVND(savings)}`}
               </span>
             </div>
 
-            {/* Nút AI Tối ưu giảm giá thực đơn tuần */}
-            <button
-              type="button"
-              onClick={handleOptimizeBudgetAi}
-              className={`px-2.5 py-1 rounded-lg font-bold text-[11px] shadow-2xs flex items-center gap-1 cursor-pointer transition-all active:scale-95 whitespace-nowrap ${
-                isOverBudget
-                  ? 'bg-rose-600 hover:bg-rose-700 text-white'
-                  : 'bg-white hover:bg-emerald-100 text-emerald-800 border border-emerald-300'
-              }`}
-              title="AI tự động chọn các món ăn giàu đạm với chi phí tiết kiệm nhất từ kho món"
-            >
-              <Sparkles className={`w-3 h-3 ${isOverBudget ? 'text-amber-200 animate-spin' : 'text-emerald-600'}`} />
-              <span>{isOverBudget ? 'AI Giảm Giá Ngay' : 'AI Tối Ưu Giá'}</span>
-            </button>
+            {hasAnyPlannedMeal && (
+              <button
+                type="button"
+                onClick={handleOptimizeBudgetAi}
+                className={`px-2.5 py-1 rounded-lg font-bold text-[11px] shadow-2xs flex items-center gap-1 cursor-pointer transition-all active:scale-95 whitespace-nowrap ${
+                  isOverBudget
+                    ? 'bg-rose-600 hover:bg-rose-700 text-white'
+                    : 'bg-white hover:bg-emerald-100 text-emerald-800 border border-emerald-300'
+                }`}
+                title="AI tự động chọn các món ăn giàu đạm với chi phí tiết kiệm nhất từ kho món"
+              >
+                <Sparkles className={`w-3 h-3 ${isOverBudget ? 'text-amber-200 animate-spin' : 'text-emerald-600'}`} />
+                <span>{isOverBudget ? 'AI Giảm Giá Ngay' : 'AI Tối Ưu Giá'}</span>
+              </button>
+            )}
           </div>
         </div>
 
         {/* Nhóm 3: Các nút hành động chính */}
         <div className="flex items-center gap-2 flex-wrap">
+          {hasAnyPlannedMeal && (
+            <button
+              type="button"
+              onClick={handleClearCurrentWeek}
+              className="px-3 py-2 rounded-xl text-xs font-bold border border-slate-200 bg-slate-50 text-slate-600 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap active:scale-95"
+              title="Làm trống toàn bộ các bữa của tuần đang xem để chọn lại từ đầu"
+            >
+              <Trash2 className="w-3.5 h-3.5 shrink-0" />
+              <span>Làm trống tuần</span>
+            </button>
+          )}
+
           {/* Nút khẩn cấp Cuối tháng hết tiền (<40k/ngày) */}
           <button
             type="button"
@@ -1908,7 +2071,7 @@ export const MealPlanner: React.FC = () => {
             type="button"
             onClick={() => setIsAiDrawerOpen(true)}
             className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-indigo-500 to-violet-600 hover:from-indigo-600 hover:to-violet-700 text-white font-bold text-xs shadow-sm hover:shadow-md transition-all flex items-center gap-1.5 cursor-pointer active:scale-95 whitespace-nowrap"
-            title="Mở bảng điều khiển AI để tự động xếp lại toàn bộ 7 ngày theo Calo, Ngân sách & Tủ lạnh"
+            title="Mở bảng điều khiển AI để tự động xếp thực đơn cho đúng tuần đang xem theo Calo, Ngân sách tự nhập & Tủ lạnh"
           >
             <Sparkles className="w-3.5 h-3.5 text-indigo-100 animate-pulse shrink-0" />
             <span>✨ AI Tự Động Xếp Thực Đơn</span>
@@ -1985,21 +2148,62 @@ export const MealPlanner: React.FC = () => {
 
       {/* 2.2 Render Meal Card và Daily Column */}
       {(() => {
-        // Render thẻ món ăn đơn lẻ (Meal Card)
-        const renderMealCard = (meal: MealDetail, dayIdx: number, mealType: 'breakfast' | 'lunch' | 'dinner', label: string, colorClass: string) => {
+        // Render thẻ món ăn đơn lẻ (Meal Card — hỗ trợ cả Ô Bữa Ăn Trống để User tự chọn món hoặc bấm AI gợi ý 1 bữa)
+        const renderMealCard = (meal: MealDetail | null, dayIdx: number, mealType: 'breakfast' | 'lunch' | 'dinner', label: string, colorClass: string) => {
           const isRerolling = rerollingTarget?.dayIndex === dayIdx && rerollingTarget?.mealType === mealType;
+
+          if (!meal) {
+            return (
+              <div className="p-2.5 rounded-xl border border-dashed border-slate-300 bg-slate-50/50 hover:bg-white hover:border-emerald-400 transition-all flex flex-col justify-between min-h-[124px]">
+                <div className="flex items-center justify-between text-[10px] font-semibold">
+                  <span className={`uppercase font-bold ${colorClass}`}>{label}</span>
+                  <span className="text-slate-400 italic">Chưa chọn món</span>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => openRecipePicker(dayIdx, mealType)}
+                  className="my-2 py-2 px-2.5 rounded-lg bg-white hover:bg-emerald-50 border border-slate-200 hover:border-emerald-300 text-slate-700 hover:text-emerald-700 text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer active:scale-95 shadow-2xs"
+                >
+                  <Plus className="w-3.5 h-3.5 text-emerald-600" />
+                  <span>Chọn món bữa này</span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={isRerolling}
+                  onClick={() => handleRerollMealWithAi(dayIdx, mealType)}
+                  className="w-full py-1 px-2 rounded-lg bg-indigo-50/80 hover:bg-indigo-100 text-indigo-700 border border-indigo-200/70 text-[10px] font-bold flex items-center justify-center gap-1 transition-all cursor-pointer disabled:opacity-50"
+                >
+                  <Sparkles className={`w-3 h-3 ${isRerolling ? 'animate-spin' : ''}`} />
+                  <span>{isRerolling ? 'AI đang chọn...' : 'AI gợi ý 1 bữa'}</span>
+                </button>
+              </div>
+            );
+          }
+
           const isCooked = todayNutrition.cookedMealIds.includes(meal.id);
           const allergyMatch = getMealAllergyInfo(meal);
           const dislikeMatch = getMealDislikeInfo(meal);
           const isAllergic = allergyMatch.isAllergic;
 
           return (
-            <div className={`p-2.5 rounded-xl border transition-all ${isCooked ? 'bg-emerald-50/70 border-emerald-300' : 'bg-white border-slate-200/80 hover:border-slate-300'
+            <div className={`p-2.5 rounded-xl border transition-all group ${isCooked ? 'bg-emerald-50/70 border-emerald-300' : 'bg-white border-slate-200/80 hover:border-slate-300'
               }`}>
-              {/* Header bữa ăn: Nhãn Sáng/Trưa/Tối & Giá tiền */}
+              {/* Header bữa ăn: Nhãn Sáng/Trưa/Tối, Giá tiền & nút bỏ món */}
               <div className="flex items-center justify-between text-[10px] text-slate-500 font-semibold mb-1">
                 <span className={`uppercase font-bold ${colorClass}`}>{label}</span>
-                <span className="text-emerald-700 font-bold">{formatVND(meal.cost)}</span>
+                <div className="flex items-center gap-1">
+                  <span className="text-emerald-700 font-bold">{formatVND(meal.cost)}</span>
+                  <button
+                    type="button"
+                    onClick={() => handleClearSingleMeal(dayIdx, mealType)}
+                    className="opacity-0 group-hover:opacity-100 text-slate-300 hover:text-rose-500 transition-opacity cursor-pointer p-0.5"
+                    title="Bỏ món này khỏi khung bữa ăn"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </div>
               </div>
 
               {/* Tên món ăn: Cố định min-h-[40px] & line-clamp-2 để các thẻ luôn thẳng hàng tăm tắp */}
@@ -2096,9 +2300,9 @@ export const MealPlanner: React.FC = () => {
 
         // Render cột ngày
         const renderDayCard = (day: DayPlan, dayIdx: number) => {
-          const dayTotalCost = day.breakfast.cost + day.lunch.cost + day.dinner.cost;
-          const dayTotalCalories = day.breakfast.calories + day.lunch.calories + day.dinner.calories;
-          const dayTotalProtein = day.breakfast.protein + day.lunch.protein + day.dinner.protein;
+          const dayTotalCost = (day.breakfast?.cost || 0) + (day.lunch?.cost || 0) + (day.dinner?.cost || 0);
+          const dayTotalCalories = (day.breakfast?.calories || 0) + (day.lunch?.calories || 0) + (day.dinner?.calories || 0);
+          const dayTotalProtein = (day.breakfast?.protein || 0) + (day.lunch?.protein || 0) + (day.dinner?.protein || 0);
 
           // Phân loại trạng thái ngày
           const isToday = weekOffset === 0 && dayIdx === todayWeekdayIndex;
@@ -3123,30 +3327,117 @@ export const MealPlanner: React.FC = () => {
                 </div>
               </div>
 
-              {/* Ngân sách tối đa mỗi ngày */}
-              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200">
-                <div className="flex items-center justify-between mb-2">
-                  <label htmlFor="daily-budget-slider" className="font-bold text-slate-800">
-                    2. Ngân sách tối đa mỗi ngày:
+              {/* Ngân sách cho phép User tự nhập trực tiếp (theo Ngày hoặc theo Tuần, làm tròn chẵn 1.000đ, không bị số lẻ 142.857đ) */}
+              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="font-bold text-slate-800">
+                    2. Ngân sách ăn uống của bạn:
                   </label>
-                  <span className="font-black text-emerald-700 text-sm">
-                    {formatVND(dailyBudgetLimit)} / ngày
-                  </span>
+                  <div className="flex items-center bg-white border border-slate-200 rounded-lg p-0.5 text-[10px] font-bold">
+                    <button
+                      type="button"
+                      onClick={() => setBudgetInputMode('daily')}
+                      className={`px-2 py-1 rounded-md transition-colors cursor-pointer ${
+                        budgetInputMode === 'daily'
+                          ? 'bg-emerald-600 text-white'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      Theo Ngày
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setBudgetInputMode('weekly')}
+                      className={`px-2 py-1 rounded-md transition-colors cursor-pointer ${
+                        budgetInputMode === 'weekly'
+                          ? 'bg-emerald-600 text-white'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      Theo Tuần
+                    </button>
+                  </div>
                 </div>
-                <input
-                  id="daily-budget-slider"
-                  type="range"
-                  min={40000}
-                  max={150000}
-                  step={5000}
-                  value={dailyBudgetLimit}
-                  onChange={(e) => setDailyBudgetLimit(Number(e.target.value))}
-                  aria-label="Thanh trượt điều chỉnh ngân sách tối đa mỗi ngày"
-                  className="w-full accent-emerald-600 cursor-pointer h-2 bg-slate-200 rounded-lg"
-                />
-                <div className="flex justify-between text-[10px] text-slate-500 mt-1 font-semibold">
-                  <span>40.000đ (Tiết kiệm)</span>
-                  <span>150.000đ (Thoải mái)</span>
+
+                {/* Ô tự nhập số tiền trực tiếp */}
+                <div className="flex items-center gap-2">
+                  <div className="relative flex-1">
+                    <input
+                      type="number"
+                      min={budgetInputMode === 'daily' ? 25000 : 175000}
+                      max={budgetInputMode === 'daily' ? 1000000 : 7000000}
+                      step={budgetInputMode === 'daily' ? 5000 : 50000}
+                      value={
+                        budgetInputMode === 'daily'
+                          ? dailyBudgetLimit
+                          : dailyBudgetLimit * 7
+                      }
+                      onChange={(e) => {
+                        const raw = Math.max(0, Number(e.target.value) || 0);
+                        if (budgetInputMode === 'daily') {
+                          setDailyBudgetLimit(raw);
+                        } else {
+                          setDailyBudgetLimit(Math.round(raw / 7 / 1000) * 1000);
+                        }
+                      }}
+                      onBlur={() => setDailyBudgetLimit(roundToThousand(dailyBudgetLimit))}
+                      className="w-full pl-3 pr-20 py-2 text-sm font-black text-emerald-800 bg-white border border-emerald-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
+                      placeholder="Nhập ngân sách..."
+                    />
+                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-bold text-slate-500">
+                      {budgetInputMode === 'daily' ? 'VNĐ / ngày' : 'VNĐ / tuần'}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Dòng quy đổi song song rõ ràng */}
+                <div className="flex items-center justify-between text-[11px] bg-emerald-50/80 border border-emerald-200/80 rounded-lg px-2.5 py-1.5 text-emerald-900 font-semibold">
+                  <span>Mỗi ngày: <strong>{formatVND(roundToThousand(dailyBudgetLimit))}</strong></span>
+                  <span>•</span>
+                  <span>Cả tuần (7 ngày): <strong>{formatVND(roundToThousand(dailyBudgetLimit) * 7)}</strong></span>
+                </div>
+
+                {/* Các mốc chọn nhanh phổ biến */}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {[
+                    { daily: 50000, label: '50k/ngày (350k/tuần)' },
+                    { daily: 80000, label: '80k/ngày (560k/tuần)' },
+                    { daily: 100000, label: '100k/ngày (700k/tuần)' },
+                    { daily: 150000, label: '150k/ngày (1,05tr)' },
+                    { daily: 200000, label: '200k/ngày (1,4tr)' },
+                  ].map((preset) => (
+                    <button
+                      key={preset.daily}
+                      type="button"
+                      onClick={() => setDailyBudgetLimit(preset.daily)}
+                      className={`px-2 py-1 rounded-lg text-[10px] font-bold border transition-all cursor-pointer ${
+                        roundToThousand(dailyBudgetLimit) === preset.daily
+                          ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs'
+                          : 'bg-white text-slate-700 border-slate-200 hover:border-emerald-300 hover:bg-emerald-50'
+                      }`}
+                    >
+                      {preset.label}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Thanh kéo mở rộng 30.000đ -> 300.000đ/ngày */}
+                <div>
+                  <input
+                    id="daily-budget-slider"
+                    type="range"
+                    min={30000}
+                    max={300000}
+                    step={5000}
+                    value={Math.min(300000, Math.max(30000, roundToThousand(dailyBudgetLimit)))}
+                    onChange={(e) => setDailyBudgetLimit(Number(e.target.value))}
+                    aria-label="Thanh trượt điều chỉnh ngân sách tối đa mỗi ngày"
+                    className="w-full accent-emerald-600 cursor-pointer h-2 bg-slate-200 rounded-lg"
+                  />
+                  <div className="flex justify-between text-[10px] text-slate-500 mt-1 font-semibold">
+                    <span>30.000đ (Sinh viên)</span>
+                    <span>300.000đ+ (Gõ số tùy ý ở ô trên)</span>
+                  </div>
                 </div>
               </div>
 
@@ -3260,12 +3551,12 @@ export const MealPlanner: React.FC = () => {
                 {isAiGenerating ? (
                   <>
                     <RefreshCw className="w-4 h-4 animate-spin" />
-                    <span>AI Đang Tính Toán & Tối Ưu Macro...</span>
+                    <span>SmartMeal AI Đang Tính Toán & Tối Ưu Macro...</span>
                   </>
                 ) : (
                   <>
                     <Sparkles className="w-4 h-4" />
-                    <span>🚀 Khởi Tạo Thực Đơn 7 Ngày Bằng AI</span>
+                    <span>🚀 Khởi Tạo Thực Đơn Cho {currentWeekLabel}</span>
                   </>
                 )}
               </button>

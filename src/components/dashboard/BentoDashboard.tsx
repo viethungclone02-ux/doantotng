@@ -56,7 +56,11 @@ interface MealItem {
   steps: string[];
 }
 
-export const BentoDashboard: React.FC = () => {
+export interface BentoDashboardProps {
+  onNavigateTab?: (tab: string) => void;
+}
+
+export const BentoDashboard: React.FC<BentoDashboardProps> = ({ onNavigateTab }) => {
   const { userProfile, budget, pantrySummary, todayNutrition, markMealCooked, unmarkMealCooked, formatVND, currentUser } = useApp();
 
   // Lấy ngày giờ thực tế
@@ -79,15 +83,16 @@ export const BentoDashboard: React.FC = () => {
   React.useEffect(() => {
     const loadBentoFromDb = async () => {
       try {
-        // 1. Kiểm tra thực đơn tuần hiện tại đã được đồng bộ từ Thực Đơn Dinh Dưỡng (MealPlanner)
-        const mealPlanStorageKey = getUserStorageKey(currentUser?.userId, 'current_meal_plan');
-        const savedPlanStr = localStorage.getItem(mealPlanStorageKey);
+        // 1. Kiểm tra thực đơn tuần hiện tại đã được đồng bộ từ Thực Đơn Dinh Dưỡng (meal_plan_v2)
+        const v2Key = getUserStorageKey(currentUser?.userId, 'meal_plan_v2');
+        const clearedW0Key = getUserStorageKey(currentUser?.userId, 'meal_plan_cleared_w0');
+        const savedPlanStr = localStorage.getItem(v2Key);
         if (savedPlanStr) {
           const savedPlan = JSON.parse(savedPlanStr);
           if (Array.isArray(savedPlan) && savedPlan.length === 7) {
             const dayIdx = rawDate.getDay() === 0 ? 6 : rawDate.getDay() - 1;
             const todayPlan = savedPlan[dayIdx];
-            if (todayPlan && todayPlan.breakfast && todayPlan.lunch && todayPlan.dinner) {
+            if (todayPlan) {
               const mapSlot = (
                 slot: any,
                 type: 'sang' | 'trua' | 'toi',
@@ -128,15 +133,21 @@ export const BentoDashboard: React.FC = () => {
                 };
               };
 
-              setMeals([
-                mapSlot(todayPlan.breakfast, 'sang', 'Bữa Sáng', '10-15 phút'),
-                mapSlot(todayPlan.lunch, 'trua', 'Bữa Trưa', '20-25 phút'),
-                mapSlot(todayPlan.dinner, 'toi', 'Bữa Tối', '15-20 phút'),
-              ]);
+              const todayList: MealItem[] = [];
+              if (todayPlan.breakfast?.name) todayList.push(mapSlot(todayPlan.breakfast, 'sang', 'Bữa Sáng', '10-15 phút'));
+              if (todayPlan.lunch?.name) todayList.push(mapSlot(todayPlan.lunch, 'trua', 'Bữa Trưa', '20-25 phút'));
+              if (todayPlan.dinner?.name) todayList.push(mapSlot(todayPlan.dinner, 'toi', 'Bữa Tối', '15-20 phút'));
+
+              setMeals(todayList);
               setIsLiveDb(true);
               return;
             }
           }
+        }
+
+        if (localStorage.getItem(clearedW0Key) === 'true') {
+          setMeals([]);
+          return;
         }
       } catch {}
 
@@ -194,174 +205,17 @@ export const BentoDashboard: React.FC = () => {
           }
         }
 
-        // Kế hoạch thực đơn dự phòng đọc từ localStorage hoặc sinh tự động theo Lịch Âm & Thể chất User
-        const isVegToday = Boolean(lunar.isVegetarianDay || (userProfile.lunarVegetarian?.enabled && (lunar.day === 1 || lunar.day === 15)));
-        let fallbackMeals: MealItem[] = [];
-
-        try {
-          const mealPlanStorageKey = getUserStorageKey(currentUser?.userId, 'current_meal_plan');
-          const savedPlanStr = localStorage.getItem(mealPlanStorageKey);
-          if (savedPlanStr) {
-            const savedPlan = JSON.parse(savedPlanStr);
-            if (Array.isArray(savedPlan) && savedPlan.length === 7) {
-              const dayIdx = rawDate.getDay() === 0 ? 6 : rawDate.getDay() - 1;
-              const todayPlan = savedPlan[dayIdx];
-              if (todayPlan) {
-                fallbackMeals = [
-                  {
-                    id: todayPlan.breakfast.id || 'b-today',
-                    type: 'sang',
-                    typeLabel: 'Bữa Sáng',
-                    name: todayPlan.breakfast.name,
-                    cost: todayPlan.breakfast.cost,
-                    calories: todayPlan.breakfast.calories,
-                    protein: todayPlan.breakfast.protein,
-                    carbs: 45,
-                    fat: 10,
-                    cookTime: '10-15 phút',
-                    isCooked: todayNutrition.cookedMealIds.includes(todayPlan.breakfast.id),
-                    ingredients: [{ name: 'Nguyên liệu chuẩn bị theo thực đơn', amount: '1 phần', price: todayPlan.breakfast.cost }],
-                    steps: ['Sơ chế và chế biến theo công thức dinh dưỡng chuẩn Gym.'],
-                  },
-                  {
-                    id: todayPlan.lunch.id || 'l-today',
-                    type: 'trua',
-                    typeLabel: 'Bữa Trưa',
-                    name: todayPlan.lunch.name,
-                    cost: todayPlan.lunch.cost,
-                    calories: todayPlan.lunch.calories,
-                    protein: todayPlan.lunch.protein,
-                    carbs: 65,
-                    fat: 14,
-                    cookTime: '20-25 phút',
-                    isCooked: todayNutrition.cookedMealIds.includes(todayPlan.lunch.id),
-                    ingredients: [{ name: 'Nguyên liệu chuẩn bị theo thực đơn', amount: '1 phần', price: todayPlan.lunch.cost }],
-                    steps: ['Chế biến thơm ngon, kiểm soát gia vị và dầu mỡ.'],
-                  },
-                  {
-                    id: todayPlan.dinner.id || 'd-today',
-                    type: 'toi',
-                    typeLabel: 'Bữa Tối',
-                    name: todayPlan.dinner.name,
-                    cost: todayPlan.dinner.cost,
-                    calories: todayPlan.dinner.calories,
-                    protein: todayPlan.dinner.protein,
-                    carbs: 50,
-                    fat: 12,
-                    cookTime: '15-20 phút',
-                    isCooked: todayNutrition.cookedMealIds.includes(todayPlan.dinner.id),
-                    ingredients: [{ name: 'Nguyên liệu chuẩn bị theo thực đơn', amount: '1 phần', price: todayPlan.dinner.cost }],
-                    steps: ['Nấu nhanh nhẹ bụng, dễ tiêu hóa cho buổi tối.'],
-                  },
-                ];
-              }
-            }
-          }
-        } catch {}
-
-        if (fallbackMeals.length === 0) {
-          fallbackMeals = isVegToday ? [
-            {
-              id: 'm-veg-breakfast',
-              type: 'sang',
-              typeLabel: 'Bữa Sáng (Ăn Chay)',
-              name: 'Phở chay nấm đùi gà & Tàu hũ ky giòn rụm',
-              cost: 22000,
-              calories: 410,
-              protein: 26,
-              carbs: 55,
-              fat: 9,
-              cookTime: '15 phút',
-              isCooked: todayNutrition.cookedMealIds.includes('m-veg-breakfast'),
-              ingredients: [{ name: 'Bánh phở gạo lứt & Nấm đùi gà', amount: '1 phần', price: 22000 }],
-              steps: ['Nấu nước dùng rau củ quả ngọt thanh.', 'Trụng phở, xếp nấm đùi gà xào thơm và tàu hũ ky chiên giòn.'],
-            },
-            {
-              id: 'm-veg-lunch',
-              type: 'trua',
-              typeLabel: 'Bữa Trưa (Ăn Chay)',
-              name: 'Cơm gạo lứt Đậu hũ non sốt nấm đông cô & Canh rong biển hạt sen',
-              cost: 28000,
-              calories: 520,
-              protein: 36,
-              carbs: 68,
-              fat: 12,
-              cookTime: '20 phút',
-              isCooked: todayNutrition.cookedMealIds.includes('m-veg-lunch'),
-              ingredients: [{ name: 'Đậu hũ non hữu cơ & Nấm đông cô', amount: '1 phần', price: 28000 }],
-              steps: ['Sốt nấm đông cô với dầu hào chay và tương đen.', 'Dùng nóng với cơm gạo lứt và canh rong biển thanh mát.'],
-            },
-            {
-              id: 'm-veg-dinner',
-              type: 'toi',
-              typeLabel: 'Bữa Tối (Ăn Chay)',
-              name: 'Đậu hũ áp chảo sả ớt & Canh chua chay nấm rơm bắp ngọt',
-              cost: 25000,
-              calories: 450,
-              protein: 30,
-              carbs: 52,
-              fat: 11,
-              cookTime: '15 phút',
-              isCooked: todayNutrition.cookedMealIds.includes('m-veg-dinner'),
-              ingredients: [{ name: 'Đậu hũ trắng, nấm rơm, bắp ngọt, cà chua', amount: '1 phần', price: 25000 }],
-              steps: ['Áp chảo đậu hũ vàng đều 2 mặt với sả băm ớt tươi.', 'Nấu canh chua nấm thanh nhiệt giải độc cơ thể.'],
-            },
-          ] : [
-            {
-              id: 'm-norm-breakfast',
-              type: 'sang',
-              typeLabel: 'Bữa Sáng',
-              name: 'Bánh mì nguyên cám ức gà xé & Trứng ốp la lòng đào',
-              cost: 24000,
-              calories: 420,
-              protein: 34,
-              carbs: 42,
-              fat: 12,
-              cookTime: '12 phút',
-              isCooked: todayNutrition.cookedMealIds.includes('m-norm-breakfast'),
-              ingredients: [{ name: 'Bánh mì nguyên cám, ức gà CP, trứng gà Ba Huân', amount: '1 phần', price: 24000 }],
-              steps: ['Áp chảo bánh mì giòn 2 mặt.', 'Kẹp ức gà xé, dưa leo và trứng ốp la lòng đào giàu đạm.'],
-            },
-            {
-              id: 'm-norm-lunch',
-              type: 'trua',
-              typeLabel: 'Bữa Trưa',
-              name: 'Cơm gạo lứt ức gà áp chảo sốt tiêu đen & Bông cải xanh luộc',
-              cost: 32000,
-              calories: 560,
-              protein: 48,
-              carbs: 65,
-              fat: 11,
-              cookTime: '20 phút',
-              isCooked: todayNutrition.cookedMealIds.includes('m-norm-lunch'),
-              ingredients: [{ name: '150g ức gà tươi, bông cải xanh, gạo lứt tím', amount: '1 phần', price: 32000 }],
-              steps: ['Ướp ức gà với tiêu đen Phú Quốc và áp chảo không dầu.', 'Luộc bông cải xanh giòn ngọt, ăn cùng cơm gạo lứt dẻo thơm.'],
-            },
-            {
-              id: 'm-norm-dinner',
-              type: 'toi',
-              typeLabel: 'Bữa Tối',
-              name: 'Thịt bò nạc xào cần tây & Canh bí đỏ băm nhuyễn thịt nạc',
-              cost: 35000,
-              calories: 490,
-              protein: 42,
-              carbs: 48,
-              fat: 12,
-              cookTime: '18 phút',
-              isCooked: todayNutrition.cookedMealIds.includes('m-norm-dinner'),
-              ingredients: [{ name: 'Thăn bò mềm, cần tây, bí đỏ, thịt nạc heo', amount: '1 phần', price: 35000 }],
-              steps: ['Xào nhanh thịt bò với cần tây trên lửa lớn giữ độ mềm ngọt.', 'Nấu canh bí đỏ thanh ngọt nhẹ bụng trước giờ ngủ.'],
-            },
-          ];
-        }
-
-        setMeals(fallbackMeals);
+        // Nếu tài khoản mới hoặc tuần hiện tại chưa có thực đơn trong SQL maupun LocalStorage thì giữ trống thực tế (không tự đổ món mẫu ảo)
+        setMeals([]);
       } catch (err) {
         console.warn('Lỗi đồng bộ Dashboard từ Database:', err);
       }
     };
 
     loadBentoFromDb();
+    const handleSync = () => loadBentoFromDb();
+    window.addEventListener('smartmeal_mealplan_updated', handleSync);
+    return () => window.removeEventListener('smartmeal_mealplan_updated', handleSync);
   }, [rawDate, currentUser?.userId, lunar, userProfile, todayNutrition.cookedMealIds]);
 
   // Lấy danh sách nguyên liệu thực tế để vét tủ lạnh
@@ -382,6 +236,7 @@ export const BentoDashboard: React.FC = () => {
     setIsBentoGenerating(true);
     try {
       const items = getActivePantryIngredients();
+      const allPantryItems = (pantrySummary.items || []).map((i) => `${i.name} (${i.amount})`);
       const res = await aiService.rescueWaste(
         items,
         budget.remainingWeek,
@@ -390,10 +245,27 @@ export const BentoDashboard: React.FC = () => {
           allergies: userProfile.allergies,
           dislikes: userProfile.dislikes,
           goal: userProfile.nutritionGoalLabel || 'Tăng Cơ Chuẩn Gym',
+          allPantryItems,
+          webContext: {
+            userProfile: {
+              name: userProfile.name,
+              targetCalories: userProfile.targetCalories,
+              macros: userProfile.macros,
+              nutritionGoal: userProfile.nutritionGoalLabel,
+              lunarVegetarian: userProfile.lunarVegetarian,
+            },
+            todayNutrition,
+            budget: {
+              weeklyBudget: budget.weeklyBudget,
+              remainingWeek: budget.remainingWeek,
+              spentToday: budget.spentToday,
+            },
+            pantryCount: allPantryItems.length,
+          },
         }
       );
       setAiBentoRecipe(res?.recipe || (res as any)?.data?.recipe || null);
-      triggerToast('✨ Google Gemini AI đã phân tích và sáng tạo công thức thành công!');
+      triggerToast('✨ SmartMeal AI đã phân tích và sáng tạo công thức thành công!');
     } catch (err) {
       triggerToast('Đã dùng công thức tối ưu dinh dưỡng đề xuất!');
     } finally {
@@ -444,7 +316,7 @@ export const BentoDashboard: React.FC = () => {
       })),
       steps: [
         'Sơ chế sạch các nguyên liệu sẵn có trong tủ lạnh.',
-        'Nấu theo công thức thông minh của Google Gemini AI.',
+        'Nấu theo công thức thông minh của SmartMeal AI.',
         'Thưởng thức ngay nóng hổi, tối ưu Macro & tiết kiệm 0đ.',
       ],
     };
@@ -777,7 +649,7 @@ export const BentoDashboard: React.FC = () => {
             </div>
 
             <p className="text-xs font-bold text-amber-950 mt-1">
-              Có {pantrySummary.nearExpireCount} nguyên liệu sắp hết hạn:
+              Có {pantrySummary.nearExpireCount} nguyên liệu sắp hết hạn (≤ 3 ngày):
             </p>
 
             <ul className="text-xs text-amber-900/90 mt-1.5 space-y-1 font-medium list-disc list-inside">
@@ -1010,16 +882,26 @@ export const BentoDashboard: React.FC = () => {
 
           {/* Danh sách 3 thẻ dọc */}
           {meals.length === 0 ? (
-            <div className="p-8 rounded-2xl bg-slate-50 border border-dashed border-slate-200 text-center space-y-3">
-              <div className="w-12 h-12 mx-auto rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+            <div className="p-7 rounded-2xl bg-slate-50 border border-dashed border-slate-300 text-center space-y-3">
+              <div className="w-12 h-12 mx-auto rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center border border-indigo-100">
                 <Utensils className="w-6 h-6" />
               </div>
               <div>
-                <h4 className="text-xs font-bold text-slate-800">Chưa có thực đơn hôm nay</h4>
-                <p className="text-[11px] text-slate-500 mt-1">
-                  Hãy vào mục <strong>Thực Đơn</strong> để AI tự động thiết lập lịch ăn khoa học phù hợp với bạn!
+                <h4 className="text-xs font-bold text-slate-800">Hôm nay chưa có thực đơn</h4>
+                <p className="text-[11px] text-slate-500 mt-1 leading-relaxed">
+                  Bạn có thể tự chọn từng món yêu thích hoặc để <strong>SmartMeal AI</strong> tự động xếp thực đơn tuần theo ngân sách của bạn.
                 </p>
               </div>
+              {onNavigateTab && (
+                <button
+                  type="button"
+                  onClick={() => onNavigateTab('meal-planner')}
+                  className="px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white text-xs font-bold shadow-xs inline-flex items-center gap-1.5 cursor-pointer active:scale-95"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>Tự Chọn Hoặc AI Xếp Thực Đơn</span>
+                </button>
+              )}
             </div>
           ) : (
           <div className="space-y-3">
@@ -1334,10 +1216,10 @@ export const BentoDashboard: React.FC = () => {
                 </div>
               </div>
 
-              {/* 4. Thanh kích hoạt Gemini AI */}
+              {/* 4. Thanh kích hoạt SmartMeal AI */}
               <div className="flex items-center justify-between pt-1">
                 <span className="font-bold text-slate-600">
-                  {aiBentoRecipe ? '✨ Công thức trực tiếp từ Google Gemini AI:' : 'Gợi ý từ hệ thống SmartMeal:'}
+                  {aiBentoRecipe ? '✨ Công thức trực tiếp từ SmartMeal AI:' : 'Gợi ý từ hệ thống SmartMeal:'}
                 </span>
                 <button
                   type="button"
@@ -1346,7 +1228,7 @@ export const BentoDashboard: React.FC = () => {
                   className="px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-[11px] flex items-center gap-1.5 transition-colors border border-indigo-200 cursor-pointer disabled:opacity-50 shadow-xs"
                 >
                   <Sparkles className={`w-3.5 h-3.5 text-indigo-600 ${isBentoGenerating ? 'animate-spin' : ''}`} />
-                  <span>{isBentoGenerating ? 'Gemini đang tính toán...' : '✨ Hỏi Gemini sáng tạo món mới'}</span>
+                  <span>{isBentoGenerating ? 'SmartMeal AI đang tính toán...' : '✨ Hỏi SmartMeal AI sáng tạo món mới'}</span>
                 </button>
               </div>
 
@@ -1356,7 +1238,7 @@ export const BentoDashboard: React.FC = () => {
                   <div className="flex items-center justify-between border-b border-indigo-200/80 pb-2 mb-2">
                     <span className="font-bold text-indigo-800 flex items-center gap-1">
                       <Sparkles className="w-3.5 h-3.5 text-indigo-600" />
-                      Công thức độc quyền từ Gemini Flash Lite
+                      Công thức độc quyền từ SmartMeal AI
                     </span>
                     <span className="text-[10px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-md">
                       🛡️ Khóa Dị Ứng An Toàn

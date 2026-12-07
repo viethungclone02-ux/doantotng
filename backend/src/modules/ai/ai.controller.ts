@@ -34,11 +34,13 @@ export class AiController {
     @Body()
     body: {
       expiringItems: string[];
+      allPantryItems?: string[];
       remainingBudget?: number;
       customPrompt?: string;
       allergies?: string[];
       dislikes?: string[];
       goal?: string;
+      webContext?: Record<string, any>;
     },
   ) {
     const recipe = await this.aiService.rescuePantry(body.expiringItems, body.remainingBudget, {
@@ -47,6 +49,8 @@ export class AiController {
       dislikes: body.dislikes,
       goal: body.goal,
       customPrompt: body.customPrompt,
+      allPantryItems: body.allPantryItems,
+      webContext: body.webContext,
     });
     return {
       success: true,

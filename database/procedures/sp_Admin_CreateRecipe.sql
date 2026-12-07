@@ -25,6 +25,7 @@ CREATE PROCEDURE sp_Admin_CreateRecipe
     @CookingTimeMinutes INT = 15,
     @Difficulty NVARCHAR(20) = 'Easy',
     @IsVegetarian BIT = 0,
+    @IsGymFriendly BIT = 0,
     @CookingInstructions NVARCHAR(MAX),
     @IngredientsJson NVARCHAR(MAX) = NULL, -- JSON Array: [{"name": "Ức gà", "amount": 200, "unit": "g", "notes": ""}]
     @AdminUserId INT = NULL

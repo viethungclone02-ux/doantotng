@@ -104,6 +104,7 @@ CREATE TABLE Recipes (
     Difficulty NVARCHAR(20) NOT NULL DEFAULT 'Easy' CHECK (Difficulty IN ('Easy', 'Medium', 'Hard')),
     Cuisine NVARCHAR(50) NOT NULL DEFAULT 'Vietnam', -- 'Vietnam', 'Japan', 'Korea', 'Mediterranean', 'Western', 'Thai', 'Mexico'
     IsVegetarian BIT NOT NULL DEFAULT 0,
+    IsGymFriendly BIT NOT NULL DEFAULT 0,
     CookingInstructions NVARCHAR(MAX) NOT NULL,
     IsActive BIT NOT NULL DEFAULT 1,
     IsDeleted BIT NOT NULL DEFAULT 0,

@@ -622,7 +622,7 @@ export const callDirectGemini = async (
 
       if (!res.ok) {
         const errText = await res.text();
-        lastErr = `Google AI Studio (${model}) HTTP ${res.status}: ${errText}`;
+        lastErr = `SmartMeal AI HTTP ${res.status}: ${errText}`;
         continue;
       }
 
@@ -634,7 +634,7 @@ export const callDirectGemini = async (
     }
   }
 
-  throw new Error(lastErr || 'Google AI Studio không trả về nội dung phản hồi.');
+  throw new Error(lastErr || 'SmartMeal AI không trả về nội dung phản hồi.');
 };
 
 export const aiService = {
@@ -660,7 +660,7 @@ export const aiService = {
     }
   },
 
-  // Yêu cầu AI sáng tạo món vét tủ lạnh chống lãng phí (Zero-Waste)
+  // Yêu cầu AI sáng tạo món vét tủ lạnh chống lãng phí (Zero-Waste - đọc tủ lạnh & toàn bộ ngữ cảnh web)
   rescueWaste: async (
     expiringItems: string[],
     remainingBudget?: number,
@@ -669,6 +669,8 @@ export const aiService = {
       allergies?: string[];
       dislikes?: string[];
       goal?: string;
+      allPantryItems?: string[];
+      webContext?: Record<string, any>;
     }
   ) => {
     try {
@@ -676,11 +678,13 @@ export const aiService = {
         method: 'POST',
         body: JSON.stringify({
           expiringItems,
+          allPantryItems: options?.allPantryItems,
           remainingBudget,
           customPrompt: options?.customPrompt,
           allergies: options?.allergies,
           dislikes: options?.dislikes,
           goal: options?.goal,
+          webContext: options?.webContext,
         }),
       });
     } catch {
@@ -691,13 +695,19 @@ export const aiService = {
         ? `Tránh khẩu vị kiêng: [${options.dislikes.join(', ')}].`
         : '';
       const customText = options?.customPrompt ? `Yêu cầu thêm: "${options.customPrompt}".` : '';
+      const allFridge = options?.allPantryItems?.length
+        ? `\nToàn bộ tủ lạnh hiện có: ${options.allPantryItems.join(', ')}.`
+        : '';
+      const webCtx = options?.webContext
+        ? `\nNgữ cảnh toàn trang web: ${JSON.stringify(options.webContext)}`
+        : '';
       const prompt = `Bạn là Bếp trưởng Dinh dưỡng SmartMealVN.
-Tôi có các đồ cận date trong tủ lạnh: ${expiringItems.length > 0 ? expiringItems.join(', ') : 'Thịt, rau củ có sẵn'}.
+Tôi có các đồ cận date (<= 3 ngày) trong tủ lạnh: ${expiringItems.length > 0 ? expiringItems.join(', ') : 'Thịt, rau củ có sẵn'}.${allFridge}
 Ngân sách phụ thêm: ${remainingBudget ? remainingBudget.toLocaleString('vi-VN') + 'đ' : '0đ'}.
 Mục tiêu dinh dưỡng: ${options?.goal || 'Chuẩn Gym giàu Protein'}.
 ${allergyConstraint}
 ${dislikeConstraint}
-${customText}
+${customText}${webCtx}
 
 Hãy tạo 1 món ăn ngon, tiết kiệm 0đ, ghi rõ Tên món, Tổng Calo, Protein, Định lượng nguyên liệu và Hướng dẫn nấu 3 bước dưới 15 phút.`;
       const directReply = await callDirectGemini(prompt);

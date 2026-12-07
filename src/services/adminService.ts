@@ -539,6 +539,7 @@ export const adminService = {
     cookingTimeMinutes?: number;
     difficulty?: string;
     isVegetarian?: boolean;
+    isGymFriendly?: boolean;
     cookingInstructions: string;
     ingredients?: Array<{
       name: string;
@@ -567,6 +568,7 @@ export const adminService = {
       cookingTimeMinutes?: number;
       difficulty?: string;
       isVegetarian?: boolean;
+      isGymFriendly?: boolean;
       cookingInstructions?: string;
       ingredients?: Array<{ name: string; amount: number; unit: string; notes?: string }>;
     }
@@ -587,6 +589,8 @@ export const adminService = {
     dishName?: string;
     mealType?: string;
     isVegetarian?: boolean;
+    isGymFriendly?: boolean;
+    autoMealType?: boolean;
     cuisine?: string;
     excludeNames?: string[];
   }): Promise<{ success: boolean; source?: string; data: any }> {

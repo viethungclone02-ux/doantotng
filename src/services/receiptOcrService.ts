@@ -477,13 +477,13 @@ export const scanReceiptImageWithGemini = async (
 
       if (!res.ok) {
         const errText = await res.text();
-        throw new Error(`Gemini ${model} HTTP ${res.status}: ${errText}`);
+        throw new Error(`SmartMeal AI HTTP ${res.status}: ${errText}`);
       }
 
       const json = await res.json();
       const rawText = json.candidates?.[0]?.content?.parts?.[0]?.text;
       if (!rawText) {
-        throw new Error('Không nhận được nội dung phân tích từ Gemini.');
+        throw new Error('Không nhận được nội dung phân tích từ SmartMeal AI.');
       }
 
       // Xử lý sạch JSON nếu bị bọc trong markdown ```json ... ```

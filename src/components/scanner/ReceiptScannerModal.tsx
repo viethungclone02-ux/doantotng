@@ -344,7 +344,7 @@ export const ReceiptScannerModal: React.FC<ReceiptScannerModalProps> = ({
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="font-black text-sm sm:text-base tracking-tight">
-                  Quét Hóa Đơn Siêu Thị Tự Động (Gemini Vision OCR)
+                  Quét Hóa Đơn Siêu Thị Tự Động (SmartMeal Vision OCR)
                 </h3>
                 <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-white/20 text-white border border-white/30">
                   Bill Scanner
@@ -577,7 +577,7 @@ export const ReceiptScannerModal: React.FC<ReceiptScannerModalProps> = ({
               <RefreshCw className="w-8 h-8 text-indigo-600 mx-auto animate-spin" />
               <div>
                 <p className="font-bold text-indigo-950 text-sm">
-                  SmartMeal Gemini AI OCR Đang Phân Tích Hóa Đơn Siêu Thị...
+                  SmartMeal AI OCR Đang Phân Tích Hóa Đơn Siêu Thị...
                 </p>
                 <p className="text-xs text-indigo-700 font-medium mt-1">
                   {scanStage || 'Đang xử lý dữ liệu...'}

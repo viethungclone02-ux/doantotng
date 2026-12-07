@@ -1,11 +1,262 @@
-import { Injectable, NotFoundException, InternalServerErrorException, BadRequestException } from '@nestjs/common';
+import { Injectable, NotFoundException, InternalServerErrorException, BadRequestException, OnModuleInit } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import * as crypto from 'crypto';
 import { signJwt } from '../../common/auth/jwt.util';
 
 @Injectable()
-export class AdminService {
+export class AdminService implements OnModuleInit {
+  private gymSchemaEnsured = false;
+
   constructor(private readonly dataSource: DataSource) {}
+
+  async onModuleInit() {
+    await this.ensureRecipeGymColumnAndAudit();
+  }
+
+  /**
+   * Đánh giá chuẩn xác 1 món ăn có thực sự là Món Dành Cho Gym / Eat Clean hay là Món Thường
+   */
+  public evaluateIsGymDish(params: {
+    name: string;
+    calories: number;
+    protein: number;
+    carbs: number;
+    fat: number;
+    ingredientsText?: string;
+  }): boolean {
+    const text = `${params.name || ''} ${params.ingredientsText || ''}`.toLowerCase();
+
+    // Các món truyền thống nhiều mỡ / đường / tinh bột trắng / chiên ngập dầu / nước cốt béo -> Món bình thường (KHÔNG phải món Gym)
+    const nonGymPatterns = [
+      'cơm tấm',
+      'sườn bì chả',
+      'thịt rang cháy cạnh',
+      'thịt kho tàu',
+      'bún bò huế',
+      'bún riêu',
+      'bún mắm',
+      'bánh canh',
+      'cơm chiên',
+      'mì xào giòn',
+      'xôi xéo',
+      'bánh xèo',
+      'bò kho',
+      'cháo lòng',
+      'sườn xào chua ngọt',
+      'mực xào chua ngọt',
+      'chiên xù',
+      'nước cốt dừa',
+      'cá kho tộ',
+      'bánh mì thịt chả',
+      'bún chả',
+      'cơm trắng',
+    ];
+    if (nonGymPatterns.some((kw) => text.includes(kw))) {
+      return false;
+    }
+
+    // Dấu hiệu món chuẩn Gym / Eat Clean (ức gà, gạo lứt, yến mạch, bánh mì đen/nguyên cám, hạt chia, cá hồi/cá basa nướng/áp chảo, đạm cao ít béo)
+    const gymKeywords = [
+      'ức gà',
+      'gạo lứt',
+      'cơm lứt',
+      'yến mạch',
+      'bánh mì đen',
+      'nguyên cám',
+      'hạt chia',
+      'bít tết',
+      'măng tây',
+      'bông cải xanh',
+      'cá ba sa phi lê nướng',
+      'cá hồi',
+      'khoai lang luộc',
+      'trứng lòng đào',
+      'eat clean',
+      'healthy',
+    ];
+    const hasGymKeyword = gymKeywords.some((kw) => text.includes(kw));
+    const cal = Math.max(100, Number(params.calories) || 450);
+    const pro = Number(params.protein) || 0;
+    const fat = Number(params.fat) || 0;
+    const proteinRatioPct = ((pro * 4) / cal) * 100;
+
+    if (hasGymKeyword && pro >= 20 && fat <= 20) return true;
+    // Tỷ lệ calo từ Đạm cao (>= 27%) và chất béo kiểm soát tốt (<= 18g)
+    if (pro >= 32 && proteinRatioPct >= 27 && fat <= 18) return true;
+    return false;
+  }
+
+  /**
+   * Đảm bảo cột IsGymFriendly tồn tại trên bảng Recipes, cập nhật SP đọc/ghi và phân loại lại toàn bộ món ăn hiện có
+   */
+  public async ensureRecipeGymColumnAndAudit(): Promise<void> {
+    if (this.gymSchemaEnsured) return;
+    try {
+      await this.dataSource.query(`
+        IF COL_LENGTH('dbo.Recipes', 'IsGymFriendly') IS NULL
+        BEGIN
+          ALTER TABLE dbo.Recipes ADD IsGymFriendly BIT NOT NULL CONSTRAINT DF_Recipes_IsGymFriendly DEFAULT 0;
+        END
+      `);
+
+      // Ẩn các bản ghi test nháp vô nghĩa nếu có (VD: 'ok', 'tets')
+      await this.dataSource.query(`
+        UPDATE dbo.Recipes
+        SET IsDeleted = 1
+        WHERE LOWER(LTRIM(RTRIM(RecipeName))) IN ('ok', 'test', 'tets', 'abc', '123')
+      `);
+
+      // Đọc lại toàn bộ món ăn đang có trong kho để phân loại chuẩn xác Món Gym vs Món Bình Thường
+      const rows = await this.dataSource.query(`
+        SELECT RecipeId, RecipeName, TotalCalories, TotalProteinG, TotalCarbsG, TotalFatG
+        FROM dbo.Recipes
+        WHERE IsDeleted = 0
+      `);
+
+      for (const r of rows) {
+        const isGym = this.evaluateIsGymDish({
+          name: r.RecipeName,
+          calories: Number(r.TotalCalories || 0),
+          protein: Number(r.TotalProteinG || 0),
+          carbs: Number(r.TotalCarbsG || 0),
+          fat: Number(r.TotalFatG || 0),
+        });
+        await this.dataSource.query(
+          `UPDATE dbo.Recipes SET IsGymFriendly = @0 WHERE RecipeId = @1`,
+          [isGym ? 1 : 0, r.RecipeId]
+        );
+      }
+
+      // Cập nhật sp_Get_Recipes_Paged trả kèm cột IsGymFriendly
+      await this.dataSource.query(`
+        CREATE OR ALTER PROCEDURE dbo.sp_Get_Recipes_Paged
+            @SearchKeyword NVARCHAR(100) = NULL,
+            @MealType NVARCHAR(20) = NULL,
+            @IsVegetarian BIT = NULL,
+            @MaxCostVND DECIMAL(18,2) = NULL,
+            @ExcludeAllergenUserId INT = NULL,
+            @Cuisine NVARCHAR(50) = NULL,
+            @SortBy NVARCHAR(30) = 'CreatedAt',
+            @SortOrder NVARCHAR(4) = 'DESC',
+            @PageSize NVARCHAR(10) = '20',
+            @PageIndex INT = 1
+        AS
+        BEGIN
+            SET NOCOUNT ON;
+            SET @SearchKeyword = LTRIM(RTRIM(@SearchKeyword));
+            IF @SearchKeyword = N'' SET @SearchKeyword = NULL;
+
+            DECLARE @ActualPageSize INT;
+            DECLARE @ActualOffset INT;
+            IF LOWER(@PageSize) = 'all'
+            BEGIN
+                SET @ActualPageSize = 2147483647;
+                SET @ActualOffset = 0;
+            END
+            ELSE
+            BEGIN
+                SET @ActualPageSize = CASE WHEN @PageSize IN ('10', '20', '50') THEN CAST(@PageSize AS INT) ELSE 20 END;
+                IF @PageIndex < 1 SET @PageIndex = 1;
+                SET @ActualOffset = (@PageIndex - 1) * @ActualPageSize;
+            END;
+
+            DECLARE @ForbiddenRecipes TABLE (RecipeId INT PRIMARY KEY);
+            IF @ExcludeAllergenUserId IS NOT NULL
+            BEGIN
+                INSERT INTO @ForbiddenRecipes (RecipeId)
+                SELECT DISTINCT ri.RecipeId
+                FROM Recipe_Ingredients ri
+                INNER JOIN Ingredients ing ON ri.IngredientId = ing.IngredientId
+                INNER JOIN User_Allergies ua ON ing.AllergenId = ua.AllergenId
+                WHERE ua.UserId = @ExcludeAllergenUserId;
+            END;
+
+            DECLARE @TotalRecords INT;
+            SELECT @TotalRecords = COUNT(1)
+            FROM Recipes r
+            WHERE r.IsDeleted = 0
+              AND r.IsActive = 1
+              AND (@MealType IS NULL OR r.MealType = @MealType)
+              AND (@IsVegetarian IS NULL OR r.IsVegetarian = @IsVegetarian)
+              AND (@MaxCostVND IS NULL OR r.EstimatedCostVND <= @MaxCostVND)
+              AND (@Cuisine IS NULL OR r.Cuisine = @Cuisine)
+              AND (@SearchKeyword IS NULL OR r.RecipeName LIKE N'%' + @SearchKeyword + N'%' OR r.Description LIKE N'%' + @SearchKeyword + N'%')
+              AND NOT EXISTS (SELECT 1 FROM @ForbiddenRecipes f WHERE f.RecipeId = r.RecipeId);
+
+            ;WITH FilteredData AS (
+                SELECT 
+                    r.RecipeId,
+                    r.RecipeCode,
+                    r.RecipeName,
+                    r.Description,
+                    r.MealType,
+                    r.Cuisine,
+                    r.TotalCalories,
+                    r.TotalProteinG,
+                    r.TotalCarbsG,
+                    r.TotalFatG,
+                    r.EstimatedCostVND,
+                    r.CookingTimeMinutes,
+                    r.Difficulty,
+                    r.IsVegetarian,
+                    ISNULL(r.IsGymFriendly, 0) AS IsGymFriendly,
+                    r.CookingInstructions,
+                    r.CreatedAt,
+                    (
+                        SELECT 
+                            i.IngredientName AS name,
+                            ri.Amount AS amount,
+                            ri.Unit AS unit,
+                            ri.Notes AS notes
+                        FROM Recipe_Ingredients ri
+                        INNER JOIN Ingredients i ON ri.IngredientId = i.IngredientId
+                        WHERE ri.RecipeId = r.RecipeId
+                        FOR JSON PATH
+                    ) AS IngredientsJson,
+                    (
+                        SELECT STRING_AGG(a.AllergenName, N', ')
+                        FROM Recipe_Ingredients ri
+                        INNER JOIN Ingredients i ON ri.IngredientId = i.IngredientId
+                        INNER JOIN Allergens a ON i.AllergenId = a.AllergenId
+                        WHERE ri.RecipeId = r.RecipeId
+                    ) AS AllergenWarning
+                FROM Recipes r
+                WHERE r.IsDeleted = 0
+                  AND r.IsActive = 1
+                  AND (@MealType IS NULL OR r.MealType = @MealType)
+                  AND (@IsVegetarian IS NULL OR r.IsVegetarian = @IsVegetarian)
+                  AND (@MaxCostVND IS NULL OR r.EstimatedCostVND <= @MaxCostVND)
+                  AND (@Cuisine IS NULL OR r.Cuisine = @Cuisine)
+                  AND (@SearchKeyword IS NULL OR r.RecipeName LIKE N'%' + @SearchKeyword + N'%' OR r.Description LIKE N'%' + @SearchKeyword + N'%')
+                  AND NOT EXISTS (SELECT 1 FROM @ForbiddenRecipes f WHERE f.RecipeId = r.RecipeId)
+            )
+            SELECT 
+                *,
+                @TotalRecords AS TotalRecords,
+                CEILING(CAST(@TotalRecords AS FLOAT) / @ActualPageSize) AS TotalPages,
+                @PageIndex AS CurrentPage
+            FROM FilteredData
+            ORDER BY
+                CASE WHEN @SortOrder = 'ASC' AND @SortBy = 'EstimatedCostVND' THEN EstimatedCostVND END ASC,
+                CASE WHEN @SortOrder = 'ASC' AND @SortBy = 'TotalCalories' THEN TotalCalories END ASC,
+                CASE WHEN @SortOrder = 'ASC' AND @SortBy = 'TotalProteinG' THEN TotalProteinG END ASC,
+                CASE WHEN @SortOrder = 'ASC' AND @SortBy = 'RecipeName' THEN RecipeName END ASC,
+                CASE WHEN @SortOrder = 'ASC' AND @SortBy = 'CreatedAt' THEN CreatedAt END ASC,
+                CASE WHEN @SortOrder = 'DESC' AND @SortBy = 'EstimatedCostVND' THEN EstimatedCostVND END DESC,
+                CASE WHEN @SortOrder = 'DESC' AND @SortBy = 'TotalCalories' THEN TotalCalories END DESC,
+                CASE WHEN @SortOrder = 'DESC' AND @SortBy = 'TotalProteinG' THEN TotalProteinG END DESC,
+                CASE WHEN @SortOrder = 'DESC' AND @SortBy = 'RecipeName' THEN RecipeName END DESC,
+                CASE WHEN @SortOrder = 'DESC' AND @SortBy = 'CreatedAt' THEN CreatedAt END DESC
+            OFFSET @ActualOffset ROWS
+            FETCH NEXT @ActualPageSize ROWS ONLY;
+        END
+      `);
+
+      this.gymSchemaEnsured = true;
+    } catch (e: any) {
+      console.warn('Không thể khởi tạo cột IsGymFriendly tự động:', e?.message);
+    }
+  }
 
   /**
    * Băm mật khẩu chuẩn PBKDF2 (SHA-256)
@@ -294,7 +545,7 @@ export class AdminService {
       const recipeStats = await this.dataSource.query(`
         SELECT 
           COUNT(*) as totalRecipes,
-          SUM(CASE WHEN TotalProteinG >= 25 THEN 1 ELSE 0 END) as gymRecipes,
+          SUM(CASE WHEN ISNULL(IsGymFriendly, 0) = 1 THEN 1 ELSE 0 END) as gymRecipes,
           SUM(CASE WHEN IsVegetarian = 1 THEN 1 ELSE 0 END) as vegetarianRecipes,
           ISNULL(AVG(TotalCalories), 0) as avgCalories,
           ISNULL(AVG(TotalProteinG), 0) as avgProtein
@@ -1119,6 +1370,7 @@ export class AdminService {
       cookingTimeMinutes?: number;
       difficulty?: string;
       isVegetarian?: boolean;
+      isGymFriendly?: boolean;
       cookingInstructions?: string;
       ingredients?: Array<{ name: string; amount: number; unit: string; notes?: string }>;
     },
@@ -1126,9 +1378,22 @@ export class AdminService {
     clientIp: string = '127.0.0.1'
   ) {
     try {
+      await this.ensureRecipeGymColumnAndAudit();
       if (!payload.recipeName || !payload.recipeName.trim()) {
         throw new BadRequestException('Tên món ăn không được để trống!');
       }
+
+      const resolvedIsGym =
+        payload.isGymFriendly !== undefined
+          ? Boolean(payload.isGymFriendly)
+          : this.evaluateIsGymDish({
+              name: payload.recipeName,
+              calories: Number(payload.totalCalories || 0),
+              protein: Number(payload.totalProteinG || 0),
+              carbs: Number(payload.totalCarbsG || 0),
+              fat: Number(payload.totalFatG || 0),
+              ingredientsText: (payload.ingredients || []).map((i) => i.name).join(' '),
+            });
 
       const ingredientsJson = payload.ingredients && payload.ingredients.length > 0
         ? JSON.stringify(payload.ingredients)
@@ -1172,6 +1437,12 @@ export class AdminService {
           ]
         );
         createdData = result && result.length > 0 ? result[0] : null;
+        if (createdData?.RecipeId) {
+          await this.dataSource.query(
+            `UPDATE Recipes SET IsGymFriendly = @0 WHERE RecipeId = @1`,
+            [resolvedIsGym ? 1 : 0, createdData.RecipeId]
+          );
+        }
         await this.patchLatestAuditIp(adminUserId, clientIp);
       } catch {
         // Fallback chèn trực tiếp vào bảng Recipes + Recipe_Ingredients
@@ -1181,10 +1452,10 @@ export class AdminService {
              RecipeCode, RecipeName, Cuisine, MealType,
              TotalCalories, TotalProteinG, TotalCarbsG, TotalFatG,
              EstimatedCostVND, CookingTimeMinutes, Difficulty,
-             IsVegetarian, CookingInstructions, IsDeleted, CreatedAt
+             IsVegetarian, IsGymFriendly, CookingInstructions, IsDeleted, CreatedAt
            )
            OUTPUT INSERTED.RecipeId, INSERTED.RecipeCode, INSERTED.RecipeName
-           VALUES (@0, @1, @2, @3, @4, @5, @6, @7, @8, @9, @10, @11, @12, 0, SYSUTCDATETIME())`,
+           VALUES (@0, @1, @2, @3, @4, @5, @6, @7, @8, @9, @10, @11, @12, @13, 0, SYSUTCDATETIME())`,
           [
             code,
             payload.recipeName.trim(),
@@ -1198,6 +1469,7 @@ export class AdminService {
             Number(payload.cookingTimeMinutes) || 15,
             payload.difficulty || 'Easy',
             payload.isVegetarian ? 1 : 0,
+            resolvedIsGym ? 1 : 0,
             payload.cookingInstructions || 'Chế biến lửa vừa 15-20 phút đến khi chín tới.',
           ]
         );
@@ -1277,6 +1549,7 @@ export class AdminService {
       cookingTimeMinutes?: number;
       difficulty?: string;
       isVegetarian?: boolean;
+      isGymFriendly?: boolean;
       cookingInstructions?: string;
       ingredients?: Array<{ name: string; amount: number; unit: string; notes?: string }>;
     },
@@ -1284,6 +1557,7 @@ export class AdminService {
     clientIp: string = '127.0.0.1'
   ) {
     try {
+      await this.ensureRecipeGymColumnAndAudit();
       const existing = await this.dataSource.query(
         `SELECT RecipeId, RecipeName, EstimatedCostVND, TotalCalories FROM Recipes WHERE RecipeId = @0 AND IsDeleted = 0`,
         [recipeId]
@@ -1307,7 +1581,8 @@ export class AdminService {
              CookingTimeMinutes = COALESCE(@9, CookingTimeMinutes),
              Difficulty = COALESCE(@10, Difficulty),
              IsVegetarian = COALESCE(@11, IsVegetarian),
-             CookingInstructions = COALESCE(@12, CookingInstructions)
+             IsGymFriendly = COALESCE(@12, IsGymFriendly),
+             CookingInstructions = COALESCE(@13, CookingInstructions)
          WHERE RecipeId = @0`,
         [
           recipeId,
@@ -1322,6 +1597,7 @@ export class AdminService {
           payload.cookingTimeMinutes !== undefined ? Number(payload.cookingTimeMinutes) : null,
           payload.difficulty || null,
           payload.isVegetarian !== undefined ? (payload.isVegetarian ? 1 : 0) : null,
+          payload.isGymFriendly !== undefined ? (payload.isGymFriendly ? 1 : 0) : null,
           payload.cookingInstructions || null,
         ]
       );
@@ -1388,17 +1664,20 @@ export class AdminService {
   }
 
   /**
-   * AI Trợ lý Soạn Công Thức THẬT cho Admin (dùng Gemini AI + danh sách món & bảng giá thật từ SQL)
-   * - Nếu Admin để trống tên món: AI tự chọn 1 món ăn có thật, ngon, nấu được, KHÔNG trùng với các món đã có trong SQL
-   * - Nếu Admin nhập tên món: AI soạn công thức chi tiết, Macro thật, nguyên liệu định lượng & giá chợ cho đúng món đó
+   * AI Trợ lý Soạn Công Thức THẬT cho Admin (SmartMeal AI + danh sách món & bảng giá thật từ SQL)
+   * - Phân định chính xác 3 nhóm: Món Chay (isVegetarian), Món Dành Cho Gym / Eat Clean (isGymFriendly), hoặc Món Thường Gia Đình Việt
+   * - Tự động chọn/điền đúng Loại bữa ăn (Breakfast/Lunch/Dinner/Snack), Dinh dưỡng cân bằng (4P + 4C + 9F), Giá chợ thực tế & Nguyên liệu
    */
   async aiGenerateRecipe(body: {
     dishName?: string;
     mealType?: string;
     isVegetarian?: boolean;
+    isGymFriendly?: boolean;
+    autoMealType?: boolean;
     cuisine?: string;
     excludeNames?: string[];
   }) {
+    await this.ensureRecipeGymColumnAndAudit();
     const dishName = (body.dishName || '').trim();
     const apiKey = process.env.GEMINI_API_KEY || process.env.GEMINI_KEY || '';
     if (!apiKey) {
@@ -1425,81 +1704,121 @@ export class AdminService {
     let priceRefText = '';
     try {
       const prices = await this.dataSource.query(`
-        SELECT TOP 25 i.IngredientName, AVG(p.PriceVND) AS AvgPrice, i.BaseUnit
+        SELECT TOP 30 i.IngredientName, AVG(p.PriceVND) AS AvgPrice, i.DefaultUnit
         FROM Store_Prices p
         JOIN Ingredients i ON p.IngredientId = i.IngredientId
         WHERE i.IsDeleted = 0
-        GROUP BY i.IngredientName, i.BaseUnit
+        GROUP BY i.IngredientName, i.DefaultUnit
       `);
       if (prices.length > 0) {
         priceRefText = prices
-          .map((r: any) => `${r.IngredientName}: ~${Math.round(Number(r.AvgPrice)).toLocaleString('vi-VN')}đ/${r.BaseUnit || 'kg'}`)
+          .map((r: any) => {
+            const u = r.DefaultUnit === 'g' ? 'kg' : r.DefaultUnit === 'ml' ? 'lít' : r.DefaultUnit || 'kg';
+            return `${r.IngredientName}: ~${Math.round(Number(r.AvgPrice)).toLocaleString('vi-VN')}đ/${u}`;
+          })
           .join('; ');
       }
     } catch {}
 
-    const mealLabel =
-      body.mealType === 'Breakfast' ? 'Bữa Sáng (Breakfast)'
-      : body.mealType === 'Dinner' ? 'Bữa Tối (Dinner)'
-      : body.mealType === 'Snack' ? 'Bữa Phụ (Snack)'
-      : 'Bữa Trưa (Lunch)';
+    const wantVeg = Boolean(body.isVegetarian);
+    const wantGym = Boolean(body.isGymFriendly);
 
-    // Chọn ngẫu nhiên phong cách ẩm thực đời thường / đặc sản Việt Nam (KHÔNG ép kiểu gym/eat-clean)
-    const meatThemes = [
-      'Món nước đặc sản 3 miền Việt Nam (phở bò, bún bò Huế, mì Quảng, hủ tiếu Nam Vang, bún riêu cua, bánh canh cua, bún mắm, bún thái)',
-      'Món cơm gia đình Việt Nam đậm đà (thịt kho tàu, cá kho tộ, sườn xào chua ngọt, gà kho gừng, thịt rang cháy cạnh, trứng đúc thịt)',
-      'Món cá sông / cá biển dân dã (canh chua cá lóc, cá diêu hồng chiên xù sốt cà, cá nục kho mía, cá thu sốt cà chua, cá bống kho tiêu)',
-      'Món bò / bê truyền thống (bò kho bánh mì, bò lúc lắc, bò xào hành cần, phở cuốn bò, bún bò Nam Bộ)',
-      'Món ăn sáng / ăn trưa đường phố Việt Nam (cơm tấm sườn bì chả, bánh mì thịt chả, bánh cuốn nóng, xôi xéo gà xé, bún chả Hà Nội, bánh ướt thịt nướng)',
-      'Món hải sản đời thường (mực xào chua ngọt, tôm rim mặn ngọt, nghêu hấp sả ớt, cháo hàu sữa, miến xào cua)',
-      'Món canh & rau ăn kèm cơm nhà (canh cua rau đay mồng tơi, canh bí đỏ xương hầm, canh khổ qua nhồi thịt, rau muống xào tỏi thịt bò)',
-      'Món gỏi / cuốn / bánh mặn dân dã (gỏi cuốn tôm thịt, bánh xèo miền Tây, gỏi ngó sen tôm thịt, nem nướng cuốn bánh tráng)',
-      'Món cơm chiên / mì xào / cháo phổ thông (cơm chiên Dương Châu, mì xào giòn hải sản, cháo sườn sụn, cháo lòng, hủ tiếu xào)',
-      'Món Á quen thuộc ở Việt Nam (cơm trộn bibimbap, mì Ý sốt bò bằm, cơm cà ri Nhật, pad Thái tôm, gà sốt teriyaki)',
+    // Nếu Admin muốn random bữa ăn hoặc không khóa cứng, cho phép AI chọn đúng bữa ăn hợp lý nhất với món đó
+    const validMeals = ['Breakfast', 'Lunch', 'Dinner', 'Snack'];
+    const pickedMealType =
+      body.autoMealType !== false && !dishName
+        ? ['Breakfast', 'Lunch', 'Dinner'][Math.floor(Math.random() * 3)]
+        : validMeals.includes(body.mealType || '')
+          ? body.mealType!
+          : 'Lunch';
+
+    const mealLabel =
+      pickedMealType === 'Breakfast'
+        ? 'Bữa Sáng (Breakfast)'
+        : pickedMealType === 'Dinner'
+          ? 'Bữa Tối (Dinner)'
+          : pickedMealType === 'Snack'
+            ? 'Bữa Phụ (Snack)'
+            : 'Bữa Trưa (Lunch)';
+
+    // 4 nhóm chủ đề tách biệt hoàn toàn: (1) Chay Gym, (2) Chay Thường, (3) Mặn Gym/Eat Clean, (4) Mặn Thường Đời Thường
+    const gymMeatThemes = [
+      'Món Gym / Eat Clean giàu đạm từ ức gà hoặc thăn gà áp chảo / nướng nồi chiên kèm tinh bột chậm (khoai lang, gạo lứt, yến mạch) và rau xanh luộc',
+      'Món Gym / Eat Clean từ cá hồi, cá ngừ, cá basa hoặc tôm hấp/áp chảo ít dầu, giàu Omega-3 & Protein cao (>=32g đạm, <=16g béo)',
+      'Món Gym / Eat Clean từ thăn bò nạc áp chảo / trộn salad / bánh mì nguyên cám / bún gạo lứt giàu sắt và protein nạc',
+      'Món sáng/tối thể hình từ trứng gà lòng đào, lòng trắng trứng, yến mạch, sữa chua Hy Lạp hoặc ức gà xé thanh đạm',
     ];
-    const vegThemes = [
-      'Món nước chay Việt Nam (bún riêu chay, hủ tiếu chay, bún Huế chay, bánh canh nấm chay, phở chay)',
-      'Món cơm nhà chay đậm đà (đậu hũ sốt cà chua, nấm đùi gà kho tiêu, cà tím kho tộ chay, mít non kho nước dừa)',
-      'Món xào / canh chay dân dã (canh chua chay, rau củ kho quẹt chay, bông cải xào nấm đông cô, mướp xào giá đậu hũ)',
-      'Món cuốn / bánh chay (gỏi cuốn chay, bánh xèo chay, bì cuốn chay, gỏi ngó sen chay)',
-      'Món cơm chiên / cháo / xôi chay (cơm chiên thập cẩm chay, cháo nấm hạt sen, xôi đậu xanh hành phi, mì xào giòn chay)',
+    const gymVegThemes = [
+      'Món Chay Thể Hình (Gym Plant-Based) giàu đạm thực vật từ đậu hũ non/đậu hũ cứng áp chảo, đậu gà (chickpeas), đậu lăng, nấm đùi gà & cơm gạo lứt',
+      'Món Chay Eat Clean từ yến mạch, sữa đậu nành không đường, bơ đậu phộng, hạt chia, hạt điều, tempeh hoặc tàu hũ ky nướng không chiên dầu',
     ];
-    const themePool = body.isVegetarian ? vegThemes : meatThemes;
+    const normalMeatThemes = [
+      'Món nước đặc sản 3 miền Việt Nam (phở bò tái nạm, hủ tiếu Nam Vang, mì Quảng tôm thịt, bánh canh cá lóc, bún mọc sườn, bún cá Nha Trang)',
+      'Món cơm gia đình Việt Nam truyền thống (cá kho tộ, sườn non kho thơm, gà kho sả ớt, trứng chiên thịt bằm, đậu hũ nhồi thịt sốt cà, thịt luộc cà pháo)',
+      'Món ăn sáng đời thường Việt Nam (bánh cuốn nhân thịt mộc nhĩ, xôi mặn thập cẩm, bánh mì ốp la pate, cháo sườn non, nui nấu xương thịt bằm)',
+      'Món hải sản & canh cơm nhà (tôm rim thịt ba chỉ, canh khổ qua nhồi thịt, canh bí đao sườn non, canh cua mồng tơi, cá diêu hồng chưng tương)',
+    ];
+    const normalVegThemes = [
+      'Món nước chay truyền thống Việt Nam (hủ tiếu chay, bún Huế chay, bánh canh nấm chay, miến măng chay)',
+      'Món cơm nhà chay dân dã (đậu hũ kho nấm rơm, cà tím nướng mỡ hành chay, canh chua chay bông điên điển, rau củ thập cẩm xào chay)',
+    ];
+
+    const themePool = wantVeg
+      ? wantGym
+        ? gymVegThemes
+        : normalVegThemes
+      : wantGym
+        ? gymMeatThemes
+        : normalMeatThemes;
     const randomTheme = themePool[Math.floor(Math.random() * themePool.length)];
     const randomSeed = `${Date.now()}-${Math.floor(Math.random() * 100000)}`;
 
-    const dishTaskInstruction = dishName
-      ? `Hãy soạn công thức chi tiết, chuẩn xác cho món ăn CÓ THẬT sau: "${dishName}".`
-      : `Hãy TỰ CHỌN NGẪU NHIÊN 1 món ăn CÓ THẬT đời thường / truyền thống phổ biến ở Việt Nam, ăn ngon, phù hợp cho ${mealLabel}${body.isVegetarian ? ' (100% MÓN CHAY)' : ''}.
-- TUYỆT ĐỐI KHÔNG ép theo kiểu ăn kiêng/gym/eat-clean (không mặc định ức gà hay gạo lứt trừ khi món đó vốn dùng vậy). Hãy chọn món ăn tự nhiên, gần gũi như bữa ăn thật hằng ngày của người Việt.
-- BẮT BUỘC theo chủ đề lần này để đảm bảo đa dạng: **${randomTheme}**.
-- TUYỆT ĐỐI KHÔNG TRÙNG tên hoặc quá giống với bất kỳ món nào trong danh sách đã có sau: [${existingDishNames.slice(0, 80).join(', ')}].
-- Mã ngẫu nhiên phiên tạo: ${randomSeed}.`;
+    const modeRequirement = wantVeg && wantGym
+      ? 'PHÂN LOẠI BẮT BUỘC: **MÓN CHAY DÀNH CHO GYM (isVegetarian: true, isGymFriendly: true)** — 100% thực vật/trứng sữa chay, giàu đạm thực vật (>=24g Protein), ít dầu mỡ (<=15g Fat), dùng tinh bột phức.'
+      : wantVeg
+        ? 'PHÂN LOẠI BẮT BUỘC: **MÓN CHAY GIA ĐÌNH BÌNH THƯỜNG (isVegetarian: true, isGymFriendly: false)** — 100% món chay truyền thống Việt Nam, dễ ăn, thanh đạm.'
+        : wantGym
+          ? 'PHÂN LOẠI BẮT BUỘC: **MÓN MẶN DÀNH CHO GYM / EAT CLEAN (isVegetarian: false, isGymFriendly: true)** — Giàu đạm nạc (>=30g Protein cho bữa chính hoặc >=22g cho bữa sáng), ít chất béo xấu (<=16g Fat), hạn chế đường & dầu chiên, ưu tiên áp chảo/hấp/luộc/nướng.'
+          : 'PHÂN LOẠI BẮT BUỘC: **MÓN ĂN BÌNH THƯỜNG ĐỜI THƯỜNG VIỆT NAM (isVegetarian: false, isGymFriendly: false)** — Món ăn gia đình/đường phố tự nhiên hằng ngày, KHÔNG ép dùng gạo lứt hay ức gà kiểu ăn kiêng.';
 
-    const prompt = `Bạn là Chuyên gia Dinh dưỡng Y khoa & Bếp trưởng Việt Nam cho hệ thống SmartMealVN.
+    const dishTaskInstruction = dishName
+      ? `Hãy phân tích và soạn công thức chuẩn xác cho món ăn CÓ THẬT sau: "${dishName}". Tự xác định chính xác món này thuộc bữa nào nhất (Breakfast/Lunch/Dinner/Snack), có phải món chay không (isVegetarian), và có thực sự là món dành cho Gym/Eat Clean không (isGymFriendly — lưu ý: cơm tấm, bún bò, thịt kho, món chiên xào nhiều mỡ/cơm trắng nhiều thì isGymFriendly PHẢI là false!).`
+      : `Hãy TỰ CHỌN NGẪU NHIÊN 1 món ăn CÓ THẬT ngoài đời, nấu được, ngon miệng, phù hợp nhất cho **${mealLabel}**.
+- ${modeRequirement}
+- Chủ đề gợi ý lần này để đa dạng thực đơn: **${randomTheme}**.
+- TUYỆT ĐỐI KHÔNG TRÙNG tên hoặc lặp ý tưởng với các món đã có trong kho sau: [${existingDishNames.slice(0, 90).join(', ')}].
+- Mã phiên ngẫu nhiên: ${randomSeed}.`;
+
+    const prompt = `Bạn là Chuyên gia Dinh dưỡng Y khoa & Bếp trưởng Việt Nam cho hệ thống SmartMeal AI.
 ${dishTaskInstruction}
 
-Yêu cầu BẮT BUỘC:
-1. Món ăn PHẢI CÓ THẬT 100% NGOÀI ĐỜI, phổ biến, ăn ngon, nấu được tại nhà. TUYỆT ĐỐI KHÔNG tự chế món ảo, không ghép nguyên liệu kỳ quặc không hợp khẩu vị. Nguyên liệu phải cụ thể (KHÔNG viết chung chung kiểu "Thịt nạc / Ức gà / Cá tươi" hay "Rau củ theo mùa" — phải ghi rõ tên cụ thể như "Thịt ba chỉ", "Cải thìa", "Cà chua", "Nấm hương tươi"...).
-2. Định lượng nguyên liệu thực tế cho 1 khẩu phần người trưởng thành (đơn vị g, ml, quả, củ, thìa...).
-3. Tính toán chỉ số dinh dưỡng (totalCalories, totalProteinG, totalCarbsG, totalFatG) CHÍNH XÁC theo bảng thành phần thực phẩm Việt Nam cho tổng nguyên liệu đã liệt kê (totalCalories xấp xỉ totalProteinG*4 + totalCarbsG*4 + totalFatG*9).
-4. Tính chi phí 1 khẩu phần (estimatedCostVND) hợp lý sát giá chợ Việt Nam 2026 (làm tròn hàng nghìn, tham chiếu giá SQL: ${priceRefText || 'Ức gà 90k/kg, Trứng 3.5k/quả, Thịt heo 135k/kg, Rau xanh 20k/kg'}).
-5. Hướng dẫn chế biến (cookingInstructions) chi tiết từng bước (Bước 1, Bước 2, Bước 3, Bước 4) rõ thời gian, nhiệt độ, cách nêm nếm để người dùng nấu theo là ăn được ngay.
-6. Loại bữa: ${body.mealType || 'Lunch'} (1 trong: Breakfast, Lunch, Dinner, Snack). Ăn chay: ${body.isVegetarian ? 'true' : 'false'}.
+YÊU CẦU CHÍNH XÁC TUYỆT ĐỐI CHO FORM QUẢN TRỊ:
+1. Món ăn PHẢI CÓ THẬT 100%, tên món tự nhiên, nguyên liệu cụ thể từng món (VD: "Ức gà phi lê", "Thịt nạc vai heo", "Cải ngọt", "Bún tươi" — cấm ghi chung chung).
+2. Định lượng nguyên liệu chuẩn cho **1 khẩu phần người lớn** (gram/ml/quả...).
+3. **Giá trị dinh dưỡng (Macro) PHẢI ĐÚNG THỰC TẾ VÀ KHỚP CÔNG THỨC TOÁN HỌC**:
+   - Tính tổng Protein (g), Carbs (g), Fat (g) từ đúng khối lượng các nguyên liệu liệt kê.
+   - \`totalCalories\` PHẢI khớp công thức: \`totalProteinG * 4 + totalCarbsG * 4 + totalFatG * 9\` (sai số không quá ±15 kcal).
+4. **Loại bữa ăn (\`mealType\`)**: Chọn đúng bữa phù hợp nhất với món đó (\`Breakfast\`, \`Lunch\`, \`Dinner\`, hoặc \`Snack\`). Ví dụ: phở/bánh mì/cháo/yến mạch hợp \`Breakfast\`; cơm/bún/món mặn chính hợp \`Lunch\` hoặc \`Dinner\`.
+5. **Giá tiền 1 khẩu phần (\`estimatedCostVND\`)**: Cộng đúng theo định lượng nguyên liệu nhân đơn giá chợ/siêu thị Việt Nam thực tế (làm tròn bội số 1.000đ, thông thường bữa sáng 15.000đ–35.000đ, bữa trưa/tối 25.000đ–58.000đ; tham chiếu SQL: ${priceRefText || 'Ức gà 85k/kg, Thịt heo 130k/kg, Thịt bò 260k/kg, Trứng 3.3k/quả, Đậu hũ 4k/bìa, Rau củ 22k/kg'}).
+6. **Phân loại \`isVegetarian\` và \`isGymFriendly\` trung thực**:
+   - Nếu là món bình thường nhiều mỡ/đường/cơm trắng thường (cơm tấm, bún bò, bún riêu, thịt kho, đồ chiên xào đậm gia vị...) thì \`isGymFriendly\` BẮT BUỘC = \`false\`.
+   - Chỉ khi món thực sự tối ưu cho người tập thể hình / Eat Clean (đạm nạc cao, ít mỡ, chế biến lành mạnh) thì \`isGymFriendly\` = \`true\`.
+7. Hướng dẫn nấu (\`cookingInstructions\`) trình bày rõ Bước 1, Bước 2, Bước 3, Bước 4.
 
-CHỈ TRẢ VỀ ĐÚNG 1 OBJECT JSON HỢP LỆ (không markdown, không giải thích thêm):
+CHỈ TRẢ VỀ ĐÚNG 1 OBJECT JSON HỢP LỆ:
 {
-  "recipeName": "Tên món ăn cụ thể có thật",
+  "recipeName": "Tên món ăn cụ thể",
   "cuisine": "${body.cuisine || 'Vietnam'}",
-  "mealType": "${body.mealType || 'Lunch'}",
-  "totalCalories": 480,
-  "totalProteinG": 34,
-  "totalCarbsG": 52,
+  "mealType": "${pickedMealType}",
+  "totalCalories": 490,
+  "totalProteinG": 36,
+  "totalCarbsG": 54,
   "totalFatG": 14,
   "estimatedCostVND": 32000,
   "cookingTimeMinutes": 20,
   "difficulty": "Easy",
-  "isVegetarian": ${body.isVegetarian ? 'true' : 'false'},
+  "isVegetarian": ${wantVeg ? 'true' : 'false'},
+  "isGymFriendly": ${wantGym ? 'true' : 'false'},
   "cookingInstructions": "Bước 1: ...\\nBước 2: ...\\nBước 3: ...\\nBước 4: ...",
   "ingredients": [
     { "name": "Tên nguyên liệu cụ thể", "amount": 150, "unit": "g", "notes": "Cách sơ chế" }
@@ -1525,7 +1844,7 @@ CHỈ TRẢ VỀ ĐÚNG 1 OBJECT JSON HỢP LỆ (không markdown, không giải
             body: JSON.stringify({
               contents: [{ parts: [{ text: prompt }] }],
               generationConfig: {
-                temperature: dishName ? 0.45 : 0.9,
+                temperature: dishName ? 0.35 : 0.88,
                 responseMimeType: 'application/json',
               },
             }),
@@ -1547,28 +1866,69 @@ CHỈ TRẢ VỀ ĐÚNG 1 OBJECT JSON HỢP LỆ (không markdown, không giải
           continue;
         }
 
+        const pG = Math.max(2, Math.round(Number(parsed.totalProteinG) || 25));
+        const cG = Math.max(0, Math.round(Number(parsed.totalCarbsG) || 45));
+        const fG = Math.max(1, Math.round(Number(parsed.totalFatG) || 12));
+        // Hiệu chuẩn Calo khớp toán học 100% với 4*P + 4*C + 9*F
+        const formulaCalories = pG * 4 + cG * 4 + fG * 9;
+        const rawCal = Math.round(Number(parsed.totalCalories) || formulaCalories);
+        const calibratedCalories =
+          Math.abs(rawCal - formulaCalories) > 35 ? formulaCalories : Math.max(60, rawCal);
+
+        const cleanIngs = parsed.ingredients
+          .map((i: any) => ({
+            name: String(i.name || '').trim(),
+            amount: Number(i.amount) || 100,
+            unit: String(i.unit || 'g').trim(),
+            notes: String(i.notes || '').trim(),
+          }))
+          .filter((i: any) => i.name.length > 0);
+
+        const finalMealType = validMeals.includes(parsed.mealType)
+          ? parsed.mealType
+          : pickedMealType;
+
+        const finalIsVeg =
+          dishName
+            ? Boolean(parsed.isVegetarian)
+            : Boolean(parsed.isVegetarian ?? wantVeg);
+
+        // Hậu kiểm cờ Gym: nếu Admin yêu cầu tạo món thường thì chắc chắn false; nếu tự điền theo tên món thì kết hợp AI + bộ lọc thực chất
+        const evaluatedGym = this.evaluateIsGymDish({
+          name: String(parsed.recipeName),
+          calories: calibratedCalories,
+          protein: pG,
+          carbs: cG,
+          fat: fG,
+          ingredientsText: cleanIngs.map((i: any) => i.name).join(' '),
+        });
+        const finalIsGym = dishName
+          ? Boolean(parsed.isGymFriendly) && evaluatedGym
+          : wantGym
+            ? true
+            : false;
+
+        const rawCost = Number(parsed.estimatedCostVND) || 30000;
+        const calibratedCost = Math.min(180000, Math.max(10000, Math.round(rawCost / 1000) * 1000));
+
         return {
           success: true,
-          source: `GEMINI_AI (${modelName})`,
+          source: 'SMARTMEAL_AI',
           data: {
             recipeName: String(parsed.recipeName).trim(),
             cuisine: parsed.cuisine || body.cuisine || 'Vietnam',
-            mealType: parsed.mealType || body.mealType || 'Lunch',
-            totalCalories: Math.max(50, Math.round(Number(parsed.totalCalories) || 450)),
-            totalProteinG: Math.max(1, Math.round(Number(parsed.totalProteinG) || 25)),
-            totalCarbsG: Math.max(0, Math.round(Number(parsed.totalCarbsG) || 45)),
-            totalFatG: Math.max(0, Math.round(Number(parsed.totalFatG) || 12)),
-            estimatedCostVND: Math.max(5000, Math.round((Number(parsed.estimatedCostVND) || 30000) / 1000) * 1000),
+            mealType: finalMealType,
+            totalCalories: calibratedCalories,
+            totalProteinG: pG,
+            totalCarbsG: cG,
+            totalFatG: fG,
+            estimatedCostVND: calibratedCost,
             cookingTimeMinutes: Math.max(5, Math.round(Number(parsed.cookingTimeMinutes) || 20)),
             difficulty: parsed.difficulty || 'Easy',
-            isVegetarian: Boolean(parsed.isVegetarian ?? body.isVegetarian),
+            isVegetarian: finalIsVeg,
+            isGymFriendly: finalIsGym,
             cookingInstructions: String(parsed.cookingInstructions || '').trim(),
-            ingredients: parsed.ingredients.map((i: any) => ({
-              name: String(i.name || '').trim(),
-              amount: Number(i.amount) || 100,
-              unit: String(i.unit || 'g').trim(),
-              notes: String(i.notes || '').trim(),
-            })).filter((i: any) => i.name.length > 0),
+            ingredients: cleanIngs,
           },
         };
       } catch (e: any) {
@@ -1576,7 +1936,7 @@ CHỈ TRẢ VỀ ĐÚNG 1 OBJECT JSON HỢP LỆ (không markdown, không giải
       }
     }
 
-    throw new BadRequestException(`Không thể gọi Gemini AI thật (${lastError}). Vui lòng kiểm tra GEMINI_API_KEY hoặc thử lại sau vài giây.`);
+    throw new BadRequestException(`Không thể gọi SmartMeal AI (${lastError}). Vui lòng kiểm tra cấu hình khóa AI hoặc thử lại sau vài giây.`);
   }
 
   /**

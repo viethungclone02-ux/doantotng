@@ -44,6 +44,7 @@ export interface RecipeRow {
   fat: number;
   cost: number;
   isVegetarian: boolean;
+  isGymFriendly: boolean;
   cookingTimeMinutes: number;
   difficulty: string;
   instructions: string;
@@ -62,6 +63,7 @@ interface RecipeFormState {
   cookingTimeMinutes: number | string;
   difficulty: string;
   isVegetarian: boolean;
+  isGymFriendly: boolean;
   cookingInstructions: string;
   ingredients: IngredientItem[];
 }
@@ -78,6 +80,7 @@ const EMPTY_FORM: RecipeFormState = {
   cookingTimeMinutes: 20,
   difficulty: 'Easy',
   isVegetarian: false,
+  isGymFriendly: false,
   cookingInstructions: '',
   ingredients: [{ name: '', amount: 150, unit: 'g', notes: '' }],
 };
@@ -110,6 +113,7 @@ export const RecipeManagementTable: React.FC = () => {
   const [isAiGenerating, setIsAiGenerating] = useState(false);
   const [aiSourceNote, setAiSourceNote] = useState<string | null>(null);
   const [aiGeneratedHistory, setAiGeneratedHistory] = useState<string[]>([]);
+  const [aiTargetMode, setAiTargetMode] = useState<'AUTO_RANDOM' | 'NORMAL' | 'GYM' | 'VEG'>('AUTO_RANDOM');
 
   // Toast phản hồi
   const [toast, setToast] = useState<{ text: string; ok: boolean } | null>(null);
@@ -159,6 +163,7 @@ export const RecipeManagementTable: React.FC = () => {
         fat: Number(r.TotalFatG ?? r.fat ?? 0),
         cost: Number(r.EstimatedCostVND ?? r.cost ?? 0),
         isVegetarian: Boolean(r.IsVegetarian ?? r.isVegetarian ?? false),
+        isGymFriendly: Boolean(r.IsGymFriendly ?? r.isGymFriendly ?? false),
         cookingTimeMinutes: Number(r.CookingTimeMinutes ?? r.cookingTimeMinutes ?? 20),
         difficulty: r.Difficulty || r.difficulty || 'Easy',
         instructions: r.CookingInstructions || r.instructions || '',
@@ -209,7 +214,8 @@ export const RecipeManagementTable: React.FC = () => {
       if (mealFilter !== 'ALL' && r.mealType !== mealFilter) return false;
       if (dietFilter === 'VEG' && !r.isVegetarian) return false;
       if (dietFilter === 'MEAT' && r.isVegetarian) return false;
-      if (dietFilter === 'GYM' && r.protein < 25) return false;
+      if (dietFilter === 'GYM' && !r.isGymFriendly) return false;
+      if (dietFilter === 'NORMAL' && (r.isGymFriendly || r.isVegetarian)) return false;
       if (q) {
         const matchName = r.name.toLowerCase().includes(q);
         const matchCode = r.code.toLowerCase().includes(q);
@@ -229,7 +235,7 @@ export const RecipeManagementTable: React.FC = () => {
 
   const stats = useMemo(() => {
     const total = recipes.length;
-    const gym = recipes.filter((r) => r.protein >= 25).length;
+    const gym = recipes.filter((r) => r.isGymFriendly).length;
     const veg = recipes.filter((r) => r.isVegetarian).length;
     const avgCost = total > 0 ? Math.round(recipes.reduce((s, r) => s + r.cost, 0) / total) : 0;
     return { total, gym, veg, avgCost };
@@ -259,6 +265,7 @@ export const RecipeManagementTable: React.FC = () => {
       cookingTimeMinutes: recipe.cookingTimeMinutes || 20,
       difficulty: recipe.difficulty || 'Easy',
       isVegetarian: recipe.isVegetarian,
+      isGymFriendly: recipe.isGymFriendly,
       cookingInstructions: recipe.instructions || '',
       ingredients:
         recipe.ingredients.length > 0
@@ -268,15 +275,43 @@ export const RecipeManagementTable: React.FC = () => {
     setIsFormOpen(true);
   };
 
-  // Gọi Gemini AI THẬT Soạn Công Thức & Định Giá Thị Trường
-  // Khi bấm nút: tự động xóa tên món cũ trong ô (nếu có) và tạo 1 món ăn MỚI, đa dạng, không trùng lặp
+  // Gọi SmartMeal AI THẬT Soạn Công Thức & Định Giá Thị Trường
+  // Tự động phân loại Món Chay / Món Gym / Món Thường, tự điền đúng Bữa ăn, Macro (4P+4C+9F), Giá khẩu phần & Nguyên liệu
   const handleAiGenerate = async () => {
     const previousName = form.recipeName.trim();
     const excludeList = Array.from(
       new Set([...aiGeneratedHistory, ...(previousName ? [previousName] : [])])
     );
 
-    // Xóa sạch chữ cũ trong ô tên món trước khi tạo món mới
+    // Xác định chế độ món ăn cần sinh: theo bộ chọn nhanh hoặc theo 2 ô tích Chay / Gym hiện tại
+    let targetVeg = form.isVegetarian;
+    let targetGym = form.isGymFriendly;
+    if (aiTargetMode === 'AUTO_RANDOM') {
+      // Nếu Admin đã tích sẵn ô Chay hoặc ô Gym trên form thì tôn trọng lựa chọn đó; nếu để trống cả hai thì random cân bằng giữa Thường / Gym / Chay
+      if (!form.isVegetarian && !form.isGymFriendly) {
+        const roll = Math.random();
+        if (roll < 0.45) {
+          targetVeg = false;
+          targetGym = false; // Món bình thường
+        } else if (roll < 0.78) {
+          targetVeg = false;
+          targetGym = true;  // Món dành cho Gym
+        } else {
+          targetVeg = true;
+          targetGym = Math.random() < 0.4; // Món Chay (hoặc Chay Gym)
+        }
+      }
+    } else if (aiTargetMode === 'NORMAL') {
+      targetVeg = false;
+      targetGym = false;
+    } else if (aiTargetMode === 'GYM') {
+      targetVeg = form.isVegetarian;
+      targetGym = true;
+    } else if (aiTargetMode === 'VEG') {
+      targetVeg = true;
+      targetGym = form.isGymFriendly;
+    }
+
     setForm((prev) => ({
       ...prev,
       recipeName: '',
@@ -288,7 +323,9 @@ export const RecipeManagementTable: React.FC = () => {
       const res = await adminService.aiGenerateRecipe({
         dishName: '',
         mealType: form.mealType,
-        isVegetarian: form.isVegetarian,
+        isVegetarian: targetVeg,
+        isGymFriendly: targetGym,
+        autoMealType: true,
         cuisine: form.cuisine,
         excludeNames: excludeList,
       });
@@ -310,6 +347,7 @@ export const RecipeManagementTable: React.FC = () => {
           cookingTimeMinutes: d.cookingTimeMinutes ?? prev.cookingTimeMinutes,
           difficulty: d.difficulty || prev.difficulty,
           isVegetarian: Boolean(d.isVegetarian),
+          isGymFriendly: Boolean(d.isGymFriendly),
           cookingInstructions: d.cookingInstructions || prev.cookingInstructions,
           ingredients:
             Array.isArray(d.ingredients) && d.ingredients.length > 0
@@ -321,12 +359,17 @@ export const RecipeManagementTable: React.FC = () => {
               }))
               : prev.ingredients,
         }));
+        const modeTag = d.isVegetarian && d.isGymFriendly
+          ? 'Món Chay + Gym'
+          : d.isVegetarian
+            ? 'Món Chay'
+            : d.isGymFriendly
+              ? 'Món Dành Cho Gym'
+              : 'Món Bình Thường';
         setAiSourceNote(
-          res.source === 'GEMINI_AI'
-            ? 'Đã soạn bằng Gemini AI kết hợp bảng giá thị trường SQL. Hãy kiểm tra lại trước khi lưu!'
-            : 'Đã ước tính công thức chuẩn theo cấu trúc dinh dưỡng. Hãy tinh chỉnh trước khi lưu!'
+          `SmartMeal AI đã tự điền [${modeTag} • ${MEAL_LABELS[d.mealType] || d.mealType}] chuẩn Macro & bảng giá SQL. Hãy kiểm tra trước khi lưu!`
         );
-        showToast('✨ AI đã soạn xong công thức & định giá chợ!', true);
+        showToast(`✨ SmartMeal AI đã soạn xong ${modeTag}: "${d.recipeName}"!`, true);
       }
     } catch (err: any) {
       showToast(err?.message || 'Lỗi khi gọi AI soạn công thức', false);
@@ -365,6 +408,7 @@ export const RecipeManagementTable: React.FC = () => {
         cookingTimeMinutes: Number(form.cookingTimeMinutes) || 20,
         difficulty: form.difficulty,
         isVegetarian: form.isVegetarian,
+        isGymFriendly: form.isGymFriendly,
         cookingInstructions: form.cookingInstructions.trim() || 'Chế biến lửa vừa đến khi chín đều.',
         ingredients: validIngredients,
       };
@@ -533,7 +577,8 @@ export const RecipeManagementTable: React.FC = () => {
               className="px-3.5 py-2.5 text-sm font-semibold rounded-xl border border-slate-200 bg-slate-50/80 text-slate-700 outline-none focus:border-emerald-500 cursor-pointer"
             >
               <option value="ALL">Tất cả chế độ</option>
-              <option value="GYM">Giàu Đạm Gym (≥25g)</option>
+              <option value="GYM">Món Dành Cho Gym</option>
+              <option value="NORMAL">Món Bình Thường</option>
               <option value="VEG">Món Chay</option>
               <option value="MEAT">Món Mặn</option>
             </select>
@@ -582,17 +627,23 @@ export const RecipeManagementTable: React.FC = () => {
                         </span>
                         <span className="font-bold text-slate-900">{r.name}</span>
                       </div>
-                      <div className="flex items-center gap-1.5 mt-1">
+                      <div className="flex items-center gap-1.5 mt-1 flex-wrap">
                         <span className="text-xs text-slate-400 font-mono">{r.code}</span>
                         {r.isVegetarian && (
                           <span className="text-[11px] px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold">
                             Chay
                           </span>
                         )}
-                        {r.protein >= 25 && (
+                        {r.isGymFriendly ? (
                           <span className="text-[11px] px-2 py-0.5 rounded-md bg-teal-50 text-teal-700 border border-teal-200 font-semibold">
                             Gym
                           </span>
+                        ) : (
+                          !r.isVegetarian && (
+                            <span className="text-[11px] px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 border border-slate-200 font-medium">
+                              Món thường
+                            </span>
+                          )
                         )}
                       </div>
                     </td>
@@ -773,15 +824,15 @@ export const RecipeManagementTable: React.FC = () => {
 
             <form onSubmit={handleSaveRecipe} className="p-6 space-y-5 text-sm">
               {/* Khung Trợ Lý AI Soạn Công Thức Nhanh cho Admin */}
-              <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200 space-y-2.5">
+              <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200 space-y-3">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
                     <div className="font-bold text-slate-900 flex items-center gap-1.5">
                       <Sparkles className="w-4 h-4 text-emerald-600" />
-                      Trợ Lý AI Soạn Công Thức &amp; Định Giá Tự Động
+                      Trợ Lý SmartMeal AI Soạn Công Thức &amp; Định Giá Tự Động
                     </div>
                     <p className="text-xs text-slate-600 mt-0.5">
-                      Bấm nút AI để tự động đề xuất 1 món ăn thực tế chưa trùng kho kèm định lượng Macro, nguyên liệu và các bước nấu.
+                      AI tự phân biệt Món Thường / Món Gym / Món Chay và tự điền chuẩn Bữa ăn, Macro, Giá khẩu phần &amp; Bước nấu.
                     </p>
                   </div>
                   <button
@@ -791,9 +842,39 @@ export const RecipeManagementTable: React.FC = () => {
                     className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 shrink-0 shadow-sm cursor-pointer"
                   >
                     {isAiGenerating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
-                    {isAiGenerating ? 'AI đang soạn...' : 'AI Tự Soạn Công Thức'}
+                    {isAiGenerating ? 'SmartMeal AI đang soạn...' : 'AI Tự Soạn Công Thức'}
                   </button>
                 </div>
+
+                {/* Bộ chọn chế độ sinh món cho AI */}
+                <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                  <span className="text-[11px] font-bold text-slate-600 mr-1">Chế độ AI gợi ý:</span>
+                  {[
+                    { id: 'AUTO_RANDOM', label: '🎲 Ngẫu nhiên (Thường / Gym / Chay)' },
+                    { id: 'NORMAL', label: '🍲 Món bình thường' },
+                    { id: 'GYM', label: '🏋️ Món dành cho Gym' },
+                    { id: 'VEG', label: '🌱 Món Chay' },
+                  ].map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => {
+                        setAiTargetMode(m.id as any);
+                        if (m.id === 'NORMAL') setForm((prev) => ({ ...prev, isVegetarian: false, isGymFriendly: false }));
+                        if (m.id === 'GYM') setForm((prev) => ({ ...prev, isGymFriendly: true }));
+                        if (m.id === 'VEG') setForm((prev) => ({ ...prev, isVegetarian: true }));
+                      }}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-all cursor-pointer ${
+                        aiTargetMode === m.id
+                          ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs'
+                          : 'bg-white text-slate-700 border-slate-200 hover:border-emerald-300'
+                      }`}
+                    >
+                      {m.label}
+                    </button>
+                  ))}
+                </div>
+
                 {aiSourceNote && (
                   <div className="text-xs font-semibold text-emerald-700 bg-white px-3 py-1.5 rounded-lg border border-emerald-200">
                     ✓ {aiSourceNote}
@@ -896,15 +977,34 @@ export const RecipeManagementTable: React.FC = () => {
                 </div>
               </div>
 
-              <label className="inline-flex items-center gap-2 text-xs sm:text-sm font-bold text-emerald-800 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={form.isVegetarian}
-                  onChange={(e) => setForm({ ...form, isVegetarian: e.target.checked })}
-                  className="w-4 h-4 rounded accent-emerald-600"
-                />
-                <span>Món Chay (phù hợp lịch ăn chay Mùng 1 &amp; Rằm Âm lịch)</span>
-              </label>
+              {/* 2 Ô tích phân loại chế độ ăn: Món Chay & Món Dành Cho Gym (nếu không tích cả 2 -> Món Bình Thường) */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80">
+                <label className="inline-flex items-start gap-2.5 text-xs sm:text-sm font-bold text-emerald-800 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={form.isVegetarian}
+                    onChange={(e) => setForm({ ...form, isVegetarian: e.target.checked })}
+                    className="mt-0.5 w-4 h-4 rounded accent-emerald-600 shrink-0"
+                  />
+                  <div>
+                    <span className="block">🌱 Món Chay</span>
+                    <span className="text-[11px] font-medium text-slate-500">Phù hợp lịch ăn chay Mùng 1 &amp; Rằm Âm lịch</span>
+                  </div>
+                </label>
+
+                <label className="inline-flex items-start gap-2.5 text-xs sm:text-sm font-bold text-teal-800 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={form.isGymFriendly}
+                    onChange={(e) => setForm({ ...form, isGymFriendly: e.target.checked })}
+                    className="mt-0.5 w-4 h-4 rounded accent-teal-600 shrink-0"
+                  />
+                  <div>
+                    <span className="block">🏋️ Món Dành Cho Gym / Eat Clean</span>
+                    <span className="text-[11px] font-medium text-slate-500">Giàu đạm nạc, kiểm soát dầu mỡ (Bỏ tích = Món thường)</span>
+                  </div>
+                </label>
+              </div>
 
               {/* Danh sách Nguyên liệu */}
               <div className="space-y-2.5">

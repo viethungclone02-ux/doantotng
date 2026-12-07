@@ -454,7 +454,7 @@ const AppContent: React.FC = () => {
         {activeTab === 'meal-planner' && <MealPlanner />}
 
         {/* 6. Giao diện 2: Bento Dashboard */}
-        {activeTab === 'bento-dashboard' && <BentoDashboard />}
+        {activeTab === 'bento-dashboard' && <BentoDashboard onNavigateTab={(tab) => handleSelectTab(tab)} />}
 
         {/* 7. Giao diện 1: Onboarding Wizard */}
         {activeTab === 'onboarding' && (

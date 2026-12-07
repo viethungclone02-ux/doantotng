@@ -472,7 +472,7 @@ export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({ isOpen, onCl
         {
           id: aiMsgId,
           sender: 'ai',
-          text: `⚠️ Không thể phản hồi từ Google AI Studio: ${err?.message || 'Lỗi mạng hoặc API quá tải'}. Vui lòng thử lại sau giây lát.`,
+          text: `⚠️ Không thể phản hồi từ SmartMeal AI: ${err?.message || 'Lỗi mạng hoặc API quá tải'}. Vui lòng thử lại sau giây lát.`,
           time: currentTime,
         },
       ]);
@@ -647,7 +647,7 @@ export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({ isOpen, onCl
                 <h3 className="font-bold text-sm">SmartMeal AI Studio</h3>
                 <span className="inline-flex items-center gap-1 text-[10px] bg-emerald-500/25 text-emerald-200 border border-emerald-400/30 px-2 py-0.5 rounded-full font-mono font-bold">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping"></span>
-                  Gemini Live
+                  SmartMeal Live
                 </span>
               </div>
               <p className="text-[11px] text-indigo-100 mt-0.5">

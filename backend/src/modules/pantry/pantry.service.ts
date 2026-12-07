@@ -155,8 +155,8 @@ export class PantryService implements OnModuleInit {
       const freezer = result.filter((item: any) => item.Compartment === 'Freezer');
       const dryPantry = result.filter((item: any) => item.Compartment === 'DryPantry');
 
-      // Thống kê thực phẩm sắp hết hạn trong 48h (Urgent)
-      const expiringSoon = result.filter((item: any) => item.DaysRemaining <= 2);
+      // Thống kê thực phẩm sắp hết hạn trong 3 ngày tới (<= 3 ngày)
+      const expiringSoon = result.filter((item: any) => Number(item.DaysRemaining) <= 3);
 
       return {
         success: true,

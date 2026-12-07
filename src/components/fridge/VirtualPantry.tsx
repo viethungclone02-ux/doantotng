@@ -221,7 +221,7 @@ export const VirtualPantry: React.FC = () => {
         }
       );
       setAiCustomRecipe(res?.recipe || (res as any)?.data?.recipe || null);
-      showToast('✨ Google Gemini AI đã sáng tạo xong công thức độc quyền!');
+      showToast('✨ SmartMeal AI đã sáng tạo xong công thức độc quyền!');
     } catch (err) {
       showToast('Đã dùng công thức tối ưu dinh dưỡng đề xuất!');
     } finally {
@@ -1315,7 +1315,7 @@ export const VirtualPantry: React.FC = () => {
 
               <div className="flex items-center justify-between pt-1">
                 <span className="text-[11px] font-bold text-slate-500">
-                  {aiCustomRecipe ? '✨ Công thức trực tiếp từ Google Gemini AI:' : 'Gợi ý từ hệ thống SmartMeal:'}
+                  {aiCustomRecipe ? '✨ Công thức trực tiếp từ SmartMeal AI:' : 'Gợi ý từ hệ thống SmartMeal:'}
                 </span>
                 <button
                   type="button"
@@ -1324,14 +1324,14 @@ export const VirtualPantry: React.FC = () => {
                   className="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-[10px] flex items-center gap-1 transition-colors border border-indigo-200 cursor-pointer disabled:opacity-50"
                 >
                   <Sparkles className={`w-3 h-3 text-indigo-600 ${isAiRescuing ? 'animate-spin' : ''}`} />
-                  <span>{isAiRescuing ? 'Gemini đang tính...' : '✨ Hỏi Gemini sáng tạo món mới'}</span>
+                  <span>{isAiRescuing ? 'SmartMeal AI đang tính...' : '✨ Hỏi SmartMeal AI sáng tạo món mới'}</span>
                 </button>
               </div>
 
               {aiCustomRecipe ? (
                 <div className="p-4 rounded-xl border border-indigo-200 bg-indigo-50/50 space-y-2 text-xs leading-relaxed whitespace-pre-line text-slate-800">
                   <div className="flex items-center justify-between border-b border-indigo-200 pb-1.5 mb-1.5 font-bold text-indigo-800">
-                    <span>✨ Sáng tạo bởi Google Gemini AI</span>
+                    <span>✨ Sáng tạo bởi SmartMeal AI</span>
                     <span className="text-[10px] bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded">Khóa Dị Ứng An Toàn</span>
                   </div>
                   {aiCustomRecipe}
